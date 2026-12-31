@@ -8,6 +8,7 @@ import { ThumbRunner } from './ThumbRunner';
 export type InputDevice = 'keyboard' | 'gamepad' | 'touch';
 
 const PLAYER = 0;
+const BUTTONS = ['jump', 'act'] as const;
 
 export class InputHub {
   playing = false;
@@ -18,6 +19,7 @@ export class InputHub {
   onGamepadLost: () => void = () => {};
   private readonly keys = new Set<string>();
   private readonly touches = new Set<'jump' | 'act'>();
+  private readonly stillHeld = new Set<'jump' | 'act'>();
   private readonly fingers = new Set<number>();
   private lean = { x: 0, z: 0 };
   private tick = 0;
@@ -66,6 +68,7 @@ export class InputHub {
     this.touches.clear();
     this.fingers.clear();
     this.pulses.clear();
+    for (const button of BUTTONS) this.stillHeld.add(button);
     this.runner.brake();
     this.lean = { x: 0, z: 0 };
   }
@@ -93,12 +96,13 @@ export class InputHub {
     if (!action || (down && isWriting(event))) return;
     if (!down) this.keys.delete(event.code);
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (down) this.keys.add(event.code);
+    const isButton = action === 'jump' || action === 'act';
+    if (down && !(event.repeat && isButton)) this.keys.add(event.code);
     if (!this.playing) return;
     event.preventDefault();
     if (!down) return;
     this.use('keyboard');
-    if (!event.repeat && (action === 'jump' || action === 'act')) this.pulses.press(action);
+    if (!event.repeat && isButton) this.pulses.press(action);
   }
 
   private loseGamepad(): void {
@@ -116,8 +120,13 @@ export class InputHub {
       act: pulses.act || this.touches.has('act'),
     };
     const byHand = mergeInputs(inputFromActions(new Set([...this.keys].map((code) => KEY_ACTIONS[code]))), byThumb);
-    const byPad = this.gamepads.playInput;
+    const byPad = this.gamepads.playInput && this.withoutStillHeld(this.gamepads.playInput);
     return byPad ? mergeInputs(byHand, byPad) : byHand;
+  }
+
+  private withoutStillHeld(input: PlayerInput): PlayerInput {
+    for (const button of BUTTONS) if (!input[button]) this.stillHeld.delete(button);
+    return { ...input, jump: input.jump && !this.stillHeld.has('jump'), act: input.act && !this.stillHeld.has('act') };
   }
 
   menuCommands(): MenuCommand[] {

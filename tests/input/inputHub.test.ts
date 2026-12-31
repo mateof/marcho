@@ -26,6 +26,30 @@ describe('InputHub', () => {
     expect(hub.playInput().jump).toBe(true);
   });
 
+  it('ignores the buttons that were already down until they are released', () => {
+    const pad = fakePad();
+    page.gamepads = [pad];
+    pad.hold(0);
+    pad.hold(2);
+    hub.menuCommands();
+    hub.release();
+    expect(hub.playInput()).toMatchObject({ jump: false, act: false });
+    pad.hold(0, false);
+    hub.menuCommands();
+    expect(hub.playInput().jump).toBe(false);
+    pad.hold(0);
+    hub.menuCommands();
+    expect(hub.playInput()).toMatchObject({ jump: true, act: false });
+  });
+
+  it('ignores a key that keeps repeating from before', () => {
+    hub.release();
+    send(page.window, 'keydown', { code: 'Space', repeat: true });
+    expect(hub.playInput().jump).toBe(false);
+    send(page.window, 'keydown', { code: 'ArrowRight', repeat: true });
+    expect(hub.playInput().x).toBe(127);
+  });
+
   it('leaves the keys to the page in the menus', () => {
     hub.playing = false;
     const press = Object.assign(new Event('keydown', { cancelable: true }), { code: 'Space' });

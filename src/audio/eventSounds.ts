@@ -9,12 +9,14 @@ const chime =
     notes.forEach((from, index) => instrument.tone({ from, length, volume, delay: index * gap }));
 
 const JIG = [494, 587, 659, 740, 659, 587, 659, 494, 440, 494, 587, 494, 440, 494, 587, 659, 740, 880, 740, 659, 587, 494, 440, 392];
-const JIG_STEP = 0.16;
+const JIG_BEAT = 3;
+export const JIG_STEPS_A_SECOND = 6;
 
-const bagpipes: Own = (instrument) => {
-  for (const from of [98, 196]) instrument.tone({ from, length: JIG.length * JIG_STEP, volume: 0.06, type: 'sawtooth' });
-  JIG.forEach((from, step) => instrument.tone({ from, length: step % 3 === 0 ? 0.19 : 0.14, volume: step % 3 === 0 ? 0.13 : 0.09, type: 'sawtooth', delay: step * JIG_STEP }));
-};
+export function playPipes(instrument: Instrument, step: number): void {
+  const isStrong = step % JIG_BEAT === 0;
+  if (isStrong) for (const from of [98, 196]) instrument.tone({ from, length: (JIG_BEAT / JIG_STEPS_A_SECOND) * 1.5, volume: 0.06, type: 'sawtooth' });
+  instrument.tone({ from: JIG[step % JIG.length], length: isStrong ? 0.19 : 0.14, volume: isStrong ? 0.13 : 0.09, type: 'sawtooth' });
+}
 
 const OWN_SOUNDS: Partial<Record<SimEvent['type'], Own>> = {
   jump: (instrument) => {
@@ -54,7 +56,6 @@ const OWN_SOUNDS: Partial<Record<SimEvent['type'], Own>> = {
   },
   letGo: chime([392, 587], 0.1),
   dogSits: chime([330, 392, 523], 0.09),
-  truceStarts: bagpipes,
   truceEnds: chime([587, 392], 0.12, 0.14),
   advice: chime([262, 330], 0.16, 0.18, 0.2),
   finish: chime([523, 659, 784, 1047, 784, 1047], 0.11, 0.26, 0.4),

@@ -3,6 +3,7 @@ import { centreX, centreZ } from '../../sim/space';
 import { MAZE } from '../../sim/tuning';
 import type { Hazard, Level, MatchState, Mover } from '../../sim/types';
 
+export const MOVER_HEARD = 32;
 const SHOUT_TICKS = 36;
 const PATIENCE_TICKS = { greet: 132, sink: 90 };
 

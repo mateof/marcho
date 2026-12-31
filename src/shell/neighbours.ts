@@ -32,7 +32,7 @@ const HOW_TO_PASS: Record<NeighbourId, readonly Verb[]> = {
   polbo: ['still'],
   necoras: ['wait', 'jump'],
   berberechos: ['jump'],
-  percebes: ['run'],
+  percebes: ['wait'],
   navallas: ['jump', 'wait'],
   balbina: ['wait'],
   remedios: ['wait', 'jump'],

@@ -1,17 +1,25 @@
-import { playBell, playCount, playOwn, playRivalFinish } from '../audio/eventSounds';
+import { JIG_STEPS_A_SECOND, playBell, playCount, playOwn, playPipes, playRivalFinish } from '../audio/eventSounds';
 import type { GameAudio } from '../audio/GameAudio';
 import { call, warn } from '../audio/kindSounds';
 import type { Mood } from '../audio/music';
-import { MATCH } from '../sim/tuning';
+import { MOVER_HEARD } from '../render/hazards/clock';
+import { MATCH, PIPER, TICK_RATE } from '../sim/tuning';
 import type { Level, MatchState, SimEvent } from '../sim/types';
-import { hazardsAround, isHunting, kindOf } from './neighbourhood';
+import { hazardsAround, isHunting, type NearbyHazard } from './neighbourhood';
 
 const HEARING_REACH = 11;
+const CALL_TICKS = 40;
+const FAINTEST_CALL = 0.15;
+const CHELO_SHOUTS = 0.5;
 const COUNTS = 3;
 const PLAYER = 0;
 
+const sideOf = (across: number, reach: number): number => Math.max(-0.8, Math.min(0.8, across / reach));
+
 export class Soundscape {
   private readonly warned = new Set<number>();
+  private readonly called = new Map<number, { tick: number; distance: number }>();
+  private piped = '';
   private counted = 0;
   private hasFinish = false;
 
@@ -19,43 +27,72 @@ export class Soundscape {
 
   begin(): void {
     this.warned.clear();
+    this.called.clear();
+    this.piped = '';
     this.counted = 0;
     this.hasFinish = false;
   }
 
-  hear(event: SimEvent, state: MatchState, level: Level): void {
+  hear(event: SimEvent, level: Level): void {
     const { audio } = this;
     if (event.type === 'go') playCount(audio, true);
     else if (event.type === 'finish') {
       this.hasFinish = true;
       if (event.player === PLAYER) playOwn('finish', audio);
       else playRivalFinish(audio);
-    } else if (event.type === 'moverWarns') {
-      const heard = hazardsAround(level, state, state.players[PLAYER], HEARING_REACH).find(({ index }) => index === event.hazard);
-      if (heard) warn(kindOf(level.hazards[event.hazard]), audio, 1 - heard.distance / HEARING_REACH, 0);
     } else if (event.type === 'chaserWakes') {
       if (event.player === PLAYER) call(level.chaser, audio, 1);
-    } else if (event.type === 'truceStarts' || event.type === 'truceEnds' || ('player' in event && event.player === PLAYER)) playOwn(event.type, audio);
+    } else if (event.type === 'truceEnds' || ('player' in event && event.player === PLAYER)) playOwn(event.type, audio);
   }
 
   follow(state: MatchState, level: Level): void {
     this.count(state.tick);
     const player = state.players[PLAYER];
     if (state.tick >= 0 && player.mode !== 'out') {
-      for (const { index, kind, distance, across, stage } of hazardsAround(level, state, player, HEARING_REACH)) {
-        if (stage !== 'warning') this.warned.delete(index);
-        else if (!this.warned.has(index)) {
-          this.warned.add(index);
-          warn(kind, this.audio, (1 - distance / HEARING_REACH) ** 1.5, Math.max(-0.8, Math.min(0.8, across / HEARING_REACH)));
-        }
+      for (const hazard of hazardsAround(level, state, player, MOVER_HEARD)) {
+        if (hazard.isTraveller) this.announce(hazard, state.tick);
+        else if (hazard.distance < HEARING_REACH) this.warnOf(hazard);
       }
     }
+    this.pipe(state);
     this.audio.setMood(this.moodOf(state));
     this.audio.update();
   }
 
-  ring(): void {
-    playBell(this.audio);
+  private warnOf({ index, kind, distance, across, stage }: NearbyHazard): void {
+    if (stage !== 'warning') this.warned.delete(index);
+    else if (!this.warned.has(index)) {
+      this.warned.add(index);
+      warn(kind, this.audio, (1 - distance / HEARING_REACH) ** 1.5, sideOf(across, HEARING_REACH));
+    }
+  }
+
+  private announce({ index, kind, distance, across, isAbout }: NearbyHazard, tick: number): void {
+    if (!isAbout) {
+      this.called.delete(index);
+      return;
+    }
+    const known = this.called.get(index);
+    const last = known && tick - known.tick < CALL_TICKS * 2 ? known : undefined;
+    if (last && tick - last.tick < CALL_TICKS) return;
+    this.called.set(index, { tick, distance });
+    if (last && distance >= last.distance) return;
+    warn(kind, this.audio, FAINTEST_CALL + (1 - FAINTEST_CALL) * (1 - distance / MOVER_HEARD) ** 1.5, sideOf(across, MOVER_HEARD));
+  }
+
+  private pipe({ truces, tick }: MatchState): void {
+    const truce = truces.findLast(({ helper }) => helper !== null);
+    if (!truce) return;
+    const step = Math.floor(((tick - truce.endsAt + PIPER.truceTicks) * JIG_STEPS_A_SECOND) / TICK_RATE);
+    const note = `${truce.endsAt} ${step}`;
+    if (note === this.piped) return;
+    this.piped = note;
+    playPipes(this.audio, step);
+  }
+
+  ring({ hazards }: Level): void {
+    if (hazards.some(({ kind }) => kind === 'chelo')) warn('chelo', this.audio, CHELO_SHOUTS, 0);
+    else playBell(this.audio);
   }
 
   private moodOf(state: MatchState): Mood {

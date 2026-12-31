@@ -40,7 +40,7 @@ const SEAT: Mend = { turn: REAR, height: 0.4, x: 0.196, z: 0.168, slope: 0, bone
 const farmer: BodyPiece = {
   belly: 0.19,
   spine: 0.15,
-  mend: SEAT,
+  mend: { turn: FRONT - 0.21, height: 0.33, x: 0.25, z: 0.235, slope: 0.3, bone: skirtSkin },
   build(sculpt, skin) {
     const plaid = 0xffffff;
     torso(sculpt, plaid, { from: 1, print: printed('plaid') });

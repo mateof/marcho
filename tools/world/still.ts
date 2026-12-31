@@ -1,4 +1,5 @@
 import { NeutralToneMapping, PCFShadowMap, WebGLRenderer } from 'three';
+import { speechOf } from '../../src/i18n/bubbles';
 import { paintAtlas } from '../../src/characters/atlas';
 import type { MatchSetup } from '../../src/game/contract';
 import { levelFor, MatchRun } from '../../src/game/MatchRun';
@@ -31,8 +32,6 @@ export interface Still {
   dispose(): void;
 }
 
-const SPEECH = { passDog: 'Pasa, can!', adviceSure: 'Vai por aí!', adviceDoubt: 'Coido que é por aí...', whoseChild: 'E ti de quen ves sendo?' };
-
 export async function showStill(canvas: HTMLCanvasElement, options: StillOptions): Promise<Still> {
   const { setup, kind, look, axis, stage, progress, at, radius, near } = options;
   const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -48,7 +47,7 @@ export async function showStill(canvas: HTMLCanvasElement, options: StillOptions
   const index = Math.max(0, level.hazards.findIndex((hazard) => hazard.axis === axis));
   const hazard = level.hazards[index];
   if (kind) Object.assign(hazard, { kind, look, variant: KIND_VARIANTS[kind][0] });
-  const steps = WorldView.assemble({ level, atlas: paintAtlas(), entrants: setup.seats.map(({ character, outfit }) => ({ role: character as 'suso', outfit })), speech: (id) => SPEECH[id], showcaseRadius: radius });
+  const steps = WorldView.assemble({ level, atlas: paintAtlas(), entrants: setup.seats.map(({ character, outfit }) => ({ role: character as 'suso', outfit })), speech: (id, place) => speechOf(id, place, 'gl'), showcaseRadius: radius });
   let step = steps.next();
   while (!step.done) step = steps.next();
   const world = step.value;

@@ -36,7 +36,7 @@ const gl: Record<NeighbourId, NeighbourText> = {
   xabaril: {
     name: 'O xabaril turista',
     line: 'Só quere que lle fagas unha foto.',
-    how: 'Corre e xira moito ata que se canse. Se levas unha castaña quente, lánzalla con Usar.',
+    how: 'Corre e dobra esquinas: déixate se saes da súa zona ou se te perde de vista. Se levas unha castaña quente, lánzalla con Usar.',
     hint: 'Vén detrás!',
     hit: 'Pilloute o xabaril!',
   },
@@ -57,14 +57,14 @@ const gl: Record<NeighbourId, NeighbourText> = {
   peliqueiro: {
     name: 'O peliqueiro',
     line: 'Veu de Laza ver o mar. Aquí manda el.',
-    how: 'Cando soen as chocas, apártate a unha bocacalle. Se te colle, corres diante del: en cada cruce podes escapar.',
+    how: 'Cando soen as chocas, apártate a unha bocacalle. Se te colle, corres diante del: nun cruce, empuxa cara a un lado para escapar.',
     hint: 'Vén o peliqueiro: aparta!',
     hit: 'Corre, que te leva!',
   },
   chelo: {
     name: 'Chelo e a súa furgoneta',
     line: 'Peixe fresco a domicilio, queiras ou non.',
-    how: 'De fronte, apártate a un recuncho. Detrás dela vas seguro: todo se aparta ao seu paso.',
+    how: 'De fronte, apártate a unha bocacalle. Detrás dela vas seguro: case todo se aparta ao seu paso.',
     hint: 'Vén a furgoneta: aparta!',
     hit: 'Levaches a oferta do día!',
   },
@@ -99,7 +99,7 @@ const gl: Record<NeighbourId, NeighbourText> = {
   percebes: {
     name: 'Os percebes e a onda',
     line: 'Un coro de rexoubeiros pegado á rocha.',
-    how: 'Cando se agochan, vén a onda. Métete nun recuncho ou nunha bocacalle ata que pase.',
+    how: 'Cando se agochan, vén a onda. Agarda fóra do seu tramo e pasa xusto detrás dela: non se pode saltar.',
     hint: 'Agóchanse? Vén a onda!',
     hit: 'Levoute a onda!',
   },
@@ -113,7 +113,7 @@ const gl: Record<NeighbourId, NeighbourText> = {
   balbina: {
     name: 'Balbina, a muiñeira',
     line: 'Sácate a bailar sen preguntar.',
-    how: 'Pasa cando pare de xirar. Se te colle, bótate pola seguinte rúa do cruce no sentido do xiro: ás veces é un atallo.',
+    how: 'Pasa cando pare de xirar. Se te colle, déixate unha casa adiante ou atrás: no primeiro xiro empuxa cara a un lado e no segundo, cara ao outro.',
     hint: 'Pasa cando pare',
     hit: 'Tócache bailar!',
   },
@@ -122,7 +122,7 @@ const gl: Record<NeighbourId, NeighbourText> = {
     line: 'Ninguén marcha de aquí sen comer.',
     how: 'Agardar a que meta a pa é seguro. Saltar por riba coa pa fóra dáche un bolo quente para lanzar.',
     hint: 'Salta e colle o bolo',
-    hit: 'Vai quente!',
+    hit: 'Levaches coa pa!',
   },
   fuco: {
     name: 'Fuco, o percebeiro',
@@ -155,7 +155,7 @@ const gl: Record<NeighbourId, NeighbourText> = {
   farruco: {
     name: 'Farruco, o gaiteiro',
     line: 'Nunca acaba a peza: falta o mellor.',
-    how: 'Preme Usar ao seu carón. Pedírllo cústache un bailiño; a cambio, mentres toca, os de arredor bailan e non fan dano. Tamén lles serve aos rivais.',
+    how: 'Preme Usar ao seu carón. Pedirllo cústache un bailiño; a cambio, mentres toca, os de arredor bailan e non fan dano. Nin o peliqueiro nin a furgoneta paran. Tamén lles serve aos rivais.',
     hint: 'Pídelle que toque!',
     hit: 'Falta o mellor!',
   },
@@ -172,7 +172,7 @@ const es: Record<NeighbourId, NeighbourText> = {
   xabaril: {
     name: 'El jabalí turista',
     line: 'Solo quiere que le hagas una foto.',
-    how: 'Corre y gira mucho hasta que se canse. Si llevas una castaña caliente, lánzasela con Usar.',
+    how: 'Corre y dobla esquinas: te deja si sales de su zona o si te pierde de vista. Si llevas una castaña caliente, lánzasela con Usar.',
     hint: '¡Viene detrás!',
     hit: '¡Te pilló el jabalí!',
   },
@@ -193,14 +193,14 @@ const es: Record<NeighbourId, NeighbourText> = {
   peliqueiro: {
     name: 'El peliqueiro',
     line: 'Vino de Laza a ver el mar. Aquí manda él.',
-    how: 'Cuando suenen los cencerros, apártate a una bocacalle. Si te coge, corres delante de él: en cada cruce puedes escapar.',
+    how: 'Cuando suenen los cencerros, apártate a una bocacalle. Si te coge, corres delante de él: en un cruce, empuja hacia un lado para escapar.',
     hint: 'Viene el peliqueiro: ¡aparta!',
     hit: '¡Corre, que te lleva!',
   },
   chelo: {
     name: 'Chelo y su furgoneta',
     line: 'Pescado fresco a domicilio, quieras o no.',
-    how: 'De frente, apártate a un rincón. Detrás de ella vas seguro: todo se aparta a su paso.',
+    how: 'De frente, apártate a una bocacalle. Detrás de ella vas seguro: casi todo se aparta a su paso.',
     hint: 'Viene la furgoneta: ¡aparta!',
     hit: '¡Te llevas la oferta del día!',
   },
@@ -235,7 +235,7 @@ const es: Record<NeighbourId, NeighbourText> = {
   percebes: {
     name: 'Los percebes y la ola',
     line: 'Un coro de cotillas pegado a la roca.',
-    how: 'Cuando se esconden, viene la ola. Métete en un rincón o en una bocacalle hasta que pase.',
+    how: 'Cuando se esconden, viene la ola. Espera fuera de su tramo y pasa justo detrás de ella: no se puede saltar.',
     hint: '¿Se esconden? ¡Viene la ola!',
     hit: '¡Te llevó la ola!',
   },
@@ -249,7 +249,7 @@ const es: Record<NeighbourId, NeighbourText> = {
   balbina: {
     name: 'Balbina, la molinera',
     line: 'Te saca a bailar sin preguntar.',
-    how: 'Pasa cuando pare de girar. Si te coge, te suelta por la siguiente calle del cruce en el sentido del giro: a veces es un atajo.',
+    how: 'Pasa cuando pare de girar. Si te coge, te deja una casilla adelante o atrás: en el primer giro empuja hacia un lado y en el segundo, hacia el otro.',
     hint: 'Pasa cuando pare',
     hit: '¡Te toca bailar!',
   },
@@ -258,7 +258,7 @@ const es: Record<NeighbourId, NeighbourText> = {
     line: 'De aquí nadie se marcha sin comer.',
     how: 'Esperar a que meta la pala es seguro. Saltar por encima con la pala fuera te da un bollo caliente para lanzar.',
     hint: 'Salta y coge el bollo',
-    hit: '¡Va caliente!',
+    hit: '¡Te dio con la pala!',
   },
   fuco: {
     name: 'Fuco, el percebero',
@@ -291,7 +291,7 @@ const es: Record<NeighbourId, NeighbourText> = {
   farruco: {
     name: 'Farruco, el gaitero',
     line: 'Nunca acaba la pieza: falta lo mejor.',
-    how: 'Pulsa Usar a su lado. Pedírselo te cuesta un bailecito; a cambio, mientras toca, los de alrededor bailan y no hacen daño. También les sirve a los rivales.',
+    how: 'Pulsa Usar a su lado. Pedírselo te cuesta un bailecito; a cambio, mientras toca, los de alrededor bailan y no hacen daño. Ni el peliqueiro ni la furgoneta paran. También les sirve a los rivales.',
     hint: '¡Pídele que toque!',
     hit: '¡Falta lo mejor!',
   },
@@ -308,7 +308,7 @@ const en: Record<NeighbourId, NeighbourText> = {
   xabaril: {
     name: 'The tourist boar',
     line: 'All it wants is a photo with you.',
-    how: 'Run and turn a lot until it gets tired. If you carry a hot chestnut, throw it with Use.',
+    how: 'Run and turn corners: it gives up if you leave its patch or it loses sight of you. If you carry a hot chestnut, throw it with Use.',
     hint: "It's behind you!",
     hit: 'The boar got you!',
   },
@@ -329,14 +329,14 @@ const en: Record<NeighbourId, NeighbourText> = {
   peliqueiro: {
     name: 'The peliqueiro',
     line: 'Came from Laza to see the sea. He is in charge here.',
-    how: 'When the cowbells ring, step into a side street. If he catches you, you run ahead of him: every crossing is a way out.',
+    how: 'When the cowbells ring, step into a side street. If he catches you, you run ahead of him: at a crossing, push sideways to break free.',
     hint: 'Peliqueiro coming: step aside!',
     hit: "Run, he's got you going!",
   },
   chelo: {
     name: 'Chelo and her van',
     line: 'Fresh fish to your door, like it or not.',
-    how: "Head-on, step into a nook. Behind her you're safe: everything makes way for her.",
+    how: "Head-on, step into a side street. Behind her you're safe: almost everything makes way for her.",
     hint: 'Van coming: step aside!',
     hit: 'Hit by the deal of the day!',
   },
@@ -371,7 +371,7 @@ const en: Record<NeighbourId, NeighbourText> = {
   percebes: {
     name: 'The barnacles and the wave',
     line: 'A choir of gossips stuck to the rock.',
-    how: 'When they hide, the wave is coming. Get into a nook or a side street until it passes.',
+    how: 'When they hide, the wave is coming. Wait outside their stretch and go right behind it: it cannot be jumped.',
     hint: "They're hiding? Wave coming!",
     hit: 'The wave took you!',
   },
@@ -385,7 +385,7 @@ const en: Record<NeighbourId, NeighbourText> = {
   balbina: {
     name: 'Balbina the miller',
     line: 'She takes you dancing without asking.',
-    how: 'Go when she stops spinning. If she catches you, she sends you down the next street in the way she turns: sometimes a shortcut.',
+    how: 'Go when she stops spinning. If she catches you, she drops you one square ahead or back: her first spin pushes one way and her second, the other.',
     hint: 'Go when she stops',
     hit: 'Your turn to dance!',
   },
@@ -394,7 +394,7 @@ const en: Record<NeighbourId, NeighbourText> = {
     line: 'Nobody leaves without eating.',
     how: 'Waiting for the peel to go in is safe. Jumping over it while it is out gets you a hot loaf to throw.',
     hint: 'Jump and grab the loaf',
-    hit: 'Hot stuff coming!',
+    hit: 'Hit by the peel!',
   },
   fuco: {
     name: 'Fuco the barnacle picker',
@@ -427,7 +427,7 @@ const en: Record<NeighbourId, NeighbourText> = {
   farruco: {
     name: 'Farruco the piper',
     line: "He never ends a tune: the best bit's coming.",
-    how: 'Press Use next to him. Asking costs you a little dance; in return, while he plays, everyone nearby dances and nothing hurts. It works for your rivals too.',
+    how: 'Press Use next to him. Asking costs you a little dance; in return, while he plays, everyone nearby dances and does no harm. The peliqueiro and the van do not stop. It works for your rivals too.',
     hint: 'Ask him to play!',
     hit: "The best bit's coming!",
   },

@@ -23,6 +23,7 @@ export interface Outcome {
   state: MatchState;
   names: readonly string[];
   isRecord: boolean;
+  isKnownMaze: boolean;
 }
 
 const PLAYER = 0;
@@ -35,6 +36,7 @@ export class ResultsScreen {
   readonly speaker = element('img', { alt: '', class: 'portrait' });
   private readonly title = element('h2');
   private readonly record = element('p', { class: 'record', hidden: true });
+  private readonly knownMaze = element('p', { class: 'note', hidden: true });
   private readonly heads = Array.from({ length: 4 }, () => element('th', { scope: 'col' }));
   private readonly rows = element('tbody');
   private readonly map = element('canvas', { class: 'maze-map', role: 'img' });
@@ -57,7 +59,7 @@ export class ResultsScreen {
     this.root = element(
       'section',
       { class: 'screen results', hidden: true },
-      element('header', { class: 'results-head' }, this.title, this.record),
+      element('header', { class: 'results-head' }, this.title, this.record, this.knownMaze),
       createScrollArea(
         'results-body',
         element(
@@ -96,6 +98,7 @@ export class ResultsScreen {
     setText(this.mapTitle, messages.mapOfThreads);
     this.map.setAttribute('aria-label', messages.mapOfThreads);
     setText(this.record, messages.newBest);
+    setText(this.knownMaze, messages.knownMaze);
     this.root.setAttribute('aria-label', messages.results);
     this.rematch.say(messages.rematch);
     this.same.say(messages.sameMaze);
@@ -119,7 +122,7 @@ export class ResultsScreen {
   private refresh(): void {
     if (!this.outcome) return;
     const messages = MESSAGES[this.language];
-    const { standings, level, state, names, isRecord } = this.outcome;
+    const { standings, level, state, names, isRecord, isKnownMaze } = this.outcome;
     const own = standings.find(({ player }) => player === PLAYER);
     const isOut = own?.finishedAt !== null && own !== undefined;
     const isFirst = isOut && own.place === 1;
@@ -127,6 +130,7 @@ export class ResultsScreen {
     this.root.dataset.outcome = isFirst ? 'first' : isOut ? 'out' : 'inside';
     setText(this.quip, isFirst ? messages.quicoToldYou : messages.herminiaLeft);
     this.record.hidden = !isRecord;
+    this.knownMaze.hidden = !isOut || !isKnownMaze;
     this.rows.replaceChildren(
       ...standings.map(({ player, place, exit, finishedAt }) => {
         const way = exit === null ? null : level.exits[exit];

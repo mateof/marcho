@@ -65,7 +65,10 @@ describe('packaging', () => {
       const html = readFileSync(join(outDir, 'index.html'), 'utf8');
       expect(html).toMatch(/<script defer src="\.\/assets\/[^"]+\.js">/);
       expect(html).not.toContain('type="module"');
-      expect(readdirSync(outDir).sort()).toEqual(['assets', 'cover.png', 'icon.png', 'index.html', 'trebello-game.json']);
+      expect(readdirSync(outDir).sort()).toEqual(['assets', 'cover.png', 'icon.png', 'index.html', 'licenses.txt', 'trebello-game.json']);
+      const licenses = readFileSync(join(outDir, 'licenses.txt'), 'utf8');
+      expect(licenses).toContain('three');
+      expect(licenses).toContain(readFileSync(join(root, 'node_modules/three/LICENSE'), 'utf8').trim());
       const files = readdirSync(outDir, { recursive: true, encoding: 'utf8' }).map((name) => statSync(join(outDir, name)));
       expect(files.reduce((sum, file) => sum + (file.isFile() ? file.size : 0), 0)).toBeLessThan(2_000_000);
     } finally {

@@ -13,8 +13,11 @@ import { showTrinkets } from '../shadelessTrinkets';
 const ASIDE = 0.98;
 const SIZE = 1.2;
 const ADVICE_SECONDS = 2.4;
+const TURN_OF_ARM = { sure: -1.415, doubt: -0.662 };
 const STEP_X = [1, 0, -1, 0];
 const STEP_Z = [0, 1, 0, -1];
+
+const shortestTurn = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 interface Actor extends Helper {
   holder: Group;
@@ -54,8 +57,9 @@ export class Helpers {
     if (event.type !== 'advice') return;
     const advice = this.level.advice[event.advice];
     if (!advice) return;
-    this.act(advice.helper, advice.isSure ? 'sure' : 'doubt', seconds, seconds + ADVICE_SECONDS);
-    this.actors[advice.helper].heading = Math.atan2(STEP_X[advice.points], STEP_Z[advice.points]) * 0.5;
+    const clip = advice.isSure ? 'sure' : 'doubt';
+    this.act(advice.helper, clip, seconds, seconds + ADVICE_SECONDS);
+    this.actors[advice.helper].heading = Math.atan2(STEP_X[advice.points], STEP_Z[advice.points]) - TURN_OF_ARM[clip];
   }
 
   update({ players }: MatchState, seconds: number, delta: number): Standing[] {
@@ -78,7 +82,7 @@ export class Helpers {
       const time = seconds - actor.since;
       const clip = staged.clip(name);
       staged.play(name, time, delta);
-      holder.rotation.y += (actor.heading - holder.rotation.y) * Math.min(1, delta * 8);
+      holder.rotation.y += shortestTurn(actor.heading - holder.rotation.y) * Math.min(1, delta * 8);
       showTrinkets(trinkets, trinketsOf(kind, name, clip.loops ? time % clip.seconds : time));
       bodies.push({ x, z, reach: 1 });
     }

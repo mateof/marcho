@@ -26,10 +26,10 @@ describe('what the use button means', () => {
     expect(meaningOfUse(level, state, player)).toBe('gesture');
   });
 
-  it('greets Herminia only once', () => {
+  it('greets Herminia every time, also when she has already been greeted', () => {
     const { level, state, player } = meeting({ kind: 'herminia' });
     expect(meaningOfUse(level, state, player)).toBe('greet');
-    expect(meaningOfUse(level, state, Object.assign(player, { greeted: [0] }))).toBe('gesture');
+    expect(meaningOfUse(level, state, Object.assign(player, { greeted: [0] }))).toBe('greet');
   });
 
   it('shouts before anything else with a dog on the trousers', () => {
@@ -84,6 +84,18 @@ describe('neighbours around', () => {
     expect(stageAt(warning + 37, { delay: 37, calmUntil: 0 })).toBe('warning');
   });
 
+  it('does not count a traveller that waits at the start of its route', () => {
+    const { level, state, player } = meeting({ kind: 'peliqueiro', variant: 'parade', track: [1, 2, 3], offset: 0 });
+    const isAbout = (isActive: boolean, tick: number): boolean => {
+      Object.assign(state, { tick, movers: [{ hazard: 0, x: player.x, z: player.z, facingX: 1, facingZ: 0, isActive }] });
+      return hazardsAround(level, state, player, 10)[0].isAbout;
+    };
+    const { period, warnTicks } = HAZARD_VARIANTS.parade;
+    expect(isAbout(false, period - warnTicks - 5)).toBe(false);
+    expect(isAbout(false, period - 5)).toBe(true);
+    expect(isAbout(true, 5)).toBe(true);
+  });
+
   it('gives an empty kind to a hazard that is not there', () => {
     expect(kindOf(undefined)).toBe('');
   });
@@ -94,6 +106,10 @@ describe('the guide', () => {
     expect(NEIGHBOUR_GROUPS.flatMap(({ members }) => members).sort()).toEqual([...NEIGHBOUR_IDS].sort());
     for (const id of NEIGHBOUR_IDS) expect(verbsFor(id).length, id).toBeGreaterThan(0);
     expect(verbsFor('toString')).toEqual([]);
+  });
+
+  it('tells to wait for the wave, which cannot be jumped or dodged', () => {
+    expect(verbsFor('percebes')).toEqual(['wait']);
   });
 });
 
@@ -127,6 +143,19 @@ describe('Commentary', () => {
     expect(sure).toMatchObject({ text: 'Por aí! Seguro!', detail: 'Quico o Sabido →', isInBubble: true });
     expect(doubtful).toMatchObject({ text: 'Eu… diría que por aí', detail: 'Quico o Sabido ↑' });
     expect(unknown).toBeNull();
+  });
+
+  it('leaves to Herminia her own words', () => {
+    const herminia = { kind: 'herminia' };
+    expect(notices([{ type: 'greet', player: 0, hazard: 0 }], herminia)[0]).toMatchObject({ text: 'Vaite, vaite, que tes présa.', isInBubble: true });
+    expect(notices([{ type: 'caught', player: 0, hazard: 0 }], herminia)[0]?.isInBubble).toBe(true);
+    expect(notices([{ type: 'caught', player: 0, hazard: 0 }], { kind: 'polbo' })[0]?.isInBubble).toBe(false);
+  });
+
+  it('lets Chelo tell that somebody is nearly out when she is around', () => {
+    const commentary = new Commentary('gl', () => 'Suso');
+    expect(commentary.rivalNear(meeting({ kind: 'chelo' }).level)).toMatchObject({ text: 'Hai un case fóra! E sen mercar nada!', detail: 'Chelo e a súa furgoneta' });
+    expect(commentary.rivalNear(meeting({ kind: 'polbo' }).level).text).toBe('Alguén está preto da saída');
   });
 
   it('keeps quiet about the setbacks of the rivals', () => {

@@ -1,13 +1,14 @@
+import type { BubbleId, Place } from '../../i18n/bubbles';
 import { CanvasTexture, Group, SRGBColorSpace, Sprite, SpriteMaterial } from 'three';
 
-export type SpeechId = 'passDog' | 'adviceSure' | 'adviceDoubt' | 'whoseChild';
-export type Speech = (id: SpeechId) => string;
+export type Speech = (id: BubbleId, place?: Place) => string;
 
 const HEIGHT = 128;
 const FONT = '800 58px system-ui, sans-serif';
 const WORLD_HEIGHT = 1.05;
 const LASTS = 1.7;
 const FADES = 0.2;
+const MOST_AT_ONCE = 2;
 
 interface Bubble {
   sprite: Sprite;
@@ -15,12 +16,17 @@ interface Bubble {
   lasts: number;
   follow: () => { x: number; z: number };
   isHeld: () => boolean;
+  speaker: string;
+  isSmallTalk: boolean;
 }
 
-interface SayOptions {
+export interface SayOptions {
   lasts?: number;
   isHeld?: Bubble['isHeld'];
   arrow?: string;
+  place?: Place;
+  speaker?: string;
+  isSmallTalk?: boolean;
 }
 
 export class Bubbles {
@@ -31,9 +37,9 @@ export class Bubbles {
 
   constructor(private readonly speech: Speech | null) {}
 
-  say(id: SpeechId, follow: Bubble['follow'], { lasts = LASTS, isHeld = () => false, arrow = '' }: SayOptions = {}): void {
-    const text = this.speech?.(id);
-    if (!text) return;
+  say(id: BubbleId, follow: Bubble['follow'], { lasts = LASTS, isHeld = () => false, arrow = '', place, speaker = id, isSmallTalk = false }: SayOptions = {}): boolean {
+    const text = this.speech?.(id, place);
+    if (!text || !this.makeRoom(speaker, isSmallTalk)) return false;
     const map = this.write(arrow ? `${text} ${arrow}` : text);
     const material = new SpriteMaterial({ map, depthTest: false, transparent: true });
     const sprite = new Sprite(material);
@@ -41,7 +47,23 @@ export class Bubbles {
     sprite.scale.set((WORLD_HEIGHT * width) / height, WORLD_HEIGHT, 1);
     sprite.renderOrder = 20;
     this.group.add(sprite);
-    this.bubbles.push({ sprite, seconds: 0, lasts, follow, isHeld });
+    this.bubbles.push({ sprite, seconds: 0, lasts, follow, isHeld, speaker, isSmallTalk });
+    return true;
+  }
+
+  private makeRoom(speaker: string, isSmallTalk: boolean): boolean {
+    const own = this.bubbles.find((bubble) => bubble.speaker === speaker);
+    if (!own && this.bubbles.length < MOST_AT_ONCE) return true;
+    if (isSmallTalk) return false;
+    const [oldest] = this.bubbles;
+    this.remove(own ?? this.bubbles.find((bubble) => bubble.isSmallTalk) ?? oldest);
+    return true;
+  }
+
+  private remove(bubble: Bubble): void {
+    bubble.sprite.removeFromParent();
+    bubble.sprite.material.dispose();
+    this.bubbles = this.bubbles.filter((other) => other !== bubble);
   }
 
   update(delta: number): void {

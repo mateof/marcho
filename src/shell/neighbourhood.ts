@@ -1,3 +1,4 @@
+import { isOnTheRoad } from '../render/hazards/clock';
 import { hazardPose, type HazardStage, hazardTick, isHazardCalm, mechanicOf } from '../sim/hazards';
 import { lengthOf } from '../sim/math';
 import { centreX, centreZ } from '../sim/space';
@@ -39,10 +40,7 @@ function canScareDogs(level: Level, { chaser }: MatchState, player: PlayerState)
 
 export function meaningOfUse(level: Level, state: MatchState, player: PlayerState): UseMeaning {
   if (isBitten(player)) return 'shout';
-  const waitsForGreeting = level.hazards.some(
-    ({ kind, variant, cell }, index) => kind === 'herminia' && !player.greeted.includes(index) && isNear(level, player, cell, mechanicOf(variant).reach),
-  );
-  if (waitsForGreeting) return 'greet';
+  if (level.hazards.some(({ kind, variant, cell }) => kind === 'herminia' && isNear(level, player, cell, mechanicOf(variant).reach))) return 'greet';
   const piper = level.helpers.findIndex(({ kind, cell }) => kind === 'farruco' && isNear(level, player, cell, PIPER.reach));
   if (piper >= 0) return state.helpersReadyAt[piper] > state.tick ? 'gesture' : 'playIt';
   if (canScareDogs(level, state, player)) return 'shout';
@@ -55,6 +53,8 @@ export interface NearbyHazard {
   distance: number;
   across: number;
   stage: HazardStage;
+  isTraveller: boolean;
+  isAbout: boolean;
 }
 
 function stageOf(hazard: Hazard, state: MatchState, index: number): HazardStage {
@@ -64,10 +64,14 @@ function stageOf(hazard: Hazard, state: MatchState, index: number): HazardStage 
 export function hazardsAround(level: Level, state: MatchState, player: PlayerState, reach: number): NearbyHazard[] {
   const movers = new Map(state.movers.map((mover) => [mover.hazard, mover]));
   return level.hazards.flatMap((hazard, index) => {
-    const { x, z } = movers.get(index) ?? { x: centreX(level.size, hazard.cell), z: centreZ(level.size, hazard.cell) };
+    const mover = movers.get(index);
+    const { x, z } = mover ?? { x: centreX(level.size, hazard.cell), z: centreZ(level.size, hazard.cell) };
     const across = x - player.x;
     const distance = lengthOf(across, z - player.z);
-    return distance < reach ? [{ index, kind: kindOf(hazard), distance, across, stage: stageOf(hazard, state, index) }] : [];
+    if (distance >= reach) return [];
+    const isTraveller = hazard.track.length > 0;
+    const isAbout = !isTraveller || (mover !== undefined && isOnTheRoad(mover, hazardPose(hazard, hazardTick(state, index))));
+    return [{ index, kind: kindOf(hazard), distance, across, stage: stageOf(hazard, state, index), isTraveller, isAbout }];
   });
 }
 

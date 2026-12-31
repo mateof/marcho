@@ -94,6 +94,9 @@ export class Shell {
   private resultsFor = 0;
   private wasAccepting = true;
   private isRecord = false;
+  private mazeSeen: MatchSetup | null = null;
+  private isKnownMaze = false;
+  private hasLostFocus = false;
   private rivalNear = new Set<number>();
   private padsSeen = '';
 
@@ -206,7 +209,13 @@ export class Shell {
   }
 
   private listen(canvas: HTMLCanvasElement): void {
-    window.addEventListener('blur', () => this.pause());
+    window.addEventListener('blur', () => {
+      this.hasLostFocus = true;
+      this.pause();
+    });
+    window.addEventListener('focus', () => {
+      this.hasLostFocus = false;
+    });
     document.addEventListener('visibilitychange', () => {
       this.audio.setAway(document.hidden);
       if (document.hidden) this.pause();
@@ -389,12 +398,14 @@ export class Shell {
     this.hub.release();
     this.overFor = 0;
     this.isRecord = false;
+    this.isKnownMaze = this.mazeSeen === this.setup;
+    this.mazeSeen = this.setup;
     this.rivalNear = new Set();
     this.wasAccepting = true;
     this.stack.reset();
     this.view.start();
     this.show();
-    if (document.hidden) this.pause();
+    if (document.hidden || this.hasLostFocus) this.pause();
   }
 
   private pause(reason = ''): void {
@@ -439,7 +450,7 @@ export class Shell {
   }
 
   private outcomeOf(state: MatchState, level: Level): Outcome {
-    return { standings: standingsOf(level, state), level, state, names: this.names, isRecord: this.isRecord };
+    return { standings: standingsOf(level, state), level, state, names: this.names, isRecord: this.isRecord, isKnownMaze: this.isKnownMaze };
   }
 
   private run(now: number): void {
@@ -485,7 +496,7 @@ export class Shell {
     this.hud.update(level, state, stepsLeft);
     this.sound.follow(state, level);
     if (phase !== 'race' || !isPlaying) return;
-    this.watchRivals(state, stepsLeft);
+    this.watchRivals(state, level, stepsLeft);
     this.teach(state, level);
   }
 
@@ -496,12 +507,12 @@ export class Shell {
     return label ? padKey(label, this.messages) : element('kbd', {}, 'E');
   }
 
-  private watchRivals(state: MatchState, stepsLeft: readonly number[]): void {
+  private watchRivals(state: MatchState, level: Level, stepsLeft: readonly number[]): void {
     state.players.forEach(({ mode }, seat) => {
       if (seat === PLAYER || mode === 'out' || stepsLeft[seat] > NEAR_EXIT_CELLS || this.rivalNear.has(seat)) return;
-      if (this.rivalNear.size === 0) this.hud.say({ text: this.messages.rivalNear, tone: 'plain' });
+      if (this.rivalNear.size === 0) this.hud.say(this.commentary.rivalNear(level));
       this.rivalNear.add(seat);
-      this.sound.ring();
+      this.sound.ring(level);
     });
   }
 
@@ -514,6 +525,7 @@ export class Shell {
     }
     const player = state.players[PLAYER];
     const near = hazardsAround(level, state, player, HINT_REACH)
+      .filter(({ isAbout }) => isAbout)
       .sort((a, b) => a.distance - b.distance)
       .map(({ kind }) => kind);
     for (const kind of [...near, ...helpersAround(level, player, HINT_REACH)]) {
@@ -526,18 +538,21 @@ export class Shell {
 
   private controlsHint(): { id: string; notice: Notice } {
     const { messages } = this;
-    const device = this.hub.inUse;
+    const { inUse: device, gamepads } = this.hub;
     if (device === 'touch') return { id: `touch-${this.hands}`, notice: { text: this.hands === 'one' ? messages.oneHandNote : messages.twoHandsNote, tone: 'plain' } };
     const move = device === 'gamepad' ? messages.padAny : messages.arrows;
-    const jump = device === 'gamepad' ? 'A' : messages.space;
-    return { id: device, notice: { text: `${messages.move}: ${move}. ${messages.jump}: ${jump}.`, tone: 'plain' } };
+    const [label] = gamepads.inHand ? labelsInUse(gamepadFamily(gamepads.inHand.id), gamepads.bindingsOf(gamepads.inHand), 'jump') : [];
+    const onPad = label && ('text' in label ? label.text : messages[label.shape]);
+    const jump = device === 'gamepad' ? onPad : messages.space;
+    const steps = [`${messages.move}: ${move}.`, ...(jump ? [`${messages.jump}: ${jump}.`] : [])];
+    return { id: device, notice: { text: steps.join(' '), tone: 'plain' } };
   }
 
   private hear(events: readonly SimEvent[], state: MatchState, level: Level): void {
     if (!this.setup) return;
     this.last = { state, level };
     for (const event of events) {
-      if (this.isRacing) this.sound.hear(event, state, level);
+      if (this.isRacing) this.sound.hear(event, level);
       if (event.type === 'finish' && event.player === PLAYER) this.noteTime(state);
       const notice = this.commentary.read(event, state, level);
       if (notice && this.isRacing) this.hud.say(notice);
@@ -550,7 +565,7 @@ export class Shell {
 
   private noteTime(state: MatchState): void {
     const { finishedAt } = state.players[PLAYER];
-    if (finishedAt === null || !this.setup) return;
+    if (finishedAt === null || !this.setup || this.isKnownMaze) return;
     this.isRecord = this.store.addTime(this.setup.difficulty, finishedAt / TICK_RATE);
   }
 

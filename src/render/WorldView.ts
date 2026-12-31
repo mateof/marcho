@@ -14,13 +14,14 @@ import { PALETTE } from './core/palette';
 import { ShapeBuilder } from './core/ShapeBuilder';
 import { addVision, createToyMaterial } from './core/toyMaterial';
 import { Vision } from './core/Vision';
-import { Bubbles, type Speech } from './effects/Bubbles';
+import type { Speech } from './effects/Bubbles';
+import { Chatter } from './effects/Chatter';
 import { type EdgeMark, EdgeMarks } from './effects/EdgeMarks';
 import { GroundEffects } from './effects/GroundEffects';
 import { CONFETTI, DUST, KNOCK, Particles, SPLASH, WOOL } from './effects/Particles';
 import { Pickups } from './effects/Pickups';
 import { Cloakroom } from './hazards/Cloakroom';
-import { isOnTheRoad, poseOfHazard } from './hazards/clock';
+import { isOnTheRoad, MOVER_HEARD, poseOfHazard } from './hazards/clock';
 import { HazardStage } from './hazards/HazardStage';
 import { journeyAt, shotAt, visionAt } from './journey';
 import { buildCoast } from './maze/coast';
@@ -35,7 +36,6 @@ import { Signpost } from './maze/Signpost';
 import type { Standing } from './maze/WallLowering';
 import { layWalls } from './maze/wallLayout';
 import { WallView } from './maze/WallView';
-import { lookOfHazard } from './roles';
 
 const SUN_FROM = [-0.62, 1, 0.5] as const;
 const OVERVIEW_MARGIN = 7;
@@ -45,11 +45,9 @@ const SHADOW_ROOM = 5;
 const GUIDE_TICKS = 180;
 const STEP_SECONDS = 0.26;
 const SHAKE_SECONDS = 0.28;
-const MOVER_HEARD = 32;
 const HAZARD_SIGHT = 1.45;
 const STILL_FAR = 0.72;
 const SHOWCASE_SIGHT = 3.6;
-const ARROWS = ['→', '↓', '←', '↑'];
 
 export interface Snapshot {
   state: MatchState;
@@ -104,7 +102,7 @@ export class WorldView {
   private readonly helpers: Helpers;
   private readonly pickups: Pickups;
   private readonly particles: Particles;
-  private readonly bubbles: Bubbles;
+  private readonly chatter: Chatter;
   private readonly ground: GroundEffects;
   private readonly edges = new EdgeMarks();
   private readonly veil: Mesh<PlaneGeometry, ShaderMaterial>;
@@ -165,14 +163,14 @@ export class WorldView {
     this.helpers = new Helpers(level, cloakroom, this.vision);
     this.pickups = new Pickups(level, entrants.length, seen, this.vision);
     this.particles = new Particles(seen);
-    this.bubbles = new Bubbles(speech);
+    this.chatter = new Chatter(level, entrants[0].role, this.vision, this.helpers, speech);
     const rope = new ShapeBuilder().box([0.12, 0.12, 1], 0xb06a8f, {}, 0.04).build();
     this.ground = new GroundEffects(level, entrants.length, seen, rope, uniforms);
     this.strides = entrants.map(() => 0);
     this.veil = this.createVeil();
     this.scene.add(
       coast, landmarks, this.sea.mesh, this.gulls.mesh, this.floor.mesh, this.walls.group, this.signpost.group, this.exits.group, this.decals.mesh, this.guide.mesh, this.hazards.group, this.threads.mesh,
-      this.players.group, this.chaser.group, this.helpers.group, this.pickups.group, this.particles.mesh, this.bubbles.group, this.ground.group, this.edges.mesh, this.veil,
+      this.players.group, this.chaser.group, this.helpers.group, this.pickups.group, this.particles.mesh, this.chatter.group, this.ground.group, this.edges.mesh, this.veil,
     );
   }
 
@@ -211,6 +209,7 @@ export class WorldView {
     this.helpers.react(event, this.seconds);
     const snapshot = this.last;
     if (!snapshot) return;
+    this.chatter.react(event, snapshot);
     const { places, chaser } = snapshot;
     const spot = (player: number, height = 0.1): { x: number; y: number; z: number } => ({ x: places[player].x, y: height, z: places[player].z });
     if (event.type === 'land') this.puff(event.player, 1.4);
@@ -226,10 +225,8 @@ export class WorldView {
       this.gulls.scare(event.exit, this.seconds);
     } else if (event.type === 'chaserDefeated') {
       const at = { x: chaser.x, z: chaser.z };
-      this.pickups.throwFrom(event.player, places[event.player], at, () => this.particles.burst({ ...WOOL, ...at, y: 0.9 }));
-    } else if (event.type === 'shout') this.shout(event.player);
-    else if (event.type === 'caught') this.askWhoseChild(event.hazard);
-    else if (event.type === 'advice') this.showAdvice(event.player, event.advice);
+      this.pickups.throwFrom(event.player, places[event.player], at, () => this.particles.burst({ ...(this.level.chaser === 'xabaril' ? WOOL : KNOCK), ...at, y: 0.9 }));
+    }
   }
 
   update(snapshot: Snapshot, delta: number): void {
@@ -262,8 +259,8 @@ export class WorldView {
     this.ground.update(state, places, this.seconds);
     this.walk(state, delta);
     this.particles.update(delta);
-    this.bubbles.isStill = this.isReduced;
-    this.bubbles.update(delta);
+    this.chatter.isStill = this.isReduced;
+    this.chatter.update(snapshot, this.seconds, delta);
     this.exits.update(journey.overview, tick, this.rig.shot, this.rig.freeAspect < 1);
     this.decals.update(journey.overview, this.isReduced ? 0 : this.seconds);
     this.guide.update(journey.overview, 0);
@@ -355,31 +352,6 @@ export class WorldView {
     return this.last?.places[player] ?? { x: 0, z: 0, height: 0 };
   }
 
-  private shout(player: number): void {
-    const { x, z } = this.placeOf(player);
-    if (this.vision.sees(x, z)) this.bubbles.say('passDog', () => this.placeOf(player));
-  }
-
-  private askWhoseChild(hazard: number): void {
-    const { cell } = this.level.hazards[hazard];
-    if (lookOfHazard(this.level.hazards[hazard])?.role !== 'herminia') return;
-    const spot = { x: centreX(this.level.size, cell), z: centreZ(this.level.size, cell) };
-    if (this.vision.sees(spot.x, spot.z)) this.bubbles.say('whoseChild', () => spot);
-  }
-
-  private showAdvice(player: number, index: number): void {
-    const advice = this.level.advice[index];
-    const helper = advice && this.helpers.actors[advice.helper];
-    if (!advice || !helper) return;
-    const { x, z } = helper.holder.position;
-    if (!this.vision.sees(x, z)) return;
-    this.bubbles.say(advice.isSure ? 'adviceSure' : 'adviceDoubt', () => ({ x, z }), {
-      lasts: 2.4,
-      isHeld: () => this.last !== null && this.last.state.players[player].adviceHeard === index,
-      arrow: ARROWS[advice.points],
-    });
-  }
-
   private createVeil(): Mesh<PlaneGeometry, ShaderMaterial> {
     const material = this.owned.keep(
       new ShaderMaterial({
@@ -399,7 +371,7 @@ export class WorldView {
 
   dispose(): void {
     for (const part of [
-      this.walls, this.signpost, this.floor, this.sea, this.gulls, this.exits, this.decals, this.guide, this.hazards, this.players, this.threads, this.chaser, this.helpers, this.pickups, this.particles, this.bubbles, this.ground, this.edges, this.vision, this.owned,
+      this.walls, this.signpost, this.floor, this.sea, this.gulls, this.exits, this.decals, this.guide, this.hazards, this.players, this.threads, this.chaser, this.helpers, this.pickups, this.particles, this.chatter, this.ground, this.edges, this.vision, this.owned,
     ]) part.dispose();
     this.sun.shadow.map?.dispose();
     this.sun.dispose();

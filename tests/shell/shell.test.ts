@@ -259,6 +259,70 @@ describe('Shell', () => {
     expect(screen()).toBe('pause');
   });
 
+  it('waits in pause when the window lost the focus while loading', async () => {
+    press('.home .primary');
+    send(page.window, 'blur');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(screen()).toBe('pause');
+    expect(view.paused).toBe(true);
+  });
+
+  it('starts when the focus came back before the end of the loading', async () => {
+    press('.home .primary');
+    send(page.window, 'blur');
+    send(page.window, 'focus');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(screen()).toBe('playing');
+  });
+
+  it('does not jump with the button that closes the pause', async () => {
+    const pad = fakePad();
+    page.gamepads = [pad];
+    await race();
+    key('Escape');
+    pad.hold(0);
+    pass(0.05);
+    expect(screen()).toBe('playing');
+    view.follow(view.state, view.level);
+    expect(view.input?.jump).toBe(false);
+    pad.hold(0, false);
+    pass(0.05);
+    view.follow(view.state, view.level);
+    pad.hold(0);
+    pass(0.05);
+    view.follow(view.state, view.level);
+    expect(view.input?.jump).toBe(true);
+  });
+
+  it('teaches to jump with the button that each gamepad has', async () => {
+    const pad = fakePad({ id: 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)' });
+    page.gamepads = [pad];
+    await race();
+    pass(0.1);
+    pad.hold(0);
+    pass(0.05);
+    pad.hold(0, false);
+    pass(5);
+    view.follow(view.state, view.level);
+    expect(overlay.querySelector('.hud-notice b')?.textContent).toContain('Saltar: Cruz.');
+  });
+
+  it('keeps the hint about a traveller until it is really coming', async () => {
+    view.level = { ...view.level, helpers: [], hazards: [{ ...view.level.hazards[0], kind: 'peliqueiro', variant: 'parade', offset: 0, track: view.level.exits[0].path.slice(0, 5) }] };
+    await race();
+    const { x, z } = view.state.players[0];
+    const meet = (isActive: boolean): void => {
+      Object.assign(view.state, { tick: 100, movers: [{ hazard: 0, x: x + 2, z, facingX: 1, facingZ: 0, isActive }] });
+      pass(5);
+      view.follow(view.state, view.level);
+    };
+    meet(false);
+    meet(false);
+    expect(store.profile.hintsSeen).not.toContain('peliqueiro');
+    meet(true);
+    expect(store.profile.hintsSeen).toContain('peliqueiro');
+  });
+
   it('starts again in the same maze from the pause', async () => {
     await race();
     key('Escape');
@@ -312,6 +376,38 @@ describe('Shell', () => {
     expect(same).toEqual(first);
     expect([first.round, rematch.round]).toEqual([0, 1]);
     expect(rematch.seed).not.toBe(first.seed);
+  });
+
+  it('does not count a time in a maze that was already known, and says why', async () => {
+    await race();
+    getOut(0, 1800);
+    press('.hud-results');
+    expect(overlay.querySelector('.results-head .note')?.hidden).toBe(true);
+    press('.trio button', 0);
+    await vi.advanceTimersByTimeAsync(5000);
+    getOut(0, 600);
+    press('.hud-results');
+    expect(store.profile.records.easy).toBe(30);
+    expect(overlay.querySelector('.record')?.hidden).toBe(true);
+    expect(overlay.querySelector('.results-head .note')?.hidden).toBe(false);
+    press('.results-foot .primary');
+    await vi.advanceTimersByTimeAsync(5000);
+    getOut(0, 600);
+    press('.hud-results');
+    expect(store.profile.records.easy).toBe(10);
+  });
+
+  it('counts the time of a maze that needed a second try to load', async () => {
+    const complaint = vi.spyOn(console, 'error').mockImplementation(() => {});
+    view.failing = new Error('no maze');
+    press('.home .primary');
+    await vi.advanceTimersByTimeAsync(5000);
+    view.failing = null;
+    press('.loading .primary');
+    await vi.advanceTimersByTimeAsync(5000);
+    getOut(0, 1800);
+    expect(store.profile.records.easy).toBe(30);
+    complaint.mockRestore();
   });
 
   it('goes from the results to choose another race', async () => {

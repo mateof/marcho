@@ -1,5 +1,6 @@
 import { type BufferGeometry, DataTexture, InstancedMesh, type Material, Mesh, type Object3D } from 'three';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { Particles, WOOL } from '../../src/render/effects/Particles';
 import { WorldView } from '../../src/render/WorldView';
 import { MatchRun } from '../../src/game/MatchRun';
 import { generateLevel } from '../../src/sim/maze/generate';
@@ -83,4 +84,18 @@ it('gives everything back when the loading is abandoned halfway', () => {
   steps.return(undefined as never);
   expect(dispose).toHaveBeenCalledTimes(1);
   dispose.mockRestore();
+});
+
+it.each(['cans', 'xabaril'] as const)('undoes in wool only the boar when it is beaten, not the dogs: %s', (chaser) => {
+  const burst = vi.spyOn(Particles.prototype, 'burst');
+  const match = build({ chaser });
+  match.run.skipOverview();
+  play(match, 6);
+  burst.mockClear();
+  match.world.react({ type: 'chaserDefeated', player: 0 });
+  play(match, 1.5);
+  const isWool = burst.mock.calls.some(([{ colours, count }]) => colours === WOOL.colours && count === WOOL.count);
+  expect(isWool).toBe(chaser === 'xabaril');
+  match.world.dispose();
+  burst.mockRestore();
 });

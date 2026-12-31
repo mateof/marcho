@@ -174,8 +174,13 @@ export class Portraits {
     }
     const [image, sitter] = next.value;
     this.waiting.delete(image);
-    image.src = this.paint(sitter);
     requestAnimationFrame(() => this.paintNext());
+    try {
+      image.src = this.paint(sitter);
+    } catch (error) {
+      console.warn('A portrait could not be painted', error);
+      delete image.dataset.sitter;
+    }
   }
 
   private paint(sitter: Sitter): string {

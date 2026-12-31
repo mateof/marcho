@@ -1,6 +1,7 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PEOPLE, PERSON_IDS } from '../../src/characters/people';
-import { BUBBLES, bubbleText, PLACES } from '../../src/i18n/bubbles';
+import { BUBBLES, bubbleText, PLACES, speechOf } from '../../src/i18n/bubbles';
 import { fill, formatClock, formatTime } from '../../src/i18n/format';
 import { LANGUAGES, preferredLanguage } from '../../src/i18n/languages';
 import { MESSAGES } from '../../src/i18n/messages';
@@ -9,6 +10,7 @@ import { personText, pieceName } from '../../src/i18n/people';
 import { glyphFor } from '../../src/lettering/glyphs';
 import { PIECES, SLOTS } from '../../src/shell/outfits';
 
+const SOURCES = new URL('../../src/', import.meta.url);
 const ONLY_IN_BODY_TEXT = '{}…«»;';
 const placeholders = (text: string): string[] => [...text.matchAll(/\{\w+\}/g)].map(([name]) => name).sort();
 
@@ -57,6 +59,10 @@ describe('neighbour texts', () => {
     }
   });
 
+  it('send nobody to a nook, because the maze has none', () => {
+    for (const language of LANGUAGES) for (const id of NEIGHBOUR_IDS) expect(neighbourText(id, language)?.how, id).not.toMatch(/recuncho|rinc[oó]n|nook/i);
+  });
+
   it('never call Quico a fool', () => {
     for (const language of LANGUAGES) expect(JSON.stringify(neighbourText('quico', language))).not.toMatch(/\b(tont[oa]|parvo|fool|silly)\b/i);
   });
@@ -77,6 +83,16 @@ describe('bubbles', () => {
   it('shout to the dogs in Galician whatever the language', () => {
     const [key] = Object.entries(BUBBLES.gl).find(([, text]) => text === 'Pasa, can!') ?? [''];
     for (const language of LANGUAGES) expect(bubbleText(key, {}, language)).toBe('Pasa, can!');
+  });
+
+  it('name the quarter where Chelo is going', () => {
+    expect(LANGUAGES.map((language) => speechOf('vanTo', 'peirao', language))).toEqual(['Vou para o Peirao!', '¡Voy para el Muelle!', 'Heading to the Pier!']);
+  });
+
+  it('are all said by somebody', () => {
+    const files = readdirSync(SOURCES, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.ts') && !name.endsWith('bubbles.ts'));
+    const code = files.map((name) => readFileSync(new URL(name, SOURCES), 'utf8')).join('\n');
+    expect(Object.keys(BUBBLES.gl).filter((id) => !code.includes(`'${id}'`))).toEqual([]);
   });
 
   it('stay empty for a line that is not written', () => {

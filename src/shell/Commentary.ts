@@ -38,6 +38,12 @@ export class Commentary {
     return text && { text: text.hint, detail: text.name, tone: 'plain' };
   }
 
+  rivalNear({ hazards }: Level): Notice {
+    const isCheloAround = hazards.some(({ kind }) => kind === 'chelo');
+    if (!isCheloAround) return { text: this.messages.rivalNear, tone: 'plain' };
+    return { text: bubbleText('nearlyOut', {}, this.language), detail: neighbourText('chelo', this.language)?.name, tone: 'plain' };
+  }
+
   read(event: SimEvent, state: MatchState, level: Level): Notice | null {
     if ('player' in event && event.player !== PLAYER) return this.readRival(event, state);
     const { messages } = this;
@@ -48,7 +54,7 @@ export class Commentary {
         return { text: hit(event.hazard) ?? messages.gotStunned, tone: 'alert' };
       case 'caught':
       case 'shove':
-        return { text: hit(event.hazard) ?? messages.gotStunned, tone: 'alert' };
+        return { text: hit(event.hazard) ?? messages.gotStunned, tone: 'alert', isInBubble: event.type === 'caught' && level.hazards[event.hazard]?.kind === 'herminia' };
       case 'reel': {
         this.isChased = false;
         const back = event.to === 'knot' ? messages.toKnot : messages.toCentre;
@@ -81,7 +87,7 @@ export class Commentary {
       case 'loaf':
         return { text: messages.gotLoaf, tone: 'good' };
       case 'greet':
-        return { text: messages.greeted, tone: 'good' };
+        return { text: bubbleText('offYouGo', {}, this.language), tone: 'good', isInBubble: true };
       case 'truceStarts':
         return { text: messages.truce, tone: 'good' };
       case 'advice': {

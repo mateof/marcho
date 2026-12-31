@@ -1,6 +1,6 @@
 import './ui/styles.css';
 import { createGameView } from './game/createGameView';
-import { bubbleText } from './i18n/bubbles';
+import { speechOf } from './i18n/bubbles';
 import { MESSAGES } from './i18n/messages';
 import { preferredLanguage } from './i18n/languages';
 import { loadFont } from './lettering/loadFont';
@@ -31,7 +31,7 @@ async function boot(): Promise<void> {
     return;
   }
   try {
-    const view = createGameView(canvas, { speech: (id) => bubbleText(id, {}, store.profile.settings.language) });
+    const view = createGameView(canvas, { speech: (id, place) => speechOf(id, place, store.profile.settings.language) });
     new Shell(view, canvas, overlay, store).start();
   } catch (error) {
     console.error('The game could not start', error);
