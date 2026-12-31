@@ -14,8 +14,7 @@ function dogsAfter(ticks: number, change: (state: MatchState) => void = () => un
   const level = generateLevel('normal', 5, 1);
   expect(level.chaser).toBe('cans');
   const state = createMatch(level, { players: 1, round: 1 });
-  const vision = new Vision(level.size);
-  vision.openWide();
+  const vision = new Vision();
   const cloakroom = { material: null, single: () => ({ mesh: new Group(), show: vi.fn(), dispose: vi.fn() }) } as unknown as Cloakroom;
   const chaser = new Chaser(level, cloakroom, vision);
   state.tick = 0;

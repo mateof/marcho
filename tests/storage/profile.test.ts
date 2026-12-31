@@ -37,6 +37,46 @@ describe('profile', () => {
     expect(profile.profile.records.easy).toBe(80);
   });
 
+  it('keeps the times of each map apart, and those of the first one where they always were', () => {
+    const store = memoryStore();
+    const first = new ProfileStore('gl', store);
+    first.addTime('normal', 72);
+    expect(first.addTime('normal', 95, 'redes')).toBe(true);
+    expect(first.addTime('normal', 99, 'redes')).toBe(false);
+    expect(first.addTime('easy', 40, 'vigo')).toBe(true);
+    const second = new ProfileStore('gl', store);
+    expect(second.profile.records).toEqual({ easy: null, normal: 72, hard: null });
+    expect(second.profile.mapRecords).toEqual({ redes: { easy: null, normal: 95, hard: null }, vigo: { easy: 40, normal: null, hard: null } });
+    expect([second.bestTime('normal'), second.bestTime('normal', 'redes'), second.bestTime('normal', 'corme')]).toEqual([72, 95, null]);
+  });
+
+  it('opens a profile from before there were maps with its times in Porto Marchar', () => {
+    const old = { settings: { language: 'es', difficulty: 'hard' }, records: { easy: 61.2, normal: null, hard: 88 }, rounds: { easy: 3, normal: 0, hard: 2 } };
+    const { settings, records, mapRecords, rounds } = parseProfile(JSON.stringify(old), 'gl');
+    expect(settings).toMatchObject({ map: 'porto', language: 'es', difficulty: 'hard' });
+    expect({ records, rounds }).toEqual({ records: old.records, rounds: old.rounds });
+    expect(mapRecords).toEqual({});
+  });
+
+  it('keeps the random place as the choice of the player', () => {
+    expect(parseProfile(JSON.stringify({ settings: { map: 'random' } }), 'gl').settings.map).toBe('random');
+    expect(parseProfile(null, 'gl').settings.map).toBe('porto');
+  });
+
+  it('opens in Porto Marchar when the saved map cannot be played, and keeps the times of the maps that will come', () => {
+    const saved = { settings: { map: 'redes', difficulty: 'hard' }, records: { easy: 50 }, mapRecords: { redes: { easy: 70 }, atlantida: { easy: 9 } } };
+    const { settings, records, mapRecords } = parseProfile(JSON.stringify(saved), 'gl');
+    expect(settings).toMatchObject({ map: 'porto', difficulty: 'hard' });
+    expect(records.easy).toBe(50);
+    expect(mapRecords).toEqual({ redes: { easy: 70, normal: null, hard: null } });
+  });
+
+  it.each([null, 7, 'x', [], { redes: 'x' }, { redes: { easy: -1, normal: '9', hard: 1e999 } }])('takes no time from the broken map records %j', (mapRecords) => {
+    const profile = parseProfile(JSON.stringify({ records: { easy: 50 }, mapRecords }), 'gl');
+    expect(profile.records.easy).toBe(50);
+    expect(Object.values(profile.mapRecords).flatMap((records) => Object.values(records)).filter((time) => time !== null)).toEqual([]);
+  });
+
   it('counts the rounds of each difficulty on its own, also between visits', () => {
     const store = memoryStore();
     const first = new ProfileStore('gl', store);

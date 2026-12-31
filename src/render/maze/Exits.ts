@@ -8,7 +8,6 @@ import { Owned } from '../core/Owned';
 import { PALETTE } from '../core/palette';
 import { ShapeBuilder, type Triple } from '../core/ShapeBuilder';
 import { createToyMaterial } from '../core/toyMaterial';
-import type { VisionUniforms } from '../core/Vision';
 
 const BOARD_OUT = [3.4, 3.4, 3.4, 2.2] as const;
 const BOARD_UP = 2.3;
@@ -70,11 +69,8 @@ export class Exits {
   private readonly boards: { mesh: Mesh; exit: Exit }[] = [];
   private readonly beacons: InstancedMesh<CylinderGeometry, MeshBasicMaterial>;
 
-  constructor(
-    private readonly level: Level,
-    vision: VisionUniforms,
-  ) {
-    const material = this.owned.keep(createToyMaterial(vision, { reach: 'remembered' }));
+  constructor(private readonly level: Level) {
+    const material = this.owned.keep(createToyMaterial());
     const gates = new ShapeBuilder();
     for (const exit of level.exits) gate(gates, level, exit);
     const gateMesh = new Mesh(this.owned.keep(gates.build({ floor: 0.7, reach: 1.4 })), material);

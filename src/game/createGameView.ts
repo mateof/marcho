@@ -67,6 +67,7 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
   let showroom: Showroom | null = null;
   let area: DOMRect | null = null;
   const freeAreas: Partial<Record<FreeScene, DOMRect>> = {};
+  let covered: readonly DOMRect[] = [];
   let isRunning = false;
   let isPaused = false;
   let isReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -95,6 +96,7 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
     renderer.setSize(clientWidth, clientHeight, false);
     playing?.world.rig.resize(clientWidth, clientHeight);
     if (playing) playing.world.rig.freeArea = freeAreas[playing.run.isShowcase ? 'backdrop' : 'overview'] ?? null;
+    playing?.world.leaveFree(freeAreas.race ?? null, covered);
     if (showroom && area) showroom.frame(area, canvas.getBoundingClientRect());
   };
 
@@ -166,7 +168,7 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
   const buildBackdrop = async (): Promise<void> => {
     const seats = (['maruxa', 'suso', 'pura', 'anxo'] as const).map((character) => ({ character, skill: 'normal' as const }));
     const seed = Math.floor(Math.random() * 2 ** 31);
-    const next = await assemble({ difficulty: 'easy', seed, round: 0, seats }, SHOWCASE_RADIUS, () => {});
+    const next = await assemble({ map: 'porto', difficulty: 'easy', seed, round: 0, seats }, SHOWCASE_RADIUS, () => {});
     next.run.skipOverview();
     for (let ticks = 0; ticks < LEAD_IN_SECONDS * TICK_RATE; ticks++) next.run.advance(1 / TICK_RATE);
     present(next, 'backdrop');
@@ -264,6 +266,10 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
     setFreeArea(scene, free) {
       freeAreas[scene] = free;
       fit();
+    },
+    setCovered(areas) {
+      covered = areas;
+      playing?.world.leaveFree(freeAreas.race ?? null, covered);
     },
     showCharacter(character, outfit, place) {
       const entrant = entrantOf({ character, outfit });

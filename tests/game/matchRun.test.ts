@@ -5,6 +5,7 @@ import { fingerprint } from '../../src/sim/fingerprint';
 import { MATCH } from '../../src/sim/tuning';
 
 const setup: MatchSetup = {
+  map: 'porto',
   difficulty: 'easy',
   seed: 9,
   round: 1,

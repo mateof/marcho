@@ -1,7 +1,10 @@
-import { type BufferGeometry, DataTexture, InstancedMesh, type Material, Mesh, type Object3D, Sprite, Vector3 } from 'three';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { type BufferGeometry, DataTexture, DirectionalLight, InstancedMesh, type Material, Mesh, type Object3D, type ShaderMaterial, Sprite, Vector3 } from 'three';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { areaOf } from '../../src/render/CameraRig';
+import { EdgeMarks, MARK_REACH } from '../../src/render/effects/EdgeMarks';
 import { Particles, WOOL } from '../../src/render/effects/Particles';
-import { WorldView } from '../../src/render/WorldView';
+import { Vignette } from '../../src/render/effects/Vignette';
+import { groundInRace, WorldView } from '../../src/render/WorldView';
 import { MATCH } from '../../src/sim/tuning';
 import { MatchRun } from '../../src/game/MatchRun';
 import { generateLevel } from '../../src/sim/maze/generate';
@@ -20,7 +23,7 @@ function build(extras: object = {}): { world: WorldView; run: MatchRun } {
   const steps = WorldView.assemble({ level, entrants, atlas: new DataTexture(), speech: () => 'Ola' });
   let step = steps.next();
   while (!step.done) step = steps.next();
-  return { world: step.value, run: new MatchRun(level, { difficulty: 'easy', seed: 3, round: 0, seats }) };
+  return { world: step.value, run: new MatchRun(level, { map: 'porto', difficulty: 'easy', seed: 3, round: 0, seats }) };
 }
 
 function resourcesOf(root: Object3D): Set<BufferGeometry | Material | InstancedMesh> {
@@ -125,4 +128,76 @@ it.each([[360, 640], [844, 390], [1280, 800]])('marks which one is you before th
   play(match, 0.1);
   expect(mark.visible).toBe(false);
   world.dispose();
+});
+
+describe.each([[390, 844], [844, 390], [1280, 800]])('the race at %ix%i', (width, height) => {
+  const drawnBy = (world: WorldView, part: EdgeMarks | Vignette): Mesh => world.scene.children.find((child): child is Mesh => child instanceof Mesh && child.renderOrder === part.mesh.renderOrder)!;
+  const duskOf = (world: WorldView): number => {
+    const { visible, material } = drawnBy(world, new Vignette());
+    return visible ? (material as ShaderMaterial).uniforms.share.value : 0;
+  };
+  const race = (): ReturnType<typeof build> => {
+    const match = build();
+    match.world.rig.resize(width, height);
+    play(match, 0.1);
+    expect(duskOf(match.world)).toBe(0);
+    match.run.skipOverview();
+    while (match.run.state.tick < 5) play(match, 0.1);
+    return match;
+  };
+  const chasedFrom = ({ world, run }: ReturnType<typeof build>, away: number): { x: number; y: number }[] => {
+    const snapshot = run.snapshot();
+    const [me] = snapshot.places;
+    Object.assign(run.state.chaser, { mode: 'chasing', target: 0 });
+    world.update({ ...snapshot, movers: [], chaser: { ...snapshot.chaser, x: me.x + away, z: me.z } }, 0);
+    const { visible, geometry } = drawnBy(world, new EdgeMarks());
+    const place = geometry.getAttribute('place');
+    return Array.from({ length: visible ? (geometry as Mesh['geometry'] & { instanceCount: number }).instanceCount : 0 }, (_, index) => ({ x: place.getX(index), y: place.getY(index) }));
+  };
+
+  it('shows the ground that the rules give and darkens the edges', () => {
+    const { world, run } = race();
+    const ground = groundInRace(run.level, false);
+    expect(areaOf(world.rig.groundCorners()) / ground).toBeCloseTo(1, 1);
+    expect(duskOf(world)).toBe(1);
+    world.dispose();
+  });
+
+  it('marks the chaser only while it is out of the picture, inside the frame and away from what is covered', () => {
+    const match = race();
+    expect(chasedFrom(match, 3)).toEqual([]);
+    const frame = { left: 20, top: 20, width: width - 60, height: height - 40 };
+    match.world.leaveFree(frame, []);
+    const [free, ...others] = chasedFrom(match, 60);
+    expect(others).toEqual([]);
+    expect(free.x).toBeCloseTo(width - 40 - MARK_REACH);
+    match.world.leaveFree(frame, [{ left: free.x - 10, top: free.y - 10, width: 20, height: 20 }]);
+    const [moved] = chasedFrom(match, 60);
+    expect(Math.hypot(moved.x - free.x, moved.y - free.y)).toBeGreaterThanOrEqual(MARK_REACH);
+    match.world.dispose();
+  });
+
+  it('draws in detail every wall in view, so that nobody sees where the plain ones begin', () => {
+    const { world } = race();
+    const walls = world.scene.children.find(({ children: [first] }) => first instanceof InstancedMesh && first.customDepthMaterial)!;
+    const piles = walls.children.slice(1) as InstancedMesh[];
+    const [detailed, plain] = [0, 1].map((side) => piles.filter((_, index) => index % 2 === side).reduce((sum, { count }) => sum + count, 0));
+    expect(detailed).toBeGreaterThan(50);
+    expect(plain).toBe(0);
+    world.dispose();
+  });
+
+  it('keeps everything in view between the sun and the end of its shadows', () => {
+    const { world } = race();
+    const sun = world.scene.children.find((child) => child instanceof DirectionalLight)!;
+    sun.updateMatrixWorld();
+    sun.shadow.updateMatrices(sun);
+    for (const { x, z } of world.rig.groundCorners()) {
+      for (const y of [0, 4]) {
+        const lit = new Vector3(x, y, z).project(sun.shadow.camera);
+        for (const reach of lit.toArray()) expect(Math.abs(reach)).toBeLessThanOrEqual(1);
+      }
+    }
+    world.dispose();
+  });
 });

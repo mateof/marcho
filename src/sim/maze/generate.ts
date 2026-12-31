@@ -1,8 +1,9 @@
 import { castFor, chaserOf, helperOf, wholeRound } from '../cast';
 import { sideCellsOf } from '../hazards';
+import { rulesOf } from '../maps';
 import { nextRandom, type RandomSource } from '../random';
 import { RULES } from '../tuning';
-import type { Difficulty, Exit, Level, RouteKind } from '../types';
+import type { Difficulty, Exit, Level, MapId, RouteKind } from '../types';
 import { fillDeadEnds } from './blocks';
 import { carve } from './carve';
 import { placeConvoys } from './convoys';
@@ -12,7 +13,6 @@ import { centreCell, type Grid, isJunction, isPlaza, neighbour, SIDES } from './
 import { adviceFor, placeHelpers } from './helpers';
 import { openLoops } from './loops';
 import { type PlacedHazards, placeHazards } from './placeHazards';
-import { type MazeRules, THIN_WALLS } from './rules';
 import { findTerritory, placeWeapons } from './territory';
 
 export const GENERATOR_VERSION = 4;
@@ -67,10 +67,11 @@ function hazardsNear(grid: Grid, { hazards }: PlacedHazards): number[][] {
   return near;
 }
 
-function tryLevel(difficulty: Difficulty, seed: number, attempt: number, round: number, rules: MazeRules): Level | null {
+function tryLevel(difficulty: Difficulty, seed: number, attempt: number, round: number, map: MapId): Level | null {
   const random = { seed: (Math.imul(seed, 7919) + Math.imul(attempt, 104729)) | 0 };
   nextRandom(random);
   const { size } = RULES[difficulty];
+  const rules = rulesOf(map);
   const grid = carve(size, random);
   const routes = openRoutes(grid, rules.longRoute[difficulty], random);
   if (!routes) return null;
@@ -81,7 +82,7 @@ function tryLevel(difficulty: Difficulty, seed: number, attempt: number, round: 
     random,
   );
   if (rules.blocks) fillDeadEnds(grid, routes, rules.blocks);
-  const cast = castFor(difficulty, round);
+  const cast = castFor(difficulty, round, map);
   const territory = findTerritory(grid, routes, difficulty, random);
   if (!territory) return null;
   let placed: PlacedHazards | null = null;
@@ -104,6 +105,7 @@ function tryLevel(difficulty: Difficulty, seed: number, attempt: number, round: 
   const passages = grid.open.slice();
   for (const { cell, side } of exits) passages[cell] |= 1 << side;
   return {
+    map,
     version: GENERATOR_VERSION,
     seed,
     attempt,
@@ -125,9 +127,9 @@ function tryLevel(difficulty: Difficulty, seed: number, attempt: number, round: 
   };
 }
 
-export function generateLevel(difficulty: Difficulty, seed: number, round = 0, rules: MazeRules = THIN_WALLS): Level {
+export function generateLevel(difficulty: Difficulty, seed: number, round = 0, map: MapId = 'porto'): Level {
   for (let attempt = 0; attempt < MOST_ATTEMPTS; attempt++) {
-    const level = tryLevel(difficulty, seed, attempt, wholeRound(round), rules);
+    const level = tryLevel(difficulty, seed, attempt, wholeRound(round), map);
     if (level) return level;
   }
   throw new Error(`No ${difficulty} maze for seed ${seed} in ${MOST_ATTEMPTS} attempts`);

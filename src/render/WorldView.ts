@@ -1,18 +1,18 @@
-import { Color, DirectionalLight, HemisphereLight, Mesh, PlaneGeometry, Scene, ShaderMaterial, type Texture } from 'three';
+import { Color, DirectionalLight, HemisphereLight, Matrix4, Mesh, PlaneGeometry, Scene, ShaderMaterial, type Texture, Vector3 } from 'three';
 import { createCharacterMaterial } from '../characters/characterMaterial';
-import { visionRadiusOf } from '../sim/ai/view';
+import { lengthOf } from '../sim/math';
 import { centreX, centreZ } from '../sim/space';
-import { MATCH, MAZE } from '../sim/tuning';
+import { LOOKOUT, MATCH, MAZE, RULES } from '../sim/tuning';
 import type { Level, MatchState, Mover, PackMember, SimEvent } from '../sim/types';
 import { Chaser } from './actors/Chaser';
 import { Helpers } from './actors/Helpers';
 import { type Entrant, type Place, placeOf, Players } from './actors/Players';
 import { Threads } from './actors/Threads';
-import { CameraRig, easeJourney, frameCircle, frameRectangle, MAP_TILT, raceTilt, type Shot } from './CameraRig';
+import { type Area, CAMERA_TILT, CameraRig, easeJourney, frameCircle, frameGround, frameRectangle, MAP_TILT, raceWindow, type Shot } from './CameraRig';
 import { Owned } from './core/Owned';
 import { PALETTE } from './core/palette';
 import { ShapeBuilder } from './core/ShapeBuilder';
-import { addVision, createToyMaterial } from './core/toyMaterial';
+import { createToyMaterial } from './core/toyMaterial';
 import { Vision } from './core/Vision';
 import type { Speech } from './effects/Bubbles';
 import { Chatter } from './effects/Chatter';
@@ -21,34 +21,40 @@ import { GroundEffects } from './effects/GroundEffects';
 import { markPixels, OwnMark } from './effects/OwnMark';
 import { CONFETTI, DUST, KNOCK, Particles, SPLASH, WOOL } from './effects/Particles';
 import { Pickups } from './effects/Pickups';
+import { Vignette } from './effects/Vignette';
 import { Cloakroom } from './hazards/Cloakroom';
 import { isOnTheRoad, MOVER_HEARD, poseOfHazard } from './hazards/clock';
 import { HazardStage } from './hazards/HazardStage';
-import { journeyAt, shotAt, visionAt } from './journey';
+import { journeyAt, shotAt } from './journey';
+import { lookOf, type MapLook, type PlazaLook } from './maps';
 import { buildCoast } from './maze/coast';
 import { type Decal, Decals } from './maze/Decals';
 import { BEACONS_LIT_AT, exitPlace, Exits, UPRIGHT_ROOM } from './maze/Exits';
 import { Floor } from './maze/Floor';
 import { buildLandmarks } from './maze/landmarks';
-import { quarterAt } from './maze/quarters';
 import { Gulls } from './maze/Gulls';
 import { Sea } from './maze/Sea';
 import { Signpost } from './maze/Signpost';
 import type { Standing } from './maze/WallLowering';
 import { layWalls } from './maze/wallLayout';
 import { WallView } from './maze/WallView';
+import { zoneAt } from './maze/zones';
 
-const SUN_FROM = [-0.62, 1, 0.5] as const;
+const SUN_FROM = new Vector3(-0.62, 1, 0.5).normalize();
 const OVERVIEW_MARGIN = 7;
 const DETAIL_WITHIN = 130;
 const LEAD = 1.1;
-const SHADOW_ROOM = 5;
+const SHADOW_ROOM = 3;
+const SHADOW_OUT = 13;
+const TALLEST = 4;
+const FULL_SCREEN_SHARE = 2.5;
+const MOST_OF_THE_MAP = 0.4;
+const DETAIL_REACH = 32;
 const GUIDE_TICKS = 180;
 const STEP_SECONDS = 0.26;
 const SHAKE_SECONDS = 0.28;
-const HAZARD_SIGHT = 1.45;
 const STILL_FAR = 0.72;
-const SHOWCASE_SIGHT = 3.6;
+const GROWN_BY = 0.86;
 
 export interface Snapshot {
   state: MatchState;
@@ -67,11 +73,11 @@ export interface WorldOptions {
   showcaseRadius?: number;
 }
 
-function decalsOf({ size, hazards, territory, lookouts, exits }: Level): Decal[] {
+function decalsOf({ size, hazards, territory, lookouts, exits }: Level, plaza: PlazaLook): Decal[] {
   const at = (cell: number): { x: number; z: number } => ({ x: centreX(size, cell), z: centreZ(size, cell) });
   const square = (side: number): { width: number; depth: number } => ({ width: side, depth: side });
   return [
-    { kind: 'rose', x: 0, z: 0, ...square(5.4), color: 0xffc27a, when: 'always' },
+    { kind: plaza.kind, x: 0, z: 0, ...square(plaza.side), color: plaza.color, when: 'always' },
     ...territory.cells.map((cell): Decal => ({ kind: 'stripes', ...at(cell), ...square(MAZE.cell), color: PALETTE.danger, when: 'overview' })),
     { kind: 'paw', ...at(territory.den), ...square(3.1), color: PALETTE.cal, when: 'overview' },
     ...hazards.map(({ cell }): Decal => ({ kind: 'dot', ...at(cell), ...square(2.2), color: PALETTE.ember, when: 'overview' })),
@@ -81,13 +87,19 @@ function decalsOf({ size, hazards, territory, lookouts, exits }: Level): Decal[]
   ];
 }
 
+export function groundInRace({ size, difficulty }: Pick<Level, 'size' | 'difficulty'>, isLookingFar: boolean): number {
+  const radius = isLookingFar ? LOOKOUT.viewCells * MAZE.cell : RULES[difficulty].visionRadius;
+  const ground = Math.PI * radius ** 2 * (isLookingFar ? 1 : FULL_SCREEN_SHARE);
+  return Math.min(ground, MOST_OF_THE_MAP * (size * MAZE.cell) ** 2);
+}
+
 export class WorldView {
   readonly scene = new Scene();
   readonly rig = new CameraRig();
-  readonly vision: Vision;
+  readonly vision = new Vision();
   isReduced = false;
   private readonly owned = new Owned();
-  private readonly sun = new DirectionalLight(0xffdfb0, 2.7);
+  private readonly sun = new DirectionalLight();
   private readonly walls: WallView;
   private readonly signpost: Signpost;
   private readonly floor: Floor;
@@ -105,13 +117,15 @@ export class WorldView {
   private readonly particles: Particles;
   private readonly chatter: Chatter;
   private readonly ownMark: OwnMark | null;
-  private readonly ground: GroundEffects;
+  private readonly groundEffects: GroundEffects;
   private readonly edges = new EdgeMarks();
+  private readonly vignette = new Vignette();
   private readonly veil: Mesh<PlaneGeometry, ShaderMaterial>;
   private readonly level: Level;
+  private readonly look: MapLook;
   private readonly showcaseRadius: number | null;
   private seconds = 0;
-  private radius: number;
+  private ground = 0;
   private lead = { x: 0, z: 0 };
   private shake = 0;
   private readonly strides: number[];
@@ -121,60 +135,53 @@ export class WorldView {
 
   private constructor({ level, entrants, atlas, speech, showcaseRadius }: WorldOptions) {
     this.level = level;
+    this.look = lookOf(level.map);
+    const { light, plaza, sea, zones } = this.look;
     this.showcaseRadius = showcaseRadius ?? null;
-    this.vision = new Vision(level.size);
-    this.radius = 0;
-    const { uniforms } = this.vision;
     const half = (level.size * MAZE.cell) / 2;
     this.scene.background = new Color(PALETTE.ink);
+    this.sun.color.set(light.sun);
+    this.sun.intensity = light.sunStrength;
     this.sun.shadow.normalBias = 0.05;
     this.sun.shadow.bias = -0.0004;
-    this.scene.add(new HemisphereLight(0xfff0de, 0x7a63c4, 1.75), this.sun, this.sun.target);
-    const seen = this.owned.keep(createToyMaterial(uniforms, { reach: 'seen' }));
-    const remembered = this.owned.keep(createToyMaterial(uniforms, { reach: 'remembered' }));
+    this.scene.add(new HemisphereLight(light.sky, light.ground, light.skyStrength), this.sun, this.sun.target);
+    const toy = this.owned.keep(createToyMaterial());
     const cast = this.owned.keep(createCharacterMaterial(atlas));
-    const paint = cast.onBeforeCompile;
-    cast.onBeforeCompile = (shader, renderer) => {
-      paint.call(cast, shader, renderer);
-      addVision(shader, uniforms, 'seen');
-    };
-    cast.customProgramCacheKey = () => 'character-seen';
     const cloakroom = new Cloakroom(cast);
     const walls = layWalls(level);
-    this.walls = new WallView(walls, uniforms);
-    this.signpost = new Signpost(walls, seen, uniforms);
-    this.floor = new Floor(level, uniforms);
-    this.sea = new Sea(uniforms);
-    this.gulls = new Gulls(level, seen);
-    this.exits = new Exits(level, uniforms);
-    const coast = new Mesh(this.owned.keep(buildCoast(half, level.seed)), remembered);
-    const landmarks = new Mesh(this.owned.keep(buildLandmarks(level)), remembered);
-    coast.receiveShadow = true;
-    landmarks.castShadow = true;
-    this.decals = new Decals(decalsOf(level), uniforms);
+    this.walls = new WallView(walls, zones);
+    this.signpost = new Signpost(walls, toy);
+    this.floor = new Floor(level, zones);
+    this.sea = new Sea(half, sea);
+    this.gulls = new Gulls(level, toy);
+    this.exits = new Exits(level);
+    const coast = buildCoast(half, level.seed, zones).map((stretch) => new Mesh(this.owned.keep(stretch), toy));
+    const landmarks = buildLandmarks(level, this.look).map((stretch) => new Mesh(this.owned.keep(stretch), toy));
+    for (const stretch of coast) stretch.receiveShadow = true;
+    for (const stretch of landmarks) stretch.castShadow = true;
+    this.decals = new Decals(decalsOf(level, plaza));
     const long = level.exits.find(({ kind }) => kind === 'long')?.path ?? [];
     const guided = level.difficulty === 'easy' ? long.slice(0, Math.ceil(long.length / 4)) : [];
     this.guide = new Decals(
       guided.map((cell): Decal => ({ kind: 'path', x: centreX(level.size, cell), z: centreZ(level.size, cell), width: MAZE.cell * 1.62, depth: MAZE.cell * 1.62, color: PALETTE.ember, when: 'overview' })),
-      uniforms,
     );
-    this.hazards = new HazardStage(level, this.vision, { cloakroom, toy: seen });
+    this.hazards = new HazardStage(level, this.vision, { cloakroom, toy });
     this.players = new Players(entrants, cast, level, this.vision);
-    this.threads = new Threads(level, entrants.length, uniforms);
+    this.threads = new Threads(level, entrants.length);
     this.chaser = new Chaser(level, cloakroom, this.vision);
     this.helpers = new Helpers(level, cloakroom, this.vision);
-    this.pickups = new Pickups(level, entrants.length, seen, this.vision);
-    this.particles = new Particles(seen);
+    this.pickups = new Pickups(level, entrants.length, toy, this.vision);
+    this.particles = new Particles(toy);
     this.chatter = new Chatter(level, entrants[0].role, this.vision, this.helpers, speech);
     this.ownMark = speech && this.showcaseRadius === null ? new OwnMark(speech('you')) : null;
     if (this.ownMark) this.scene.add(this.ownMark.sprite);
     const rope = new ShapeBuilder().box([0.12, 0.12, 1], 0xb06a8f, {}, 0.04).build();
-    this.ground = new GroundEffects(level, entrants.length, seen, rope, uniforms);
+    this.groundEffects = new GroundEffects(level, entrants.length, toy, rope);
     this.strides = entrants.map(() => 0);
     this.veil = this.createVeil();
     this.scene.add(
-      coast, landmarks, this.sea.mesh, this.gulls.mesh, this.floor.mesh, this.walls.group, this.signpost.group, this.exits.group, this.decals.mesh, this.guide.mesh, this.hazards.group, this.threads.mesh,
-      this.players.group, this.chaser.group, this.helpers.group, this.pickups.group, this.particles.mesh, this.chatter.group, this.ground.group, this.edges.mesh, this.veil,
+      ...coast, ...landmarks, this.sea.mesh, this.gulls.mesh, this.floor.mesh, this.walls.group, this.signpost.group, this.exits.group, this.decals.mesh, this.guide.mesh, this.hazards.group, this.threads.mesh,
+      this.players.group, this.chaser.group, this.helpers.group, this.pickups.group, this.particles.mesh, this.chatter.group, this.groundEffects.group, this.vignette.mesh, this.edges.mesh, this.veil,
     );
   }
 
@@ -240,18 +247,14 @@ export class WorldView {
     const journey = journeyAt(tick, this.isReduced);
     const isOverview = journey.descent <= 0;
     const me = places[0];
-    const wanted = this.showcaseRadius ?? visionRadiusOf(this.level, state.players[0]);
-    this.radius = this.radius === 0 ? wanted : this.radius + (wanted - this.radius) * Math.min(1, delta * (this.isReduced ? 60 : 4));
-    const sight = this.showcaseRadius === null ? this.radius : this.radius * SHOWCASE_SIGHT;
-    const reach = visionAt(journey, (this.level.size * MAZE.cell) / 2, sight);
-    if (reach === Infinity) this.vision.openWide();
-    else this.vision.look(me.x, me.z, reach);
-    if (tick >= -MATCH.countdownTicks) this.vision.remember();
+    const wanted = groundInRace(this.level, state.players[0].lookoutTicks > 0);
+    this.ground = this.ground === 0 ? wanted : this.ground + (wanted - this.ground) * Math.min(1, delta * (this.isReduced ? 60 : 4));
     this.aim(snapshot, journey, delta);
+    this.vision.look(this.rig.camera);
     const bodies: Standing[] = [
       ...places.filter(({ x, z }, index) => index === 0 || this.vision.sees(x, z)),
       ...(this.vision.sees(chaser.x, chaser.z) ? [{ x: chaser.x, z: chaser.z, reach: 0.6 }] : []),
-      ...this.hazards.update(state, movers, this.seconds, delta, journey.descent < STILL_FAR ? 0 : this.radius * HAZARD_SIGHT),
+      ...this.hazards.update(state, movers, this.seconds, delta, Math.min(1, Math.max(0, (journey.descent - STILL_FAR) / (GROWN_BY - STILL_FAR)))),
       ...this.helpers.update(state, this.seconds, delta),
     ];
     if (this.ownMark) {
@@ -259,12 +262,12 @@ export class WorldView {
       this.ownMark.update(me, markPixels(...this.rig.size) * this.rig.unitsPerPixel);
     }
     this.signpost.group.visible = !isOverview;
-    this.walls.update(isOverview ? [] : bodies, delta, { x: me.x, z: me.z, reach: this.rig.shot.distance < DETAIL_WITHIN ? this.radius : -Infinity, camera: this.rig.camera, tilt: this.rig.shot.tilt });
+    this.walls.update(isOverview ? [] : bodies, delta, { x: me.x, z: me.z, reach: this.rig.shot.distance < DETAIL_WITHIN ? DETAIL_REACH : -Infinity, camera: this.rig.camera, tilt: this.rig.shot.tilt });
     this.players.update(state, places, delta);
     this.chaser.update(state, [chaser, ...pack], delta);
     this.threads.update(state, places);
     this.pickups.update(state, places, this.seconds, delta, isOverview);
-    this.ground.update(state, places, this.seconds);
+    this.groundEffects.update(state, places, this.seconds);
     this.walk(state, delta);
     this.particles.update(delta);
     this.chatter.isStill = this.isReduced;
@@ -277,7 +280,8 @@ export class WorldView {
     this.sea.update(this.seconds);
     this.gulls.mesh.visible = !isOverview;
     this.gulls.update(this.isReduced ? 0 : this.seconds);
-    this.edges.update(me, reach, isOverview || this.showcaseRadius !== null ? [] : this.marks(snapshot));
+    this.edges.update(me, this.rig, isOverview || this.showcaseRadius !== null ? [] : this.marks(snapshot));
+    this.vignette.share = this.showcaseRadius === null ? easeJourney(journey.descent) : 0;
     this.veil.visible = journey.fade > 0;
     this.veil.material.uniforms.share.value = journey.fade;
   }
@@ -285,6 +289,11 @@ export class WorldView {
   private firstTick({ tick }: MatchState): number {
     this.firstTickSeen ??= tick;
     return this.firstTickSeen;
+  }
+
+  leaveFree(frame: Area | null, covered: readonly Area[]): void {
+    this.edges.frame = frame;
+    this.edges.covered = covered;
   }
 
   overviewShot(): Shot {
@@ -302,23 +311,38 @@ export class WorldView {
     this.lead.z += (facingZ * pull - this.lead.z) * ease;
     this.shake = Math.max(0, this.shake - delta);
     const sway = this.isReduced ? 0 : (this.shake / SHAKE_SECONDS) * 0.22 * Math.sin(this.shake * 70);
-    const below = { x: places[0].x + this.lead.x + sway, z: places[0].z + this.lead.z, distance: frameCircle(this.radius, this.rig.aspect), tilt: raceTilt(this.rig.aspect) };
-    if (this.showcaseRadius !== null) this.rig.show(below, this.rig.freeCentre, 1);
-    else this.rig.show(shotAt(journey, this.overviewShot(), below), undefined, 1 - easeJourney(journey.descent));
+    const { rig, showcaseRadius } = this;
+    const [width, height] = rig.size;
+    const at = { x: places[0].x + this.lead.x + sway, z: places[0].z + this.lead.z, tilt: CAMERA_TILT };
+    if (showcaseRadius !== null) rig.show({ ...at, distance: frameCircle(showcaseRadius, rig.aspect) }, rig.freeCentre, 1);
+    else {
+      const below = { ...at, distance: frameGround(this.ground, { width, height }) };
+      rig.show(shotAt(journey, this.overviewShot(), below), undefined, 1 - easeJourney(journey.descent), raceWindow({ width, height }));
+    }
     this.light(journey.descent < STILL_FAR);
   }
 
   private light(isFar: boolean): void {
     const { shadow, target, position } = this.sun;
     if (isFar && this.hasFarShadow) return;
-    const room = isFar ? (this.level.size * MAZE.cell) / 2 + 9 : this.radius + SHADOW_ROOM;
-    const reach = room * 1.25;
-    const texel = (reach * 2) / shadow.mapSize.x;
-    const snap = (value: number): number => Math.round(value / texel) * texel;
-    const { x, z } = isFar ? { x: 0, z: 0 } : this.rig.focus;
-    target.position.set(snap(x), 0, snap(z));
-    position.set(...SUN_FROM).multiplyScalar(room * 1.6).add(target.position);
-    Object.assign(shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: room * 4 });
+    const edge = (this.level.size * MAZE.cell) / 2 + SHADOW_OUT;
+    const focus = isFar ? new Vector3() : this.rig.focus.clone();
+    const ground = isFar ? [-edge, edge].flatMap((x) => [-edge, edge].map((z) => new Vector3(x, 0, z))) : this.rig.groundCorners().map((corner) => corner.sub(focus));
+    const axes = [new Vector3(), new Vector3(), new Vector3()] as const;
+    new Matrix4().lookAt(SUN_FROM, new Vector3(), new Vector3(0, 1, 0)).extractBasis(...axes);
+    const corners = [...ground, ...ground.map((corner) => corner.clone().setY(TALLEST))];
+    const [across, up, deep] = axes.map((axis) => {
+      const reaches = corners.map((corner) => corner.dot(axis));
+      return { least: Math.floor(Math.min(...reaches)) - SHADOW_ROOM, most: Math.ceil(Math.max(...reaches)) + SHADOW_ROOM };
+    });
+    for (const [axis, { least, most }, texels] of [[axes[0], across, shadow.mapSize.x], [axes[1], up, shadow.mapSize.y]] as const) {
+      const texel = (most - least) / texels;
+      const place = focus.dot(axis);
+      focus.addScaledVector(axis, Math.round(place / texel) * texel - place);
+    }
+    target.position.copy(focus);
+    position.copy(focus).addScaledVector(SUN_FROM, deep.most + 1);
+    Object.assign(shadow.camera, { left: across.least, right: across.most, top: up.most, bottom: up.least, near: 1, far: deep.most - deep.least + 1 });
     shadow.camera.updateProjectionMatrix();
     target.updateMatrixWorld();
     shadow.autoUpdate = !isFar;
@@ -326,16 +350,16 @@ export class WorldView {
     this.hasFarShadow = isFar;
   }
 
-  private marks({ state, chaser, movers }: Snapshot): EdgeMark[] {
+  private marks({ state, chaser, movers, places: [me] }: Snapshot): EdgeMark[] {
     const marks: EdgeMark[] = [];
     if (state.chaser.target === 0 && (state.chaser.mode === 'warning' || state.chaser.mode === 'chasing')) marks.push({ x: chaser.x, z: chaser.z, kind: 'chaser' });
     for (const mover of movers) {
       const { x, z, hazard } = mover;
       const isTraveller = this.level.hazards[hazard].track.length > 0;
-      if (isTraveller && isOnTheRoad(mover, poseOfHazard(this.level, state, hazard)) && this.vision.sees(x, z, MOVER_HEARD - this.radius)) marks.push({ x, z, kind: 'mover' });
+      if (isTraveller && isOnTheRoad(mover, poseOfHazard(this.level, state, hazard)) && lengthOf(x - me.x, z - me.z) <= MOVER_HEARD) marks.push({ x, z, kind: 'mover' });
     }
     if (state.tick >= BEACONS_LIT_AT) marks.push(...this.level.exits.map((exit): EdgeMark => ({ ...exitPlace(this.level, exit, 0), kind: 'exit' })));
-    return marks;
+    return marks.filter(({ x, z }) => !this.vision.sees(x, z));
   }
 
   private walk({ players }: MatchState, delta: number): void {
@@ -351,7 +375,7 @@ export class WorldView {
   private puff(player: number, share: number): void {
     const { x, z } = this.placeOf(player);
     if (!this.vision.sees(x, z)) return;
-    const isWet = quarterAt(this.level.seed, x, z) === 'peirao';
+    const { isWet } = this.look.zones[zoneAt(this.level.seed, x, z)];
     const kind = isWet ? SPLASH : DUST;
     this.particles.burst({ ...kind, x, y: 0.12, z, count: kind.count * share });
   }
@@ -379,7 +403,7 @@ export class WorldView {
 
   dispose(): void {
     for (const part of [
-      this.walls, this.signpost, this.floor, this.sea, this.gulls, this.exits, this.decals, this.guide, this.hazards, this.players, this.threads, this.chaser, this.helpers, this.pickups, this.particles, this.chatter, this.ground, this.edges, this.vision, this.owned,
+      this.walls, this.signpost, this.floor, this.sea, this.gulls, this.exits, this.decals, this.guide, this.hazards, this.players, this.threads, this.chaser, this.helpers, this.pickups, this.particles, this.chatter, this.groundEffects, this.vignette, this.edges, this.owned,
     ]) part.dispose();
     this.ownMark?.dispose();
     this.sun.shadow.map?.dispose();

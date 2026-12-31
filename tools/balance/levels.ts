@@ -1,5 +1,6 @@
 import { castFor } from '../../src/sim/cast';
 import { HAZARD_VARIANTS, mechanicOf, sideCellsOf } from '../../src/sim/hazards';
+import { rulesOf } from '../../src/sim/maps';
 import { isSolid } from '../../src/sim/maze/blocks';
 import { hasShelter } from '../../src/sim/maze/convoys';
 import { distancesFrom } from '../../src/sim/maze/distances';
@@ -8,7 +9,7 @@ import { LOOKOUT_COUNT } from '../../src/sim/maze/generate';
 import { centreCell, corridorAxis, isJunction, isOpen, isPlaza, sideBetween } from '../../src/sim/maze/grid';
 import { bestSideAt } from '../../src/sim/maze/helpers';
 import { CELLS_FROM_THE_DOGS, CONTRARY_CELLS, FEWEST_HAZARDS, MOST_SPREAD, spreadOf } from '../../src/sim/maze/placeHazards';
-import { type MazeRules, THIN_WALLS } from '../../src/sim/maze/rules';
+import type { MazeRules } from '../../src/sim/maze/rules';
 import { canEscapeFrom, cellsTrappedBehind, WEAPON_COUNT } from '../../src/sim/maze/territory';
 import { MAZE, PLAYER } from '../../src/sim/tuning';
 import type { Difficulty, Hazard, Level, NeighbourKind } from '../../src/sim/types';
@@ -93,8 +94,8 @@ function hazardProblems(level: Level): string[] {
 
 function castProblems(level: Level): string[] {
   const problems: string[] = [];
-  const { cast, difficulty, round, hazards } = level;
-  if (cast.join() !== castFor(difficulty, round).join()) problems.push(`cast ${cast.join()}`);
+  const { cast, difficulty, round, map, hazards } = level;
+  if (cast.join() !== castFor(difficulty, round, map).join()) problems.push(`cast ${cast.join()}`);
   if (new Set(cast).size !== MOST_KINDS) problems.push(`${new Set(cast).size} kinds in the cast`);
   const present = new Set<NeighbourKind>([level.chaser, ...hazards.map(({ kind }) => kind), ...level.helpers.map(({ kind }) => kind)]);
   const missing = cast.filter((kind) => !present.has(kind));
@@ -186,7 +187,8 @@ function blockProblems(level: Level, { blocks }: MazeRules): string[] {
   return problems;
 }
 
-export function problemsOf(level: Level, rules = THIN_WALLS): string[] {
+export function problemsOf(level: Level): string[] {
+  const rules = rulesOf(level.map);
   return [
     ...blockProblems(level, rules),
     ...routeProblems(level, rules),

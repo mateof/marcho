@@ -1,10 +1,11 @@
 import { createBot, seatInputs } from '../../src/sim/ai/bots';
 import type { BotMind } from '../../src/sim/ai/mind';
 import { fingerprint } from '../../src/sim/fingerprint';
+import { PLAYABLE_MAPS } from '../../src/sim/maps';
 import { createMatch, IDLE_INPUT, phaseOf, skipOverview, stepMatch } from '../../src/sim/match';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { MATCH, TICK_RATE } from '../../src/sim/tuning';
-import { DIFFICULTIES, type Difficulty, type Level, type MatchState, type SimEvent } from '../../src/sim/types';
+import { DIFFICULTIES, type Difficulty, type Level, type MapId, type MatchState, type SimEvent } from '../../src/sim/types';
 import { problemsOf } from '../balance/levels';
 import { drawMap, MARKS, RIVAL_COLOURS, ROUTE_COLOURS, STAGE_COLOURS } from './drawMap';
 
@@ -18,6 +19,7 @@ function find<Kind extends HTMLElement>(id: string): Kind {
 
 const canvas = find<HTMLCanvasElement>('map');
 const difficultyField = find<HTMLSelectElement>('difficulty');
+const mapField = find<HTMLSelectElement>('place');
 const roundField = find<HTMLInputElement>('round');
 const seedField = find<HTMLInputElement>('seed');
 const timeField = find<HTMLInputElement>('time');
@@ -127,14 +129,15 @@ function show(): void {
   );
 }
 
-function open(difficulty: Difficulty, seed: number, round: number): void {
-  level = generateLevel(difficulty, seed, round);
+function open(difficulty: Difficulty, seed: number, round: number, map: MapId): void {
+  level = generateLevel(difficulty, seed, round, map);
   skills = [...DIFFICULTIES, difficulty];
   isPlaying = false;
   difficultyField.value = difficulty;
+  mapField.value = map;
   seedField.value = String(seed);
   roundField.value = String(round);
-  history.replaceState(null, '', `?difficulty=${difficulty}&seed=${seed}&round=${round}`);
+  history.replaceState(null, '', `?difficulty=${difficulty}&seed=${seed}&round=${round}&map=${map}`);
   restartRace();
   timeField.min = String(state.tick);
   timeField.max = String(MATCH.limitTicks);
@@ -147,15 +150,16 @@ function askedRound(): number {
 }
 
 function openFromFields(change = 0): void {
-  open(difficultyField.value as Difficulty, Math.max(1, Math.floor(Number(seedField.value)) + change), askedRound());
+  open(difficultyField.value as Difficulty, Math.max(1, Math.floor(Number(seedField.value)) + change), askedRound(), mapField.value as MapId);
 }
 
 function searchBroken(): void {
   const difficulty = difficultyField.value as Difficulty;
+  const map = mapField.value as MapId;
   const first = Number(seedField.value) + 1;
   for (let seed = first; seed < first + MOST_SEARCHED; seed++) {
-    if (problemsOf(generateLevel(difficulty, seed, askedRound())).length === 0) continue;
-    open(difficulty, seed, askedRound());
+    if (problemsOf(generateLevel(difficulty, seed, askedRound(), map)).length === 0) continue;
+    open(difficulty, seed, askedRound(), map);
     return;
   }
   find('problems').textContent = `No broken maze between ${first} and ${first + MOST_SEARCHED - 1}`;
@@ -183,10 +187,12 @@ find('legend').replaceChildren(
     return item;
   }),
 );
+mapField.replaceChildren(...PLAYABLE_MAPS.map((id) => new Option(id)));
 find('controls').addEventListener('submit', (event) => event.preventDefault());
 difficultyField.addEventListener('change', () => openFromFields());
 seedField.addEventListener('change', () => openFromFields());
 roundField.addEventListener('change', () => openFromFields());
+mapField.addEventListener('change', () => openFromFields());
 find('previous').addEventListener('click', () => openFromFields(-1));
 find('next').addEventListener('click', () => openFromFields(1));
 find('broken').addEventListener('click', searchBroken);
@@ -200,5 +206,6 @@ addEventListener('resize', show);
 
 const asked = new URLSearchParams(location.search);
 const askedDifficulty = DIFFICULTIES.find((difficulty) => difficulty === asked.get('difficulty')) ?? 'normal';
-open(askedDifficulty, Number(asked.get('seed')) || 1, Number(asked.get('round')) || 0);
+const askedMap = PLAYABLE_MAPS.find((id) => id === asked.get('map')) ?? PLAYABLE_MAPS[0];
+open(askedDifficulty, Number(asked.get('seed')) || 1, Number(asked.get('round')) || 0, askedMap);
 requestAnimationFrame(frame);

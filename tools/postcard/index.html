@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="gl">
+  <head>
+    <meta charset="utf-8" />
+    <title>Marcho que teño que marchar: postais dos mapas</title>
+    <style>
+      body {
+        display: grid;
+        place-items: center;
+        gap: 1rem;
+        margin: 1rem;
+        background: #1b1230;
+        font-family: system-ui, sans-serif;
+      }
+      canvas {
+        width: 640px;
+        height: 360px;
+      }
+      a {
+        color: #ffd34d;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="postcard"></canvas>
+    <a id="save" download="postcard.webp">postcard.webp</a>
+    <script type="module" src="./postcard.ts"></script>
+  </body>
+</html>

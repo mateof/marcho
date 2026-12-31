@@ -32,7 +32,7 @@ vi.mock('three', async (original) => ({
   },
 }));
 
-const setup = (seed: number): MatchSetup => ({ difficulty: 'easy', seed, round: 0, seats: [{ character: 'maruxa', skill: null }, { character: 'suso', skill: 'easy' }] });
+const setup = (seed: number): MatchSetup => ({ map: 'porto', difficulty: 'easy', seed, round: 0, seats: [{ character: 'maruxa', skill: null }, { character: 'suso', skill: 'easy' }] });
 const place = { left: 0, top: 0, width: 300, height: 400 } as DOMRect;
 
 let view: GameView;
@@ -81,6 +81,16 @@ describe('createGameView', () => {
     await view.prepare(setup(1), (share) => shares.push(share));
     expect([shares[0], shares.at(-1)]).toEqual([0, 1]);
     expect(shares).toEqual([...shares].sort((a, b) => a - b));
+  });
+
+  it('tells the race its frame and what is covered, before and after it is ready', async () => {
+    const leaveFree = vi.spyOn(WorldView.prototype, 'leaveFree');
+    view.setFreeArea('race', place);
+    view.setCovered([place]);
+    await view.prepare(setup(1), () => {});
+    expect(leaveFree).toHaveBeenLastCalledWith(place, [place]);
+    view.setCovered([]);
+    expect(leaveFree).toHaveBeenLastCalledWith(place, []);
   });
 
   it('keeps the match still until it starts, and while it is paused', async () => {

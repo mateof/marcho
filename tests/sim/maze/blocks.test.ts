@@ -1,24 +1,29 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { problemsOf } from '../../../tools/balance/levels';
 import { roundOf } from '../../../tools/balance/rounds';
-import { fingerprint } from '../../../src/sim/fingerprint';
 import { fillDeadEnds, isSolid } from '../../../src/sim/maze/blocks';
 import { carve } from '../../../src/sim/maze/carve';
 import { distancesFrom } from '../../../src/sim/maze/distances';
 import { openRoutes } from '../../../src/sim/maze/exits';
 import { generateLevel } from '../../../src/sim/maze/generate';
 import { centreCell, EAST, type Grid, link, neighbour, openSides, SOUTH } from '../../../src/sim/maze/grid';
-import { BLOCKS, DENSE_BLOCKS, THIN_WALLS } from '../../../src/sim/maze/rules';
+import { BLOCKS } from '../../../src/sim/maze/rules';
 import { cellsTrappedBehind, findTerritory } from '../../../src/sim/maze/territory';
 import { RULES } from '../../../src/sim/tuning';
 import { DIFFICULTIES } from '../../../src/sim/types';
 
+vi.mock('../../../src/sim/maps', async (original) => {
+  const { withTrialMazes } = await import('../../support/trialMaps');
+  const { BLOCKS, DENSE_BLOCKS } = await import('../../../src/sim/maze/rules');
+  return withTrialMazes(await original<typeof import('../../../src/sim/maps')>(), { coruna: BLOCKS, vigo: DENSE_BLOCKS });
+});
+
 const SIZE = 11;
 const EASY_SIZE = RULES.easy.size;
 const VARIANTS = [
-  { name: 'blocks', rules: BLOCKS, solidShare: 0.11 },
-  { name: 'dense blocks', rules: DENSE_BLOCKS, solidShare: 0.17 },
-];
+  { name: 'blocks', map: 'coruna', solidShare: 0.11 },
+  { name: 'dense blocks', map: 'vigo', solidShare: 0.17 },
+] as const;
 
 function corridorAlongTheTop(cells: number): Grid {
   const grid: Grid = { size: SIZE, open: new Uint8Array(SIZE * SIZE) };
@@ -65,19 +70,17 @@ describe('the blocks', () => {
     expect(found).toBe(5);
   });
 
-  it('are left out of Porto Marchar, whose rules are the ones by default', () => {
+  it('are left out of Porto Marchar', () => {
     for (const difficulty of DIFFICULTIES) {
-      const level = generateLevel(difficulty, 1);
-      expect(solidCells(level)).toEqual([]);
-      expect(fingerprint(level)).toBe(fingerprint(generateLevel(difficulty, 1, 0, THIN_WALLS)));
+      expect(solidCells(generateLevel(difficulty, 1, 0, 'porto'))).toEqual([]);
     }
   });
 });
 
-describe.each(VARIANTS)('mazes with $name', ({ rules, solidShare }) => {
+describe.each(VARIANTS)('mazes with $name', ({ map, solidShare }) => {
   it.each(DIFFICULTIES)('on %s keep every rule, with nobody and nothing inside a block or shut in by one', (difficulty) => {
-    const levels = Array.from({ length: 250 }, (_, index) => generateLevel(difficulty, index + 1, roundOf(index + 1), rules));
-    const broken = levels.flatMap((level) => problemsOf(level, rules).map((problem) => `seed ${level.seed}: ${problem}`));
+    const levels = Array.from({ length: 250 }, (_, index) => generateLevel(difficulty, index + 1, roundOf(index + 1), map));
+    const broken = levels.flatMap((level) => problemsOf(level).map((problem) => `seed ${level.seed}: ${problem}`));
     expect(broken).toEqual([]);
     const shares = levels.map((level) => solidCells(level).length / level.open.length);
     expect(shares.reduce((sum, share) => sum + share, 0) / shares.length).toBeGreaterThanOrEqual(solidShare);
@@ -85,7 +88,7 @@ describe.each(VARIANTS)('mazes with $name', ({ rules, solidShare }) => {
 
   it.each(DIFFICULTIES)('on %s leave every wall of a block shut from the other side', (difficulty) => {
     for (let seed = 1; seed <= 30; seed++) {
-      const level = generateLevel(difficulty, seed, roundOf(seed), rules);
+      const level = generateLevel(difficulty, seed, roundOf(seed), map);
       const { steps } = distancesFrom(level, [centreCell(level.size)]);
       for (const cell of solidCells(level)) {
         expect(steps[cell]).toBe(-1);

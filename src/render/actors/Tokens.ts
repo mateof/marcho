@@ -1,15 +1,13 @@
 import { Color, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
+import { INK_HEAD, inkUniform } from '../core/ink';
 import { Owned } from '../core/Owned';
 import { PLAYER_COLOURS } from '../core/palette';
-import { VISION_FRAGMENT_HEAD } from '../core/toyMaterial';
-import type { VisionUniforms } from '../core/Vision';
 
 const VERTEX = `
 attribute vec4 place;
 attribute vec3 tint;
 attribute vec2 look;
 varying vec2 vSpot;
-varying vec3 vPlace;
 varying vec3 vTint;
 flat varying vec2 vLook;
 varying float vHeight;
@@ -18,12 +16,12 @@ void main() {
   vTint = tint;
   vLook = look;
   vHeight = place.w;
-  vPlace = vec3(place.x + vSpot.x * place.z, 0.055, place.y - vSpot.y * place.z);
-  gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
+  vec3 spot = vec3(place.x + vSpot.x * place.z, 0.055, place.y - vSpot.y * place.z);
+  gl_Position = projectionMatrix * viewMatrix * vec4(spot, 1.0);
 }`;
 
 const FRAGMENT = `
-${VISION_FRAGMENT_HEAD}
+${INK_HEAD}
 varying vec2 vSpot;
 varying vec3 vTint;
 flat varying vec2 vLook;
@@ -44,7 +42,6 @@ float badge(vec2 p) {
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.14;
 }
 void main() {
-  if (distance(vPlace.xz, visionCentre) > visionRadius) discard;
   float edge = badge(vSpot);
   float ring = abs(edge) - 0.095;
   float ink = fill(ring - 0.075);
@@ -53,7 +50,7 @@ void main() {
   vec3 color = mix(inkColor, vTint, max(fill(ring), guard));
   float alpha = max(max(ink, guard), shade * (1.0 - ink));
   if (alpha < 0.01) discard;
-  gl_FragColor = vec4(throughVision(color, 0.0), alpha);
+  gl_FragColor = vec4(color, alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -72,7 +69,7 @@ export class Tokens {
   private readonly places: InstancedBufferAttribute;
   private readonly looks: InstancedBufferAttribute;
 
-  constructor(players: number, vision: VisionUniforms) {
+  constructor(players: number) {
     const plane = new PlaneGeometry(1, 1);
     const geometry = this.owned.keep(new InstancedBufferGeometry());
     geometry.setIndex(plane.index);
@@ -86,7 +83,7 @@ export class Tokens {
     geometry.setAttribute('look', this.looks);
     geometry.setAttribute('tint', new InstancedBufferAttribute(tints, 3));
     const material = this.owned.keep(new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false }));
-    Object.assign(material.uniforms, vision);
+    Object.assign(material.uniforms, inkUniform());
     this.mesh = new Mesh(geometry, material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 3;

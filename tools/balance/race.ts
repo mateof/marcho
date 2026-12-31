@@ -1,9 +1,8 @@
 import { createBot, seatInputs } from '../../src/sim/ai/bots';
 import { createMatch, IDLE_INPUT, skipOverview, stepMatch } from '../../src/sim/match';
 import { generateLevel } from '../../src/sim/maze/generate';
-import { type MazeRules, THIN_WALLS } from '../../src/sim/maze/rules';
 import { TICK_RATE } from '../../src/sim/tuning';
-import type { Difficulty, Level, MatchState } from '../../src/sim/types';
+import type { Difficulty, Level, MapId, MatchState } from '../../src/sim/types';
 import { roundOf } from './rounds';
 
 export interface RaceResult {
@@ -49,8 +48,8 @@ export function winningTime(level: Level, rivals: number): number {
   return Math.min(...state.players.map(({ finishedAt }) => finishedAt ?? Infinity));
 }
 
-export function winningSeconds(difficulty: Difficulty, rivals: number, races: number, rules: MazeRules = THIN_WALLS): number[] {
+export function winningSeconds(difficulty: Difficulty, rivals: number, races: number, map: MapId = 'porto'): number[] {
   return Array.from({ length: races }, (_, index) =>
-    winningTime(generateLevel(difficulty, index + 1, roundOf(index + 1), rules), rivals) / TICK_RATE,
+    winningTime(generateLevel(difficulty, index + 1, roundOf(index + 1), map), rivals) / TICK_RATE,
   ).sort((a, b) => a - b);
 }

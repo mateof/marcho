@@ -10,9 +10,8 @@ import { Owned } from './core/Owned';
 import { PALETTE } from './core/palette';
 import { ShapeBuilder } from './core/ShapeBuilder';
 import { createToyMaterial } from './core/toyMaterial';
-import { Vision } from './core/Vision';
-import { cow, haystack, horreo, oak } from './maze/landmarks/corredoira';
-import { bunting } from './maze/landmarks/praza';
+import { cow, haystack, horreo, oak } from './maps/porto/landmarks/corredoira';
+import { bunting } from './maps/porto/landmarks/praza';
 
 const FIELD = 28;
 const TALL = 2.35;
@@ -46,8 +45,7 @@ export class Showroom {
   constructor(atlas: Texture) {
     this.material = this.owned.keep(createCharacterMaterial(atlas));
     this.trinkets = new TrinketModels(this.material);
-    const vision = this.owned.keep(new Vision(1));
-    const toy = this.owned.keep(createToyMaterial(vision.uniforms, { reach: 'seen' }));
+    const toy = this.owned.keep(createToyMaterial());
     this.scene.background = new Color(DUSK);
     this.scene.fog = new Fog(DUSK, 9, 34);
     const back = new DirectionalLight(0xb79bff, 1.3);

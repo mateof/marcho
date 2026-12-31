@@ -1,8 +1,7 @@
 import { type BufferGeometry } from 'three';
-import { ShapeBuilder } from '../../core/ShapeBuilder';
-import type { Quarter } from '../quarters';
-import { WALL } from '../wallLayout';
-import type { WallShapes } from './index';
+import { ShapeBuilder } from '../../../core/ShapeBuilder';
+import { WALL } from '../../../maze/wallLayout';
+import type { WallShapes } from '../../index';
 
 const { height, length, thickness } = WALL;
 const THIRDS = [-1, 0, 1] as const;
@@ -57,9 +56,9 @@ function houses(variant: number): BufferGeometry {
   return shape.build({ floor: 0.6, reach: height });
 }
 
-export const DISTANT_SHAPES: Record<Quarter, WallShapes> = {
+export const distant = {
   corredoira: { run: stones, post: () => post(0x56684a, 0.55) },
   praia: { run: rocks, post: () => post(0x12687a, 0.6) },
   peirao: { run: crates, post: () => post(0x2a5f7c, 0.55) },
   praza: { run: houses, post: () => post(0x7d3a55, 0.6) },
-};
+} satisfies Record<string, WallShapes>;

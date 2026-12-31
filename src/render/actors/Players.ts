@@ -8,7 +8,7 @@ import type { Outfit } from '../../characters/wardrobe/pieces';
 import { heightOf } from '../../sim/player';
 import { PENALTY, PLAYER, TICK_RATE } from '../../sim/tuning';
 import type { Level, MatchState, PlayerState, SimEvent } from '../../sim/types';
-import type { Vision } from '../core/Vision';
+import { BODY_ROOM, type Vision } from '../core/Vision';
 import { showTrinkets } from '../shadelessTrinkets';
 import { clipOfPlayer } from './playerClip';
 import { Tokens } from './Tokens';
@@ -70,7 +70,7 @@ export class Players {
     private readonly level: Level,
     private readonly vision: Vision,
   ) {
-    this.tokens = new Tokens(entrants.length, vision.uniforms);
+    this.tokens = new Tokens(entrants.length);
     this.actors = entrants.map(({ role, outfit }) => {
       const model = createCharacter(role, material, outfit);
       const clips = clipsOf(role, outfit);
@@ -96,7 +96,7 @@ export class Players {
       const { sinkTicks, isPatched, heldBy } = player;
       const holder = actor.model.mesh.parent as Group;
       actor.gesture = Math.max(0, actor.gesture - delta);
-      const isVisible = index === 0 || this.vision.sees(x, z, 0.4);
+      const isVisible = index === 0 || this.vision.sees(x, z, BODY_ROOM);
       holder.visible = isVisible;
       const clip = heldBy !== null && player.mode === 'running' ? 'idle' : clipOfPlayer(player, actor.gesture > 0);
       actor.animator.play(clip);
@@ -118,7 +118,7 @@ export class Players {
         z,
         height,
         isShielded: players[index].shieldTicks > 0,
-        isVisible: index === 0 || this.vision.sees(x, z, 0.4),
+        isVisible: index === 0 || this.vision.sees(x, z, BODY_ROOM),
       })),
       PLAYER_SIZE * 0.62,
     );

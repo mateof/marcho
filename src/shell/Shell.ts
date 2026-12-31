@@ -4,6 +4,7 @@ import { playPress } from '../audio/eventSounds';
 import { GameAudio } from '../audio/GameAudio';
 import type { FreeScene, GameView, MatchSetup } from '../game/contract';
 import { formatTime } from '../i18n/format';
+import { mapText } from '../i18n/maps';
 import { MESSAGES, type Messages } from '../i18n/messages';
 import { NEIGHBOUR_IDS } from '../i18n/neighbours';
 import { personText } from '../i18n/people';
@@ -14,15 +15,14 @@ import type { ConnectedPad } from '../input/Gamepads';
 import { InputHub } from '../input/InputHub';
 import { castFor } from '../sim/cast';
 import { IDLE_INPUT, phaseOf, standingsOf } from '../sim/match';
+import { PLAYABLE_MAPS } from '../sim/maps';
 import { distancesFrom } from '../sim/maze/distances';
-import { generateLevel } from '../sim/maze/generate';
 import { cellAt } from '../sim/space';
 import { TICK_RATE } from '../sim/tuning';
-import type { Difficulty, Level, MatchState, SimEvent } from '../sim/types';
-import type { ProfileStore, Settings } from '../storage/profile';
+import type { Level, MatchState, SimEvent } from '../sim/types';
+import { MAP_CHOICES, type ProfileStore, type Settings } from '../storage/profile';
 import { element } from '../ui/dom';
 import { Hud, NEAR_EXIT_CELLS } from '../ui/Hud';
-import { drawMazeMap } from '../ui/MazeMap';
 import { isWriting, runCommand } from '../ui/navigate';
 import { padKey } from '../ui/padLabels';
 import { Portraits } from '../ui/Portraits';
@@ -40,7 +40,7 @@ import { type Hands, TouchControls } from '../ui/TouchControls';
 import { Commentary } from './Commentary';
 import { hazardsAround, helpersAround, meaningOfUse } from './neighbourhood';
 import { randomOutfit, type Slot, withPiece } from './outfits';
-import { freshSeed, planMatch } from './plan';
+import { freshSeed, pickMap, planMatch } from './plan';
 import { ScreenStack } from './ScreenStack';
 import { Soundscape } from './Soundscape';
 
@@ -53,8 +53,6 @@ const RESULTS_GUARD = 0.6;
 const LONGEST_FRAME = 0.1;
 const HELP_TICKS = 4 * TICK_RATE;
 const HINT_REACH = 6.5;
-const PREVIEW_PIXELS = 640;
-const PREVIEW_SEED = 11;
 const MENU_KEYS: Readonly<Record<string, MenuCommand>> = { ArrowUp: 'up', ArrowDown: 'down' };
 const SPEAKERS = ['quico', 'herminia'];
 const BLOWS: Readonly<Partial<Record<SimEvent['type'], number>>> = { stun: 60, caught: 40, shove: 60, reel: 110, bite: 110, chaserWakes: 30 };
@@ -85,7 +83,6 @@ export class Shell {
   private readonly presses = new FreshPresses();
   private readonly calmQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   private readonly tallQuery = window.matchMedia('(orientation: portrait)');
-  private readonly previews = new Map<Difficulty, Level>();
   private readonly turnedDown = new Set<string>();
   private setup: MatchSetup | null = null;
   private names: string[] = [];
@@ -128,6 +125,7 @@ export class Shell {
       back: () => this.goBack(),
     });
     this.race = new RaceScreen({
+      chooseMap: (map) => this.changeSettings({ map }),
       chooseDifficulty: (difficulty) => this.changeSettings({ difficulty }),
       chooseRivals: (rivals) => this.changeSettings({ rivals }),
       play: () => this.playNew(),
@@ -239,10 +237,23 @@ export class Shell {
     });
     this.calmQuery.addEventListener('change', () => this.applySettings());
     this.tallQuery.addEventListener('change', () => this.applySettings());
-    window.addEventListener('resize', () => this.view.resize());
+    window.addEventListener('resize', () => {
+      this.view.resize();
+      this.showCovered();
+    });
     new ResizeObserver(() => this.poseCharacter()).observe(this.character.stage);
     this.watchFreeArea('backdrop', this.home.gap);
     this.watchFreeArea('overview', this.hud.mapArea);
+    this.watchFreeArea('race', this.hud.safeArea);
+    this.touch.onStick = () => this.showCovered();
+    this.hud.onNotice = () => this.showCovered();
+    const covers = new ResizeObserver(() => this.showCovered());
+    for (const node of [this.hud.root, ...this.hud.covers, ...this.touch.covers]) covers.observe(node);
+  }
+
+  private showCovered(): void {
+    const areas = [...this.hud.covers, ...this.touch.covers].map((node) => node.getBoundingClientRect());
+    this.view.setCovered(areas.filter(({ width, height }) => width > 0 && height > 0));
   }
 
   private watchFreeArea(scene: FreeScene, gap: HTMLElement): void {
@@ -327,7 +338,6 @@ export class Shell {
     const entry = this.screens[current].querySelector<HTMLElement>('.primary:not([hidden])');
     if (entry && entry.offsetParent !== null && canTakeFocus()) entry.focus({ preventScroll: true });
     if (current === 'character') this.poseCharacter();
-    if (current === 'race') this.drawPreview();
   }
 
   private goHome(): void {
@@ -343,7 +353,9 @@ export class Shell {
 
   private change(): void {
     this.goHome();
+    if (canTakeFocus()) this.home.raceCard.focus({ preventScroll: true });
     this.open('race');
+    if (canTakeFocus()) this.race.focusMap();
   }
 
   private openGuide(): void {
@@ -357,8 +369,9 @@ export class Shell {
   }
 
   private playNew(): void {
-    const { difficulty } = this.settings;
-    void this.play(planMatch(this.store.profile, freshSeed(), this.store.takeRound(difficulty)));
+    const { map, difficulty } = this.settings;
+    const place = pickMap(map, this.mazeSeen?.map ?? null);
+    void this.play(planMatch(this.store.profile, place, freshSeed(), this.store.takeRound(difficulty)));
   }
 
   private playAgain(): void {
@@ -374,7 +387,7 @@ export class Shell {
     this.names = setup.seats.map(({ character }) => PEOPLE[character as PersonId].name);
     this.hud.begin(this.names);
     setup.seats.forEach(({ character, outfit }, seat) => this.portraits.show(this.hud.images[seat], { id: character, outfit, framing: 'face' }));
-    this.loading.begin(castFor(setup.difficulty, setup.round), (image, id) => this.portraits.show(image, { id, framing: 'face' }));
+    this.loading.begin(setup.map, castFor(setup.difficulty, setup.round, setup.map), (image, id) => this.portraits.show(image, { id, framing: 'face' }));
     for (const id of SPEAKERS) this.portraits.show(element('img'), { id, framing: 'face' });
     this.view.setPaused(true);
     this.stack.reset('loading');
@@ -567,7 +580,7 @@ export class Shell {
   private noteTime(state: MatchState): void {
     const { finishedAt } = state.players[PLAYER];
     if (finishedAt === null || !this.setup || this.isKnownMaze) return;
-    this.isRecord = this.store.addTime(this.setup.difficulty, finishedAt / TICK_RATE);
+    this.isRecord = this.store.addTime(this.setup.difficulty, finishedAt / TICK_RATE, this.setup.map);
   }
 
   private shake(milliseconds: number): void {
@@ -606,18 +619,10 @@ export class Shell {
     this.view.showCharacter(this.person, this.outfit, this.character.stage.getBoundingClientRect());
   }
 
-  private drawPreview(): void {
-    const { difficulty } = this.settings;
-    const level = this.previews.get(difficulty) ?? generateLevel(difficulty, PREVIEW_SEED);
-    this.previews.set(difficulty, level);
-    drawMazeMap(this.race.map, level, PREVIEW_PIXELS);
-  }
-
   private changeSettings(change: Partial<Settings>): void {
     Object.assign(this.settings, change);
     this.store.save();
     this.applySettings();
-    if (change.difficulty) this.drawPreview();
   }
 
   private applySettings(): void {
@@ -646,16 +651,18 @@ export class Shell {
   private refreshTexts(): void {
     const { messages, person, outfit, settings } = this;
     const { language, difficulty, rivals } = settings;
-    const best = this.store.profile.records[difficulty];
-    const bestText = best === null ? messages.noBest : `${messages.best}: ${formatTime(best)}`;
+    const map = MAP_CHOICES.includes(settings.map) ? settings.map : PLAYABLE_MAPS[0];
+    const best = map === 'random' ? null : this.store.bestTime(difficulty, map);
+    const bestText = best === null ? messages.noBest : formatTime(best);
     this.home.show({
       name: PEOPLE[person].name,
       trade: personText(person, language).trade,
-      race: `${messages[difficulty]} · ${rivalsText(rivals, messages)}`,
-      best: bestText,
+      map,
+      mapName: mapText(map, language).name,
+      race: [messages[difficulty], rivalsText(rivals, messages), ...(map === 'random' ? [] : [bestText])].join(' · '),
     });
     this.character.show(person, outfit, language);
-    this.race.show(difficulty, rivals, bestText);
+    this.race.show({ ...settings, map }, (id) => this.store.bestTime(difficulty, id));
     this.pauseScreen.show(settings.hands);
     this.settingsScreen.show(settings);
     if (this.stack.current === 'home') this.portraits.show(this.home.portrait, { id: person, outfit, framing: 'face' });

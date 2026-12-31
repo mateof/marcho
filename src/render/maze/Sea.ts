@@ -1,6 +1,5 @@
 import { Color, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
-import { VISION_FRAGMENT_HEAD } from '../core/toyMaterial';
-import type { VisionUniforms } from '../core/Vision';
+import type { SeaLook } from '../maps';
 import { SEA_LEVEL, SHORE } from './coast';
 
 const VERTEX = `
@@ -12,7 +11,8 @@ void main() {
 }`;
 
 const FRAGMENT = `
-${VISION_FRAGMENT_HEAD}
+varying vec3 vPlace;
+uniform float mazeHalf;
 uniform float seconds;
 uniform float shore;
 uniform vec3 deep;
@@ -39,7 +39,7 @@ void main() {
   float foam = 1.0 - smoothstep(0.7, 1.0, abs(line - 1.0));
   foam = max(foam, (1.0 - smoothstep(0.25, 0.42, abs(line - 3.8))) * 0.55);
   color = mix(color, vec3(0.94, 0.97, 0.93), foam * 0.82);
-  gl_FragColor = vec4(throughVision(color, 0.0), 1.0);
+  gl_FragColor = vec4(color, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -47,19 +47,19 @@ void main() {
 export class Sea {
   readonly mesh: Mesh<PlaneGeometry, ShaderMaterial>;
 
-  constructor(vision: VisionUniforms) {
+  constructor(mazeHalf: number, { deep, shallow, crest }: SeaLook) {
     const material = new ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
       uniforms: {
+        mazeHalf: { value: mazeHalf },
         seconds: { value: 0 },
         shore: { value: SHORE - 1.5 },
-        deep: { value: new Color(0x1b5f86) },
-        shallow: { value: new Color(0x3fa7ad) },
-        crest: { value: new Color(0xbfe6df) },
+        deep: { value: new Color(deep) },
+        shallow: { value: new Color(shallow) },
+        crest: { value: new Color(crest) },
       },
     });
-    Object.assign(material.uniforms, vision);
     this.mesh = new Mesh(new PlaneGeometry(900, 900).rotateX(-Math.PI / 2), material);
     this.mesh.position.y = SEA_LEVEL;
   }
