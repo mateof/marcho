@@ -4,7 +4,7 @@ import { hazardPose, type HazardStage, hazardTick, isHazardCalm, mechanicOf } fr
 import { lengthOf } from '../sim/math';
 import { neighbour, SIDES } from '../sim/maze/grid';
 import { cellAt, centreX, centreZ } from '../sim/space';
-import { isItemReady } from '../sim/tricks';
+import { type Hitch, hitchOf } from '../sim/tricks';
 import { slapTargetOf } from '../sim/tricks/slaps';
 import { throwTargetOf } from '../sim/tricks/throws';
 import type { ItemId } from '../sim/tricks/types';
@@ -13,7 +13,7 @@ import type { Carried, Hazard, Level, MatchState, PlayerState } from '../sim/typ
 import { hasPassage } from '../sim/walls';
 import { isWithinThrow } from '../sim/weapons';
 
-export type UseMeaning = 'shout' | 'greet' | 'playIt' | 'throw' | 'slap' | 'itemWaits' | ItemId | 'gesture';
+export type UseMeaning = 'shout' | 'greet' | 'playIt' | 'throw' | 'slap' | Hitch | ItemId | 'gesture';
 
 const BRAKING_TICKS = 0.35 * TICK_RATE + 8;
 
@@ -64,7 +64,7 @@ export function meaningOfUse(level: Level, state: MatchState, player: PlayerStat
   const seat = state.players.indexOf(player);
   if (slapTargetOf(level, state, seat) !== null) return 'slap';
   if (throwTargetOf(level, state, seat) !== null) return 'throw';
-  if (player.item !== null) return isItemReady(level, state, seat) ? player.item : 'itemWaits';
+  if (player.item !== null) return hitchOf(level, state, player.item, seat) ?? player.item;
   return 'gesture';
 }
 

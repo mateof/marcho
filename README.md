@@ -218,7 +218,7 @@ All the players get their gull at the same tick, chosen by the seed: the first f
 | `cleaned` | A player has finished wiping |
 | `fall` | A player goes over the edge of `level.drops[drop]` |
 | `splash` | A player falls into `level.streams[stream]` |
-| `basket`, `itemUsed`, `itemWaits` | A basket is opened; the item is spent; it cannot be used yet and stays in the hand |
+| `basket`, `itemUsed`, `itemWaits` | A basket is opened; the item is spent; it cannot be used now and stays in the hand, and `hitchOf` says why |
 | `trickWarns` | A trick is on its way to `player` |
 | `trick`, `trickMisses` | It hits, or it is dodged with a jump (`jumped`) or stays in a fright (`spared`). `player` is the victim and `by` who did it |
 | `umbrellaFlips` | An umbrella stops a trick, or a `gull`, and is spent |
@@ -238,26 +238,32 @@ All the players get their gull at the same tick, chosen by the seed: the first f
 
 | Verdict | When |
 | --- | --- |
-| `unfair` | The first ten seconds, three cells or less from an exit, inside a hazard, or a victim who is not exposed or is bitten. No event |
+| `unfair` | The first ten seconds, three cells or less from an exit, inside a hazard, jumping a stream, or a victim who is not exposed or is bitten. No event |
 | `jumped` | The victim is in the air and `TRICKS[trick].isJumped` |
-| `spared` | Within the respite, with another bad effect or the stain of a gull, three hits in the last minute, `againTicks` since the same trick, or beaten by a nearer blow |
+| `spared` | Within the respite, with another bad effect or the stain of a gull, three hits in the last minute, `againTicks` since the same trick, or beaten by a nearer blow, or dancing or just landed when it is dodged with a jump |
 | `umbrella` | The umbrella takes it and is spent |
 | `hit` | The effect of the table, `guardTicks` and a line in `hits` |
 
-Only one blow a tick lands on each victim, the nearest, and only one on whoever the same `body` reaches: a shell or a skin is spent on one player. A tie goes by a shuffle made from the seed, the tick and the start of each player, so no seat and no start wins more often.
+Only one blow a tick lands on each victim, the nearest, and only one on whoever the same `body` reaches: a shell or a skin is spent on one player. A tie goes by a shuffle made from the seed, the tick and the start of each player, so no seat and no start wins more often. The same shuffle decides who is aimed at when two rivals are at the same distance (`nearestOf`).
 
-Nothing hits without a warning of at least twenty ticks: the slap has 21, a shell spins 20 in the hand, and what goes through `threats` has its own in `WARN_TICKS`. The cloud that jumps from one head to another, the skins and the puddles do not warn, because they are in sight all along.
+Nothing hits without a warning of at least twenty ticks: the slap has 21, a shell spins 20 in the hand, and what goes through `threats` has its own in `WARN_TICKS`. A shell touches nobody until `SHELL.noticeTicks` after their own warning, also if it comes back from a wall or its thrower turns round: if it reaches them sooner, it goes past. It neither warns nor touches whoever threw it until its second bounce (`SHELL.bouncesBeforeOwn`, `isStillHarmlessTo`). The cloud that jumps from one head to another, the skins and the puddles do not warn, because they are in sight all along.
 
-**On uneven ground.** Slaps, fire and the arm of the octopus need ground that can be walked both ways, so nobody reaches from the top of a drop to its foot, and jumping down during the warning is an escape. A shell does fall, warns whoever is below, and bounces off the wall if it comes back; whoever jumps down with one in the hand keeps it. Nothing touches a player in the air over a stream that has to be jumped, who would end up in it. No basket, skin or puddle is ever at the edge or the foot of a drop or in a stream that has to be jumped, and no basket or puddle in any stream. The mouth, the foot and the ground under a slide are free of the three as well (`brokenFloor`).
+**Nobody is hit without being able to jump.** Whoever dances for asking for music cannot jump for `PIPER.danceTicks`. Until `TRICK_LIMITS.afterDanceTicks` after the dance, what is dodged with a jump (`isJumped`) is `spared`, also if its warning came before, and no slap or arm can be started at them while they dance. The rest still lands.
 
-**The slap holds back.** While the hand is up, whoever raised it does not run faster than the victim, as long as the victim is within reach and ahead (`mostSpeedBehindVictim`): without that, most slaps missed because the slapper had run past. Against rivals who neither jump nor dodge, over 70 races for each case, this share of the slaps lands:
+Nobody can jump while falling down a drop or getting out of the water either, so what is dodged with a jump is also `spared` until `TRICK_LIMITS.afterFallTicks` after landing. It is no way out of a blow that had warned for that long before the fall (`fellAt`, `warnedAt`).
+
+**On uneven ground.** Slaps, fire and the arm of the octopus need ground that can be walked both ways, so nobody reaches from the top of a drop to its foot, and jumping down during the warning is an escape. A shell does fall, warns whoever is below, and bounces off the wall if it comes back; whoever jumps down with one in the hand keeps it. Nothing touches a player who is jumping a stream that has to be jumped, from the take-off to the landing, because they would end up in it (`isLeaping`). A jump that does not cross it is no shelter. No basket, skin or puddle is ever at the edge or the foot of a drop or in a stream that has to be jumped, and no basket or puddle in any stream (`brokenFloor`) nor three cells or less from an exit. The mouth, the foot and the ground under a slide are free of the three as well.
+
+**The slap holds back.** While the hand is up, whoever raised it does not run faster than the victim did in the tick before, as long as the victim is within reach and ahead (`mostSpeedBehindVictim`): without that, most slaps missed because the slapper had run past. Against rivals who neither jump nor dodge, over 70 races for each case, this share of the slaps lands:
 
 | | Easy | Normal | Hard |
 | --- | --- | --- | --- |
-| Porto Marchar | 48 % | 61 % | 71.2 % |
-| Redes | 57 % | 57 % | 65 % |
+| Porto Marchar | 48 % | 59 % | 71.6 % |
+| Redes | 58 % | 60 % | 67 % |
 
-The aim was from 40 % to 70 %, so Porto Marchar on hard goes over the limit that had been set, and it is accepted like that. Against rivals who always jump at the warning, over as many races, none lands.
+The aim was from 40 % to 70 %, so Porto Marchar on hard goes over the limit that had been set, and it is accepted like that. Against rivals who always jump at the warning, over as many races, none lands out of 870.
+
+**The scallop needs somebody in the street.** The rivals only throw it at whoever they have in line, and keep it until then, even to the end of the race. They used to throw it after ten seconds anyway, and three out of four went down an empty street. Over 521 races with it in the fair, half in Porto Marchar and half in Redes, against rivals who do not jump, 50 % of the 173 thrown with somebody ahead in the same street hit a rival: 59 % on easy, 43 % on normal and 47 % on hard. With their usual jumps, 48 of 179 hit. Against rivals who always jump, none of 93.
 
 **Tables**, in `src/sim/tricks/tables.ts`. `EFFECTS` has how long each effect lasts, its `pace`, its `grip` and whether it takes the controls away (`isHelpless`). The one of the flame counts as a shield for as long as it lasts, in `shieldLeft`. Of the `gift` effects, or of the `harm` ones, only one at a time. Hurries never add up: the biggest counts, a greeting included, and none may go above 1.5. Among the slow ones, the heaviest. `TRICKS` says which effect each trick gives and how it is avoided. `ITEMS` has the group and the weights of each item and whether it `isFar`, for everybody and once every twelve seconds. `TRICK_LIMITS` has the caps.
 

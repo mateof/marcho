@@ -3,7 +3,7 @@ import { lengthOf } from '../math';
 import type { Level, MatchState, PlayerInput } from '../types';
 import { endEffect } from './effects';
 import { ARM, EFFECTS, INK } from './tables';
-import type { Tricks } from './types';
+import type { Tricks, Verdict } from './types';
 
 const SAME_WAY = 0.5;
 
@@ -17,6 +17,10 @@ function hasTurned(tricks: Tricks, index: number, { x, z }: PlayerInput): boolea
   shake.z = z / push;
   if (!isFirst) shake.count += 1;
   return !isFirst;
+}
+
+export function startShaking(tricks: Tricks, victim: number, verdict: Verdict): void {
+  if (verdict === 'hit') tricks.shakes[victim].count = 0;
 }
 
 export function shakeOff(level: Level, state: MatchState, tricks: Tricks, inputs: readonly (PlayerInput | undefined)[]): void {

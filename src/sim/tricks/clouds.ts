@@ -2,9 +2,10 @@ import { lengthOf } from '../math';
 import { isCarried } from '../setbacks';
 import { cellAt } from '../space';
 import type { Level, MatchState, PlayerState } from '../types';
-import { canBeHit } from './blows';
+import { canBeHit, isNearAnExit, nearestOf } from './blows';
 import { endEffect, grant } from './effects';
 import { brokenFloor } from './lines';
+import { startShaking } from './shakes';
 import { CLOUD, EFFECTS, WARN_TICKS } from './tables';
 import type { Blow, Cloud, Threat, Tricks } from './types';
 
@@ -14,8 +15,7 @@ function distanceBetween({ players }: MatchState, one: number, other: number): n
 
 function nearestRival(state: MatchState, index: number): number | null {
   const rivals = Array.from(state.players.keys()).filter((seat) => seat !== index && state.players[seat].mode !== 'out');
-  if (rivals.length === 0) return null;
-  return rivals.reduce((best, seat) => (distanceBetween(state, index, seat) < distanceBetween(state, index, best) ? seat : best));
+  return nearestOf(state, state.tricks!, index, rivals);
 }
 
 function threaten(state: MatchState, trick: 'orballo' | 'tinta', by: number, victim: number): void {
@@ -63,7 +63,7 @@ export function burstCloud(state: MatchState, tricks: Tricks, { by, victim }: Th
 }
 
 export function burstInk(state: MatchState, tricks: Tricks, { by, victim }: Threat): Blow[] {
-  return [{ victim, by, trick: 'tinta', distance: distanceBetween(state, by, victim), settle: () => (tricks.shakes[victim].count = 0) }];
+  return [{ victim, by, trick: 'tinta', distance: distanceBetween(state, by, victim), settle: (verdict) => startShaking(tricks, victim, verdict) }];
 }
 
 function passItOn(level: Level, state: MatchState, tricks: Tricks, cloud: Cloud): Blow[] {
@@ -100,7 +100,8 @@ function wetTheFloor(state: MatchState, tricks: Tricks): void {
 
 function leavePuddle(level: Level, { puddles }: Tricks, holder: PlayerState): void {
   const { x, z } = holder;
-  if (isCarried(holder) || brokenFloor(level).includes(cellAt(level.size, x, z))) return;
+  const cell = cellAt(level.size, x, z);
+  if (cell < 0 || isCarried(holder) || brokenFloor(level).includes(cell) || isNearAnExit(level, cell)) return;
   if (puddles.every((puddle) => lengthOf(puddle.x - x, puddle.z - z) >= CLOUD.puddleGap)) puddles.push({ x, z, ticksLeft: CLOUD.puddleTicks });
 }
 

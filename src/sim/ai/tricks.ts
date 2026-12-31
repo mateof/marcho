@@ -184,7 +184,7 @@ export const ITEM_PLAYS: Record<ItemId, ItemPlay> = {
   pemento: (mind) => straightAhead(mind) >= PEPPER_CELLS,
   platano: (mind, view, seen) => isFollowed(view, seen) || hasHeldFor(mind, view, BORED_AFTER),
   orballo: (mind, view) => hasHeldFor(mind, view, FAR_AFTER),
-  vieira: (mind, view, seen) => aims(mind, view, seen) || hasHeldFor(mind, view, BORED_AFTER),
+  vieira: aims,
   tinta: (mind, view) => hasHeldFor(mind, view, FAR_AFTER),
   polbo: () => true,
 };

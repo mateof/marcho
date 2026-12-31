@@ -80,6 +80,8 @@ export const TRICK_LIMITS = {
   mostHits: 3,
   hitsWithin: 3600,
   cellsFromExit: 3,
+  afterDanceTicks: 20,
+  afterFallTicks: 20,
 };
 
 export const FAIR_ROWS: readonly (readonly ItemId[])[] = [
@@ -124,6 +126,8 @@ export const SHELL = {
   ticks: 180,
   warnReach: 9,
   spinTicks: 20,
+  noticeTicks: 20,
+  bouncesBeforeOwn: 2,
 };
 
 export const WARN_TICKS: Record<Threat['trick'], number> = {

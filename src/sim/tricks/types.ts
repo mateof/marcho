@@ -45,6 +45,11 @@ export interface Hit {
   trick: TrickId;
 }
 
+export interface Warning {
+  victim: number;
+  tick: number;
+}
+
 export interface TrickBody {
   id: number;
   trick: TrickId;
@@ -55,7 +60,7 @@ export interface TrickBody {
   vz: number;
   ticksLeft: number;
   bouncesLeft: number;
-  warned: number[];
+  warned: Warning[];
   passed: number[];
 }
 
@@ -116,6 +121,9 @@ export interface Tricks extends RandomSource {
   bodiesMade: number;
   bodies: TrickBody[];
   hits: Hit[];
+  dancedAt: number[];
+  fellAt: number[];
+  landedAt: number[];
 }
 
 export interface Blow {
@@ -124,6 +132,7 @@ export interface Blow {
   trick: TrickId;
   distance: number;
   body?: number;
+  warnedAt?: number;
   settle?: (verdict: Verdict) => void;
 }
 

@@ -76,12 +76,13 @@ describe('how the rivals use the items', () => {
     });
   });
 
-  it('does not aim at who is behind, and gets rid of the shell in the end so as not to keep the hand busy', () => {
+  it('does not aim at who is behind, nor wastes the shell on an empty street however long it has held it', () => {
     const arena = facing(-6);
     arena.state.players[BOT].item = 'vieira';
-    const used = firstUse(plays(arena, mindFor(arena), 700));
-    expect(used).toBeGreaterThanOrEqual(600);
-    expect(used).toBeLessThan(603);
+    const mind = mindFor(arena);
+    expect(firstUse(plays(arena, mind, 1500))).toBe(-1);
+    arena.placeAt(0, 4, 6);
+    expect(firstUse(plays(arena, mind, SKILLS.hard.reactionTicks + 2))).toBeGreaterThanOrEqual(0);
   });
 
   it('waits for its shell to stop before throwing another', () => {

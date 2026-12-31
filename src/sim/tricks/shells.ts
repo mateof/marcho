@@ -80,6 +80,10 @@ export function isComingAt(level: Level, shell: Rolling, spot: { x: number; z: n
   return here >= 0 && there >= 0 && isStraightWalk(level, here, there, side, SHELL.warnReach);
 }
 
+export function isStillHarmlessTo({ by, bouncesLeft }: Pick<TrickBody, 'by' | 'bouncesLeft'>, seat: number): boolean {
+  return seat === by && SHELL.bounces - bouncesLeft < SHELL.bouncesBeforeOwn;
+}
+
 export function rollOn(level: Level, state: MatchState, tricks: Tricks): Blow[] {
   const blows: Blow[] = [];
   for (const shell of tricks.bodies) {
@@ -94,17 +98,23 @@ export function rollOn(level: Level, state: MatchState, tricks: Tricks): Blow[] 
     }
     if (shell.ticksLeft <= 0) continue;
     state.players.forEach((player, victim) => {
-      if (player.mode === 'out' || shell.passed.includes(victim)) return;
+      if (player.mode === 'out' || shell.passed.includes(victim) || isStillHarmlessTo(shell, victim)) return;
       const distance = lengthOf(player.x - shell.x, player.z - shell.z);
-      if (distance < SHELL.reach && !isInHand) {
+      const warning = shell.warned.find((known) => known.victim === victim);
+      if (warning === undefined) {
+        if (!isComingAt(level, shell, player)) return;
+        shell.warned.push({ victim, tick: state.tick });
+        state.events.push({ type: 'trickWarns', player: victim, trick: 'vieira', by: shell.by });
+      } else if (distance < SHELL.reach && !isInHand) {
+        if (state.tick - warning.tick < SHELL.noticeTicks) {
+          shell.passed.push(victim);
+          return;
+        }
         const settle = (verdict: Verdict): void => {
           if (verdict === 'hit' || verdict === 'umbrella') shell.ticksLeft = 0;
           else shell.passed.push(victim);
         };
-        blows.push({ victim, by: shell.by, trick: 'vieira', distance, body: shell.id, settle });
-      } else if (!shell.warned.includes(victim) && isComingAt(level, shell, player)) {
-        shell.warned.push(victim);
-        state.events.push({ type: 'trickWarns', player: victim, trick: 'vieira', by: shell.by });
+        blows.push({ victim, by: shell.by, trick: 'vieira', distance, body: shell.id, warnedAt: warning.tick, settle });
       }
     });
   }

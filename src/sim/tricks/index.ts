@@ -2,7 +2,7 @@ import { letGo } from '../dogs';
 import type { Level, MatchState, PlayerInput } from '../types';
 import { armTargetOf, reachOut } from './arms';
 import { layBaskets, openBaskets } from './baskets';
-import { landBlows, turnOf } from './blows';
+import { landBlows, turnOf, watchTheFeet } from './blows';
 import { drift, hasRivalsInside, sendCloud, squirtInk } from './clouds';
 import { grant } from './effects';
 import { fairOf } from './fair';
@@ -64,17 +64,27 @@ export function createTricks(level: Level, players: number, rules: TrickRules): 
     bodiesMade: 0,
     bodies: [],
     hits: [],
+    dancedAt: Array.from({ length: players }, () => 0),
+    fellAt: Array.from({ length: players }, () => 0),
+    landedAt: Array.from({ length: players }, () => 0),
   };
+}
+
+export type Hitch = 'itemWaits' | 'nobodyInRange' | 'badSpot' | 'nobodyLeft';
+
+export function hitchOf(level: Level, state: MatchState, item: ItemId, index: number): Hitch | null {
+  const { tricks, tick } = state;
+  if (tricks === null) return 'itemWaits';
+  if ((ITEMS[item].isFar || item === 'polbo') && !hasRivalsInside(state, index)) return 'nobodyLeft';
+  if (ITEMS[item].isFar) return tick >= tricks.farReadyAt ? null : 'itemWaits';
+  if (item === 'platano') return canDropPeel(level, state, index) ? null : 'badSpot';
+  if (item === 'polbo') return armTargetOf(level, state, index) !== null ? null : 'nobodyInRange';
+  return item === 'vieira' && tricks.bodies.some(({ trick, by }) => trick === 'vieira' && by === index) ? 'itemWaits' : null;
 }
 
 export function isItemReady(level: Level, state: MatchState, index: number): boolean {
   const { item } = state.players[index];
-  const { tricks, tick } = state;
-  if (item === null || tricks === null) return false;
-  if (ITEMS[item].isFar) return tick >= tricks.farReadyAt && hasRivalsInside(state, index);
-  if (item === 'platano') return canDropPeel(level, state, index);
-  if (item === 'polbo') return armTargetOf(level, state, index) !== null;
-  return item !== 'vieira' || !tricks.bodies.some(({ trick, by }) => trick === 'vieira' && by === index);
+  return item !== null && hitchOf(level, state, item, index) === null;
 }
 
 function useItem(level: Level, state: MatchState, tricks: Tricks, index: number): Blow[] | null {
@@ -104,6 +114,7 @@ function answer(level: Level, state: MatchState, tricks: Tricks, { player, butto
 export function stepTricks(level: Level, state: MatchState, asks: readonly Ask[], inputs: readonly (PlayerInput | undefined)[]): void {
   const { tricks } = state;
   if (tricks === null) return;
+  watchTheFeet(state, tricks);
   shakeOff(level, state, tricks, inputs);
   const inTheAir = [rollOn(level, state, tricks), treadOnPeels(state, tricks), burn(level, state, tricks), drift(level, state, tricks), comeTrue(level, state, tricks), bringHandsDown(level, state, tricks)];
   const inTurn = [...asks].sort((a, b) => turnOf(state, tricks, a.player) - turnOf(state, tricks, b.player));

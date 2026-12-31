@@ -149,22 +149,32 @@ describe('a scallop', () => {
     level.passages[level.exits[0].path[6]] &= ~1;
     shell.x = state.players[1].x + 1;
     shell.passed = [];
-    shell.warned = [1];
+    shell.warned = [{ victim: 1, tick: state.tick }];
     const events = run(still, 40);
     expect(ofTrick(events, 'trickWarns')).toEqual([{ type: 'trickWarns', player: 1, trick: 'vieira', by: 0 }]);
   });
 
-  it('comes back after hitting a wall, also for the one who threw it, and dies at the fourth wall', () => {
+  it('comes back after hitting a wall, does nothing to whoever threw it until the second, and dies at the fourth', () => {
     const { level, state, run, still } = thrown(1);
-    const wall = 7;
+    const wall = 5;
     const side = level.exits[0].path[wall];
     level.passages[side] &= ~1;
+    const back = level.exits[0].path[2];
+    level.passages[back] &= ~0b0100;
     level.exits.push({ ...level.exits[0], cell: level.exits[0].path[0] });
     const [shell] = state.tricks!.bodies;
     while (shell.vx > 0) run(still, 1);
     expect(shell.x).toBeLessThanOrEqual(centreX(level.size, side) + 1.3 - SHELL.radius + 1e-9);
     expect(shell.bouncesLeft).toBe(2);
-    expect(ofTrick(run(still, 90), 'trick')).toEqual([{ type: 'trick', player: 0, trick: 'vieira', by: 0 }]);
+    const known: [SimEvent['type'], number][] = [];
+    while (state.tricks!.bodies.length > 0) {
+      for (const { type } of run(still, 1)) if (type === 'trickWarns' || type === 'trick') known.push([type, shell.bouncesLeft]);
+      if (shell.bouncesLeft === 1) level.passages[back] |= 0b0100;
+    }
+    expect(known).toEqual([
+      ['trickWarns', 1],
+      ['trick', 1],
+    ]);
 
     const short = thrown(1);
     for (const step of [3, 5]) short.level.passages[short.level.exits[0].path[step]] &= ~0b0101;
@@ -181,6 +191,48 @@ describe('a scallop', () => {
       }
     }
     expect(bounces).toBe(3);
+  });
+
+  it('comes back from a near wall over whoever threw it, without hitting them before twenty ticks of warning', () => {
+    const { level, state, run, still } = thrown(1);
+    level.passages[level.exits[0].path[5]] &= ~1;
+    level.exits.push({ ...level.exits[0], cell: level.exits[0].path[0] });
+    state.players[0].x += 1.2;
+    state.tricks!.bodies[0].bouncesLeft = 2;
+    const events = run(still, 60);
+    expect(ofTrick(events, 'trickWarns')).toContainEqual({ type: 'trickWarns', player: 0, trick: 'vieira', by: 0 });
+    expect(state.tricks!.bodies[0].vx).toBeLessThan(0);
+    expect(ofTrick(events, 'trick')).toEqual([]);
+  });
+
+  it.each([0, 10, 15, 19].flatMap((turnAt) => [-1, -2, -4].map((gap) => ({ turnAt, gap }))))(
+    'gives twenty ticks also to whoever is $gap behind if the thrower turns at tick $turnAt of the spin',
+    ({ turnAt, gap }) => {
+      const { state, run, placeAt } = trickArena(2);
+      state.tricks!.baskets = [];
+      placeAt(0, 5);
+      placeAt(1, 5, gap);
+      Object.assign(state.players[0], { item: 'vieira', facingX: 1, facingZ: 0 });
+      run([USING, STILL], 1);
+      const WESTWARDS = { ...STILL, x: -EASTWARDS.x };
+      const times = { trickWarns: -Infinity, trick: Infinity };
+      for (let tick = 1; tick < 80; tick++) {
+        for (const event of run([tick > turnAt && tick < turnAt + 3 ? WESTWARDS : STILL, STILL], 1)) {
+          if ((event.type === 'trickWarns' || event.type === 'trick') && event.player === 1) times[event.type] = tick;
+        }
+      }
+      expect(times.trickWarns).toBeGreaterThan(0);
+      expect(times.trick - times.trickWarns).toBeGreaterThanOrEqual(20);
+    },
+  );
+
+  it('hits a rival on the way back from the first wall, though not whoever threw it', () => {
+    const { level, state, run, still, placeAt } = thrown(2, 4);
+    placeAt(0, 5);
+    level.passages[level.exits[0].path[6]] &= ~1;
+    level.exits.push({ ...level.exits[0], cell: level.exits[0].path[0] });
+    expect(ofTrick(run(still, 120), 'trick')).toEqual([{ type: 'trick', player: 1, trick: 'vieira', by: 0 }]);
+    expect(state.players[0].effects.seated).toBe(0);
   });
 
   it('is stopped by an umbrella and goes past whoever nothing can hurt', () => {
