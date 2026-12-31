@@ -340,6 +340,19 @@ describe('Shell', () => {
     expect(view.covered).not.toContainEqual(pause.box);
   });
 
+  it('covers the race with a notice only for as long as it is shown', async () => {
+    await race();
+    const notice = overlay.querySelector('.hud-notice')!;
+    notice.box = { left: 282, top: 258, right: 562, bottom: 298, width: 280, height: 40 };
+    send(page.window, 'resize');
+    expect(view.covered).not.toContainEqual(notice.box);
+    getOut(1, 100);
+    expect(notice.textContent).not.toBe('');
+    expect(view.covered).toContainEqual(notice.box);
+    pass(3);
+    expect(view.covered).not.toContainEqual(notice.box);
+  });
+
   it('puts the controls away after four seconds even if the player stands still', async () => {
     await race();
     view.state.tick = 239;

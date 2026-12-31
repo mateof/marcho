@@ -61,7 +61,7 @@ it('draws in detail only the walls around the player, and none out of the pictur
     shadows.onBeforeShadow(...([] as unknown as Parameters<InstancedMesh['onBeforeShadow']>));
     return shadows.count;
   };
-  expect(shading()).toBeGreaterThanOrEqual(near + far);
+  expect(shading(), 'the walls just out of the picture still cast their shadow into it').toBeGreaterThan(near + far);
   expect(shading()).toBeLessThan(pieces.length / 2);
   shown(400, 0, -Infinity);
   expect(shading()).toBe(pieces.length);

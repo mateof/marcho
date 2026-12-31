@@ -75,7 +75,7 @@ attribute vec3 tint;
 attribute float kind;
 uniform vec2 screen;
 varying vec2 vSpot;
-varying vec2 vUpright;
+varying vec2 vSign;
 varying vec3 vTint;
 flat varying float vKind;
 void main() {
@@ -84,16 +84,16 @@ void main() {
   vKind = kind;
   vec2 way = place.zw;
   vec2 across = vec2(-way.y, way.x);
-  vec2 turned = across * vSpot.x + way * vSpot.y;
-  vUpright = vec2(turned.x, -turned.y);
-  vec2 at = place.xy + turned * ${UNIT.toFixed(1)};
+  vec2 off = across * vSpot.x + way * vSpot.y;
+  vSign = vec2(off.x, -off.y);
+  vec2 at = place.xy + off * ${UNIT.toFixed(1)};
   gl_Position = vec4(at.x / screen.x * 2.0 - 1.0, 1.0 - at.y / screen.y * 2.0, 0.0, 1.0);
 }`;
 
 const FRAGMENT = `
 uniform vec3 ink;
 varying vec2 vSpot;
-varying vec2 vUpright;
+varying vec2 vSign;
 varying vec3 vTint;
 flat varying float vKind;
 float fill(float edge) { return 1.0 - smoothstep(-fwidth(edge), fwidth(edge), edge); }
@@ -108,12 +108,12 @@ void main() {
   if (alpha < 0.01) discard;
   vec3 color = mix(ink, vTint, fill(body));
   float sign = vKind < 0.5
-    ? max(abs(vSpot.x) - 0.3, abs(vSpot.y) - 0.38)
+    ? max(abs(vSign.x) - 0.3, abs(vSign.y) - 0.38)
     : vKind < 1.5
-      ? min(max(abs(vSpot.x) - 0.13 - vSpot.y * 0.08, abs(vSpot.y - 0.14) - 0.32), length(vSpot + vec2(0.0, 0.4)) - 0.14)
+      ? min(max(abs(vSign.x) - 0.13 - vSign.y * 0.08, abs(vSign.y - 0.14) - 0.32), length(vSign + vec2(0.0, 0.4)) - 0.14)
       : vKind > 2.5
-        ? wings(vUpright)
-        : min(length(vSpot - vec2(0.0, 0.06)) - 0.34, max(abs(vSpot.x) - 0.42, abs(vSpot.y + 0.28) - 0.1));
+        ? wings(vSign)
+        : min(length(vSign - vec2(0.0, 0.06)) - 0.34, max(abs(vSign.x) - 0.42, abs(vSign.y + 0.28) - 0.1));
   color = mix(color, ink, fill(sign));
   gl_FragColor = vec4(color, alpha);
   #include <tonemapping_fragment>
