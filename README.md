@@ -100,6 +100,22 @@ Call `stepMatch` 60 times per second (`TICK_RATE`). The drawing reads `level` an
 
 **Blocks.** The rules of each map include the `MazeRules` of `src/sim/maze/rules.ts`: the length of the long route, the share of dead ends that become loops and how many cells of each remaining dead end are filled. Porto Marchar uses `THIN_WALLS`, which fills nothing. `BLOCKS` fills up to 4 cells, about an eighth of the maze, and `DENSE_BLOCKS` up to 6, about a fifth. `isSolid(level, cell)` tells a filled cell, whose four sides are shut, so a building can take the whole of it and join the solid cells beside it. Nobody and nothing is ever in one, and every other cell can be reached from the centre.
 
+**Relief.** The rules of a map may ask for `relief` (`GENTLE_RELIEF`, `HILLY_RELIEF` or `STEEP_RELIEF`) and `streams` (`BROOK`). Porto Marchar has neither, so its `heights` are all 0 and its lists are empty.
+
+`level.heights[cell]` is a whole number of levels of `RELIEF.levelHeight` metres, 0 at the plaza and negative below it. Two cells side by side, with or without a wall between them, differ in one level at most, except at a drop. Between two open cells one level is a slope and does not change the pace. The plaza, the territory, the last three cells of each route, the cells of every standing hazard and those of every stream are flat; the `track` of a convoy may climb.
+
+`level.drops` has the ledges, two levels high: from the cell `from` one falls to `to`. It is open in `level.passages[from]` and shut in `level.passages[to]`, and `isOpen` says shut on both sides, because it is not a street: draw the wall as a ledge without a parapet. Running over the edge is enough, nobody climbs one and the chaser never takes it. All of them save at least six cells to the nearest exit, none makes a route from the centre shorter, and the maze can be walked without them. The edge and the foot are clean, and so are the cells beside the foot.
+
+`level.streams` has the water that crosses a straight street, flowing across `axis`:
+
+| `kind` | What it does |
+| --- | --- |
+| `leap` | `STREAM.width` metres of water to jump. Whoever is within `STREAM.reach` of its middle and lower than `STREAM.clearHeight` falls in |
+| `ford` | Slower on foot within `STREAM.fordReach` of the middle. It never sends anybody back |
+| `bridge` | Nothing. It is only to be drawn |
+
+`player.fall` is `null` or the brief moment in which the ground moves the body: `into` is `drop` (`RELIEF.fallTicks`, down to the foot) or `stream` (`STREAM.outTicks`, back to the bank they came from), with `ticksLeft` and the place `toX`, `toZ` where it ends. `x` and `z` already move; the height is up to the drawing, from the level above to the one below as `ticksLeft` runs out. `mode` stays the same and nothing else hurts them meanwhile. `airTicks` is 0.
+
 **Exits.** `level.exits` has the four: `kind` (`long`, `middle` or `short`), `knots` (1 to 3, the danger to show on the map), `path` from the centre and the indexes of its `hazards`.
 
 **Who is there.** `round` counts the races played in a row, from 0, and chooses with the difficulty the eight neighbours of the maze: `level.cast`. In Porto Marchar any three rounds in a row bring all nineteen; on easy, from the third on, because the first two have no peliqueiro. The tables are in the rules of each map, in `src/sim/maps`.
@@ -161,7 +177,7 @@ More about a player:
 
 `ticksLeft` is what is left of the phase. Within `GULLS.radius` of the shadow at the end of `falling` it is a hit: the player goes at `GULLS.stainedPace` for two seconds, wiping as they walk, and can still jump and use things. Jumping does not dodge it; braking, turning or going back does.
 
-All the players get their gull at the same tick, chosen by the seed: the first from 20 to 24 seconds in, then one every 23 to 27, four at most. It is lost for whoever is stunned, pulled, held, protected, bitten, stained, chased, in a truce, on a lookout or two cells or less from a hazard. There are none once somebody is out, nor in round 0 on easy. `createMatch(level, { players, round, gulls })` takes `none`, `rare` or `common`, which is the default: each map chooses.
+All the players get their gull at the same tick, chosen by the seed: the first from 20 to 24 seconds in, then one every 23 to 27, four at most. It is lost for whoever is stunned, pulled, held, protected, bitten, stained, chased, in a truce, on a lookout, falling, or two cells or less from a hazard, a drop or a stream to leap. There are none once somebody is out, nor in round 0 on easy. `createMatch(level, { players, round, gulls })` takes `none`, `rare` or `common`, which is the default: each map chooses.
 
 **The rest.** `level.chaser` is `xabaril` or `cans`. `state.chaser` has a position, a facing and a `mode` (`asleep`, `warning`, `chasing`, `returning`, `defeated` and, for the dogs, `biting` and `sitting`). `state.pack` has the other dogs, which only follow. The chestnut `level.weapons[i]` is there while `state.weapons[i].readyAt <= state.tick`. `standingsOf(level, state)` gives the ranking.
 
@@ -187,6 +203,8 @@ All the players get their gull at the same tick, chosen by the seed: the first f
 | `splat`, `gullMisses` | It falls on the player, or beside them |
 | `gullLeaves` | It gives up before the shadow stops, or because somebody got out |
 | `cleaned` | A player has finished wiping |
+| `fall` | A player goes over the edge of `level.drops[drop]` |
+| `splash` | A player falls into `level.streams[stream]` |
 | `finish` | A player gets out |
 
 ### Adding a map

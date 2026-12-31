@@ -5,7 +5,7 @@ import { MAZE, PENALTY, PLAYER } from './tuning';
 import type { Hazard, Level, MatchState, Mover, PlayerState } from './types';
 
 export function isExposed(player: PlayerState): boolean {
-  return player.mode === 'running' && player.shieldTicks === 0 && player.heldBy === null;
+  return player.mode === 'running' && player.shieldTicks === 0 && player.heldBy === null && player.fall === null;
 }
 
 export function placeInHazard(level: Level, hazard: Hazard, x: number, z: number): { along: number; across: number } {

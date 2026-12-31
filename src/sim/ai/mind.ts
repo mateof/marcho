@@ -2,7 +2,7 @@ import { HAZARD_VARIANTS, type HazardVariantId, VARIANT_IDS } from '../hazards';
 import { columnOf, rowOf, type Side } from '../maze/grid';
 import { crossingCost } from '../maze/routeCost';
 import { nextRandom, type RandomSource } from '../random';
-import { DIFFICULTIES, type Difficulty, type Hazard, type Level, type RouteKind } from '../types';
+import { DIFFICULTIES, type Difficulty, type Drop, type Hazard, type Level, type RouteKind, type Stream } from '../types';
 import { type BotSkill, SKILLS } from './skill';
 import { type BotView, type Briefing, briefingOf } from './view';
 
@@ -28,6 +28,12 @@ export interface Shelter {
   leavesAt: number;
 }
 
+export interface Leap {
+  cell: number;
+  error: number;
+  isSpent: boolean;
+}
+
 export interface Dodge {
   startsAt: number;
   isTried: boolean;
@@ -38,6 +44,8 @@ export interface BotMind extends RandomSource {
   briefing: Briefing;
   passages: number[];
   overview: number[] | null;
+  drops: Drop[];
+  streams: (Stream | null)[];
   hazards: (Hazard | null)[];
   hazardCosts: number[];
   calmUntil: number[];
@@ -55,6 +63,7 @@ export interface BotMind extends RandomSource {
   isThreatened: boolean;
   shelter: Shelter | null;
   dodge: Dodge | null;
+  leap: Leap | null;
   startledUntil: number;
   repelled: number;
   caughtAt: number[];
@@ -105,6 +114,8 @@ export function createMind(level: Level, skill: Difficulty, seed: number): BotMi
     briefing,
     passages: new Array<number>(count).fill(UNKNOWN),
     overview: Array.from(level.passages),
+    drops: [],
+    streams: new Array<Stream | null>(count).fill(null),
     hazards: new Array<Hazard | null>(count).fill(null),
     hazardCosts: new Array<number>(count).fill(0),
     calmUntil: new Array<number>(count).fill(0),
@@ -122,6 +133,7 @@ export function createMind(level: Level, skill: Difficulty, seed: number): BotMi
     isThreatened: false,
     shelter: null,
     dodge: null,
+    leap: null,
     startledUntil: 0,
     repelled: 0,
     caughtAt: [],
@@ -142,6 +154,7 @@ export function createMind(level: Level, skill: Difficulty, seed: number): BotMi
   for (let cell = 0; cell < count; cell++) {
     if (!recalled[patchOf(cell)]) continue;
     mind.passages[cell] = level.passages[cell];
+    mind.drops.push(...level.drops.filter(({ from }) => from === cell));
     if (dotted.has(cell)) mind.hazardCosts[cell] = POINT_COST[skill];
     if (level.weapons.includes(cell)) mind.weapons.push(cell);
   }
@@ -166,8 +179,10 @@ export function recallOverview(mind: BotMind): void {
 }
 
 export function remember(mind: BotMind, view: BotView): void {
-  for (const { cell, passages, hazard, hasWeapon, calmUntil } of view.look()) {
+  for (const { cell, passages, hazard, hasWeapon, calmUntil, drops, stream } of view.look()) {
     mind.passages[cell] = passages;
+    mind.streams[cell] = stream;
+    mind.drops.push(...drops.filter((drop) => !mind.drops.some(({ from, to }) => from === drop.from && to === drop.to)));
     mind.hazards[cell] = hazard;
     mind.calmUntil[cell] = calmUntil;
     mind.hazardCosts[cell] = hazard ? expectedCost(hazard.variant, mind.skill) : 0;

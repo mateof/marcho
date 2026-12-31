@@ -1,4 +1,5 @@
 import { hazardTick, isHazardActive, isHazardCalm, mechanicOf } from './hazards';
+import { dropAt, fallDown, keepFalling, meetStreams } from './ground';
 import { approach, clamp, lengthOf } from './math';
 import { centreCell, EAST, isJunction, isPlaza, neighbour, NORTH, SOUTH, WEST } from './maze/grid';
 import { cellAt, centreX, centreZ } from './space';
@@ -69,6 +70,7 @@ export function createPlayer(size: number, place: number): PlayerState {
     loafReadyAt: 0,
     rideCells: 0,
     adviceHeard: null,
+    fall: null,
   };
 }
 
@@ -140,6 +142,11 @@ function moveBody(level: Level, state: MatchState, index: number): void {
   const from = cellAt(level.size, beforeX, beforeZ);
   player.x += player.vx;
   player.z += player.vz;
+  const drop = dropAt(level, beforeX, beforeZ, player.x, player.z);
+  if (drop >= 0) {
+    fallDown(level, state, index, drop);
+    return;
+  }
   keepInsideWalls(level, player, PLAYER.radius);
   for (const hazardIndex of level.hazardsNear[from]) {
     const hazard = level.hazards[hazardIndex];
@@ -224,7 +231,10 @@ function escape(level: Level, state: MatchState, index: number): void {
 export function stepPlayer(level: Level, state: MatchState, index: number, input: PlayerInput): void {
   const player = state.players[index];
   if (player.mode === 'out') return;
-  if (player.mode === 'reeled') {
+  if (player.fall) {
+    keepFalling(player);
+    leaveThread(level, player);
+  } else if (player.mode === 'reeled') {
     followReel(level, state, index);
   } else if (player.mode === 'stunned') {
     if (player.heldBy === null) {
@@ -273,6 +283,7 @@ export function stepPlayer(level: Level, state: MatchState, index: number, input
       return;
     }
     leaveThread(level, player);
+    meetStreams(level, state, index, heightOf(player.airTicks));
     meetHazards(level, state, index);
     useLookouts(level, state, index, player.vx === 0 && player.vz === 0);
   }

@@ -2,7 +2,7 @@ import { HAZARD_VARIANTS } from '../hazards';
 import { cellAt, centreX, centreZ } from '../space';
 import { LOOKOUT, MAZE, RULES } from '../tuning';
 import type { Side } from '../maze/grid';
-import type { ChaserKind, ChaserMode, Exit, Hazard, Level, MatchState, PlayerState } from '../types';
+import type { ChaserKind, ChaserMode, Drop, Exit, Hazard, Level, MatchState, PlayerState, Stream } from '../types';
 
 export interface SeenCell {
   cell: number;
@@ -10,6 +10,8 @@ export interface SeenCell {
   hazard: Hazard | null;
   hasWeapon: boolean;
   calmUntil: number;
+  drops: Drop[];
+  stream: Stream | null;
 }
 
 export interface SeenMover {
@@ -41,7 +43,7 @@ export interface BotView {
   cell: number;
   self: Pick<
     PlayerState,
-    'x' | 'z' | 'vx' | 'vz' | 'facingX' | 'facingZ' | 'mode' | 'shieldTicks' | 'airTicks' | 'armed' | 'place' | 'heldBy' | 'bittenTicks' | 'shouts' | 'stainTicks'
+    'x' | 'z' | 'vx' | 'vz' | 'facingX' | 'facingZ' | 'mode' | 'shieldTicks' | 'airTicks' | 'armed' | 'place' | 'heldBy' | 'bittenTicks' | 'shouts' | 'stainTicks' | 'fall'
   >;
   greetedCells: number[];
   movers: SeenMover[];
@@ -112,12 +114,12 @@ function shadowSeenBy(level: Level, state: MatchState, index: number): SeenShado
 
 export function observe(level: Level, state: MatchState, index: number): BotView {
   const player = state.players[index];
-  const { x, z, vx, vz, facingX, facingZ, mode, shieldTicks, airTicks, armed, place, heldBy, bittenTicks, shouts, stainTicks } = player;
+  const { x, z, vx, vz, facingX, facingZ, mode, shieldTicks, airTicks, armed, place, heldBy, bittenTicks, shouts, stainTicks, fall } = player;
   const { chaser } = state;
   return {
     tick: state.tick,
     cell: cellAt(level.size, x, z),
-    self: { x, z, vx, vz, facingX, facingZ, mode, shieldTicks, airTicks, armed, place, heldBy, bittenTicks, shouts, stainTicks },
+    self: { x, z, vx, vz, facingX, facingZ, mode, shieldTicks, airTicks, armed, place, heldBy, bittenTicks, shouts, stainTicks, fall },
     greetedCells: player.greeted.map((hazard) => level.hazards[hazard].cell),
     movers: state.movers.filter(
       ({ hazard, isActive, x: moverX, z: moverZ }) =>
@@ -131,6 +133,8 @@ export function observe(level: Level, state: MatchState, index: number): BotView
         cell,
         passages: level.passages[cell],
         ...hazardOn(level, state, cell),
+        drops: level.drops.filter(({ from }) => from === cell),
+        stream: level.streams.find((stream) => stream.cell === cell) ?? null,
         hasWeapon: level.weapons.some((weapon, order) => weapon === cell && state.weapons[order].readyAt <= state.tick),
       })),
     chaser:

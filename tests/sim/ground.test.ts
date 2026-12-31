@@ -1,0 +1,190 @@
+import { describe, expect, it } from 'vitest';
+import { createMind } from '../../src/sim/ai/mind';
+import { planPath } from '../../src/sim/ai/plan';
+import { fingerprint } from '../../src/sim/fingerprint';
+import { isClearOfHazards } from '../../src/sim/gulls';
+import { standingsOf } from '../../src/sim/match';
+import { EAST, unlink } from '../../src/sim/maze/grid';
+import { cellAt, centreX } from '../../src/sim/space';
+import { GULLS, PLAYER, RELIEF, STREAM } from '../../src/sim/tuning';
+import type { Level, SimEvent, StreamKind } from '../../src/sim/types';
+import { type Arena, arenaWith, EASTWARDS, STILL, WESTWARDS } from '../support/arena';
+
+const EDGE = 6;
+const NIMBLEST_WINDOW = 12;
+const REACTION_TICKS = 21;
+
+function corridorWithDrop(): Arena & { high: number; low: number } {
+  const arena = arenaWith(null);
+  const { level } = arena;
+  const [high, low] = level.exits[0].path.slice(EDGE);
+  unlink(level, high, EAST);
+  level.passages.set(level.open);
+  level.passages[high] |= 1 << EAST;
+  level.passages[level.exits[0].cell] |= 1 << EAST;
+  level.drops.push({ from: high, to: low });
+  return { ...arena, high, low };
+}
+
+function corridorWithStream(kind: StreamKind): Arena & { middle: number } {
+  const arena = arenaWith(null);
+  const cell = arena.level.exits[0].path[EDGE];
+  arena.level.streams.push({ cell, axis: 'x', kind });
+  return { ...arena, middle: centreX(arena.level.size, cell) };
+}
+
+function runAndJumpAt({ player, run, middle }: ReturnType<typeof corridorWithStream>, before: number): SimEvent[] {
+  const events: SimEvent[] = [];
+  for (let tick = 0; tick < 240 && player.x < middle + STREAM.reach; tick++) {
+    const isNear = player.x >= middle - before;
+    events.push(...run({ ...EASTWARDS, jump: isNear }, 1));
+    if (events.some(({ type }) => type === 'splash')) break;
+  }
+  return events;
+}
+
+function typesOf(events: readonly SimEvent[]): string[] {
+  return events.map(({ type }) => type);
+}
+
+describe('a drop', () => {
+  it('only asks to run over its edge, carries the body to the foot and costs neither a stun nor the pace', () => {
+    const { level, player, run, high, low } = corridorWithDrop();
+    player.x = centreX(level.size, high);
+    const events: SimEvent[] = [];
+    for (let tick = 0; tick < 60 && !player.fall; tick++) events.push(...run(EASTWARDS, 1));
+    expect(events).toContainEqual({ type: 'fall', player: 0, drop: 0 });
+    run(STILL, RELIEF.fallTicks);
+    expect(player).toMatchObject({ fall: null, mode: 'running', shieldTicks: 0 });
+    expect(cellAt(level.size, player.x, player.z)).toBe(low);
+    expect(player.vx).toBeGreaterThan(PLAYER.speed * 0.8);
+  });
+
+  it('is not climbed, not even jumping', () => {
+    const { level, player, run, low } = corridorWithDrop();
+    player.x = centreX(level.size, low);
+    for (let tick = 0; tick < 240; tick++) run({ ...WESTWARDS, jump: tick % 2 === 0 }, 1);
+    expect(cellAt(level.size, player.x, player.z)).toBe(low);
+  });
+
+  it('swallows a jump over its edge instead of letting it fly further', () => {
+    const { level, player, run, high, low } = corridorWithDrop();
+    player.x = centreX(level.size, high) + 0.6;
+    run({ ...EASTWARDS, jump: true }, 1);
+    run(EASTWARDS, 40);
+    expect(player.airTicks).toBe(0);
+    expect(player.x).toBeGreaterThan(centreX(level.size, low) - 0.1);
+  });
+
+  it('is a way for the rivals who know it, and never a way up', () => {
+    const { level, high, low } = corridorWithDrop();
+    const mind = createMind(level, 'normal', 1);
+    mind.passages = [...level.passages];
+    mind.cell = high;
+    expect(planPath(mind, null, true).slice(0, 2)).toEqual([high, low]);
+    const exit = { ...level.exits[0], cell: high };
+    const below = createMind({ ...level, exits: [exit] }, 'normal', 1);
+    below.passages = level.passages.reduce<number[]>((all, open, cell) => [...all, cell === low ? -1 : open], []);
+    below.drops = [...level.drops];
+    below.cell = low;
+    expect(planPath(below, null, true)).not.toEqual([low, high]);
+  });
+
+  it('counts for the ranking of who is above and not for who is below', () => {
+    const { level, state, player, high, low } = corridorWithDrop();
+    const cellsLeft = (cell: number, exit: number): number => {
+      player.x = centreX(level.size, cell);
+      return standingsOf({ ...level, exits: [{ ...level.exits[0], cell: exit }] }, state)[0].cellsLeft;
+    };
+    expect(cellsLeft(high, low)).toBe(1);
+    expect(cellsLeft(low, high)).toBe(-1);
+  });
+});
+
+describe('a stream to leap', () => {
+  it('sends whoever walks into it back to the bank they came from, with no shield to walk through next time', () => {
+    const arena = corridorWithStream('leap');
+    const { level, player, run, middle } = arena;
+    player.x = middle - 2.4;
+    const events: SimEvent[] = [];
+    for (let tick = 0; tick < 60 && !player.fall; tick++) events.push(...run(EASTWARDS, 1));
+    expect(events).toContainEqual({ type: 'splash', player: 0, stream: 0 });
+    run(EASTWARDS, STREAM.outTicks);
+    expect(player).toMatchObject({ fall: null, mode: 'running', shieldTicks: 0 });
+    expect(player.x).toBeCloseTo(middle - STREAM.reach - PLAYER.radius);
+    expect(level.streams).toHaveLength(1);
+  });
+
+  it('wets even somebody whom nothing hurts, because it is ground and not a blow', () => {
+    const { player, run, middle } = corridorWithStream('leap');
+    player.x = middle - 2;
+    player.shieldTicks = 500;
+    expect(typesOf(run(EASTWARDS, 40))).toContain('splash');
+  });
+
+  it('returns to the first bank whoever jumps too soon and lands past the middle', () => {
+    const arena = corridorWithStream('leap');
+    arena.player.x = arena.middle - 6;
+    expect(typesOf(runAndJumpAt(arena, 2.6))).toContain('splash');
+    arena.run(STILL, STREAM.outTicks);
+    expect(arena.player.x).toBeLessThan(arena.middle);
+  });
+
+  it('leaves a fifth of a second to jump at full speed and room to react in a third of a second from the corner', () => {
+    const step = PLAYER.speed;
+    const starts = Array.from({ length: 60 }, (_, index) => index * step);
+    const safe = starts.filter((before) => {
+      const arena = corridorWithStream('leap');
+      arena.player.x = arena.middle - 6;
+      return !typesOf(runAndJumpAt(arena, before)).includes('splash');
+    });
+    expect(safe.length).toBeGreaterThanOrEqual(NIMBLEST_WINDOW);
+    expect(safe.length).toBeLessThan(starts.length / 2);
+    const fromTheCorner = 1.5 * 3.2;
+    expect((fromTheCorner - safe[0]) / step).toBeGreaterThan(REACTION_TICKS);
+  });
+
+  it('can be leapt from a standstill on its bank', () => {
+    const arena = corridorWithStream('leap');
+    arena.player.x = arena.middle - STREAM.reach - PLAYER.radius;
+    expect(typesOf(arena.run({ ...EASTWARDS, jump: true }, 40))).not.toContain('splash');
+    expect(arena.player.x).toBeGreaterThan(arena.middle + STREAM.reach);
+  });
+});
+
+it('a ford only slows and a bridge does nothing', () => {
+  const ticksAcross = (kind: StreamKind | null): number => {
+    const arena = corridorWithStream(kind ?? 'bridge');
+    if (kind === null) arena.level.streams.length = 0;
+    arena.player.x = arena.middle - 2;
+    let ticks = 0;
+    for (; arena.player.x < arena.middle + 2; ticks++) expect(typesOf(arena.run(EASTWARDS, 1))).not.toContain('splash');
+    return ticks;
+  };
+  expect(ticksAcross('bridge')).toBe(ticksAcross(null));
+  expect(ticksAcross('ford')).toBeGreaterThan(ticksAcross('bridge') + 5);
+});
+
+describe('the gulls', () => {
+  it('leave alone whoever is two cells or less from a drop or from a stream to leap', () => {
+    for (const { level, state } of [corridorWithDrop(), corridorWithStream('leap')]) {
+      const { path } = level.exits[0];
+      const isClear = (step: number): boolean => isClearOfHazards(level, state, centreX(level.size, path[step]), 0);
+      expect(isClear(EDGE)).toBe(false);
+      expect(isClear(EDGE - GULLS.clearCells)).toBe(false);
+      expect(isClear(EDGE - GULLS.clearCells - 1)).toBe(true);
+    }
+  });
+});
+
+it('the fingerprint tells the relief apart and forgets it where there is none, so Porto Marchar keeps its own', () => {
+  const { level, state } = arenaWith(null);
+  const { heights, drops, streams, ...flat } = level;
+  expect(fingerprint(flat as Level)).toBe(fingerprint(level));
+  expect(fingerprint({ ...level, heights: heights.map((_, cell) => (cell === 0 ? 1 : 0)) })).not.toBe(fingerprint(level));
+  expect(fingerprint({ ...level, drops: [...drops, { from: 0, to: 1 }] })).not.toBe(fingerprint(level));
+  expect(fingerprint({ ...level, streams: [...streams, { cell: 0, axis: 'x', kind: 'ford' }] })).not.toBe(fingerprint(level));
+  const before = fingerprint(state);
+  state.players[0].fall = { into: 'drop', ticksLeft: 1, toX: 0, toZ: 0 };
+  expect(fingerprint(state)).not.toBe(before);
+});

@@ -17,8 +17,9 @@ const COMMITMENT = 500;
 
 function isKnownWall(mind: BotMind, from: number, side: Side, to: number): boolean {
   const { passages } = mind;
-  if (isRemembered(mind, from) && ((passages[from] >> side) & 1) === 0) return true;
-  return isRemembered(mind, to) && ((passages[to] >> opposite(side)) & 1) === 0;
+  if (isRemembered(mind, from)) return ((passages[from] >> side) & 1) === 0;
+  if (!isRemembered(mind, to)) return false;
+  return ((passages[to] >> opposite(side)) & 1) === 0 || mind.drops.some((drop) => drop.from === to && drop.to === from);
 }
 
 function ticksUntilCaught(mind: BotMind, chaser: SeenChaser, cell: number): number {

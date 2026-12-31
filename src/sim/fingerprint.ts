@@ -8,6 +8,18 @@ function mix(hash: number, value: number): number {
   return mixed ^ (mixed >>> 15);
 }
 
+const EMPTY_IN_PORTO: Record<string, (part: unknown) => boolean> = {
+  map: (part) => part === 'porto',
+  heights: (part) => (part as Int8Array).every((height) => height === 0),
+  drops: (part) => (part as unknown[]).length === 0,
+  streams: (part) => (part as unknown[]).length === 0,
+  fall: (part) => part === null,
+};
+
+function partsOf(value: object): unknown[] {
+  return Object.entries(value).flatMap(([field, part]) => (EMPTY_IN_PORTO[field]?.(part) ? [] : [part]));
+}
+
 function hashOf(value: unknown, hash: number, words: DataView): number {
   if (typeof value === 'number') {
     words.setFloat64(0, value + 0);
@@ -15,18 +27,12 @@ function hashOf(value: unknown, hash: number, words: DataView): number {
   }
   if (typeof value === 'string') return Array.from(value).reduce((sum, letter) => mix(sum, letter.charCodeAt(0)), hash);
   if (typeof value === 'object' && value !== null) {
-    const parts = ArrayBuffer.isView(value) ? Array.from(value as Uint8Array) : Object.values(value);
+    const parts = ArrayBuffer.isView(value) ? Array.from(value as Uint8Array) : partsOf(value);
     return parts.reduce((sum: number, part: unknown) => hashOf(part, sum, words), mix(hash, parts.length));
   }
   return mix(hash, value === true ? 1 : 2);
 }
 
-function withoutTheFirstMap(value: Level | MatchState): object {
-  if (!('map' in value) || value.map !== 'porto') return value;
-  const { map, ...rest } = value;
-  return rest;
-}
-
 export function fingerprint(value: Level | MatchState): string {
-  return (hashOf(withoutTheFirstMap(value), OFFSET, new DataView(new ArrayBuffer(8))) >>> 0).toString(16).padStart(8, '0');
+  return (hashOf(value, OFFSET, new DataView(new ArrayBuffer(8))) >>> 0).toString(16).padStart(8, '0');
 }

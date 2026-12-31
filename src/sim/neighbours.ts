@@ -1,9 +1,10 @@
 import { HAZARD_VARIANTS, hazardTick, hazardTouches, isHazardActive, isHazardCalm, mechanicOf } from './hazards';
+import { isWading } from './ground';
 import { lengthOf } from './math';
 import { heightOf } from './player';
 import { grab, isExposed, placeInHazard, punish } from './setbacks';
 import { cellAt, centreX, centreZ } from './space';
-import { BOOST, DOGS, GULLS, PENALTY, PIPER, PLAYER } from './tuning';
+import { BOOST, DOGS, GULLS, PENALTY, PIPER, PLAYER, STREAM } from './tuning';
 import type { Level, MatchState, PlayerState } from './types';
 
 const LOAF_REACH = 0.4;
@@ -32,7 +33,8 @@ export function paceOf(level: Level, player: PlayerState): number {
     (player.hasteTicks > 0 ? BOOST.hastePace : 1) *
     (player.bittenTicks > 0 ? DOGS.bittenPace : 1) *
     (player.stainTicks > 0 ? GULLS.stainedPace : 1) *
-    (drag?.pace ?? 1)
+    (drag?.pace ?? 1) *
+    (isWading(level, player) ? STREAM.fordPace : 1)
   );
 }
 
