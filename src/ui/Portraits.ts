@@ -29,8 +29,29 @@ const FIELD = 26;
 const FACE = { height: 0.78, middle: 1.13 };
 const MARGIN = 1.06;
 const PROBE = 64;
-const BUST = 0.6;
-const POSES: Partial<Record<RoleId, readonly [clip: string, seconds: number]>> = { quico: ['sure', 0.8], herminia: ['idle', 1] };
+
+interface Crop {
+  share: number;
+  across?: number;
+  down?: number;
+}
+
+const BUST: Crop = { share: 0.6 };
+const WHOLE: Crop = { share: 1, down: 0.5 };
+const CROPS: Partial<Record<RoleId, Crop>> = {
+  chelo: { share: 0.5, across: 0.6, down: 0.4 },
+  centola: { share: 0.5, down: 0.16 },
+  polbo: { share: 0.92, down: 0.45 },
+  cans: { share: 0.6 },
+  faisca: { share: 0.6 },
+  roque: { share: 0.6 },
+  peliqueiro: { share: 0.66 },
+  fuco: { share: 0.36, down: 0.27 },
+  necoras: { share: 0.8, down: 0.4 },
+  lector: { share: 0.52, across: 0.68, down: 0.26 },
+  navallas: { share: 0.7, down: 0.32 },
+};
+const POSES: Partial<Record<RoleId, readonly [clip: string, seconds: number]>> = { quico: ['sure', 0.8], herminia: ['idle', 1], polbo: ['watching', 0.5], navallas: ['out', 0.5] };
 
 function roleOf({ id, look }: Sitter): RoleId | null {
   const role = ROLE_IDS.find((known) => known === id);
@@ -62,7 +83,7 @@ export class PortraitStudio {
     this.scene.add(model.mesh);
     model.mesh.updateMatrixWorld(true);
     this.aim(sitter.framing === 'face' && isPlayer(role) ? null : new Box3().setFromObject(model.mesh, true), width / height);
-    if (sitter.framing === 'face' && !isPlayer(role)) this.closeIn(CAST[role].family === 'neighbour' ? BUST : 1);
+    if (sitter.framing === 'face' && !isPlayer(role)) this.closeIn(CROPS[role] ?? (CAST[role].family === 'neighbour' ? BUST : WHOLE));
     this.renderer.setSize(width, height, false);
     this.renderer.render(this.scene, this.camera);
     this.camera.clearViewOffset();
@@ -71,14 +92,14 @@ export class PortraitStudio {
     return this.renderer.domElement;
   }
 
-  private closeIn(shownHeight: number): void {
+  private closeIn({ share, across = 0.5, down }: Crop): void {
     const box = this.visibleBox();
     if (!box) return;
-    const tall = (box.bottom - box.top) * shownHeight;
-    const side = (shownHeight < 1 ? tall : Math.max(tall, box.right - box.left)) * MARGIN;
-    const left = (box.left + box.right - side) / 2;
-    const top = shownHeight < 1 ? box.top - (side - tall) : box.top + (tall - side) / 2;
-    this.camera.setViewOffset(PROBE, PROBE, left, top, side, side);
+    const wide = box.right - box.left;
+    const tall = box.bottom - box.top;
+    const side = Math.max(wide, tall) * share * MARGIN;
+    const top = down === undefined ? box.top - side * (MARGIN - 1) : box.top + tall * down - side / 2;
+    this.camera.setViewOffset(PROBE, PROBE, box.left + wide * across - side / 2, top, side, side);
   }
 
   private visibleBox(): { left: number; right: number; top: number; bottom: number } | null {

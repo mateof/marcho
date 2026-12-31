@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { type Language, LANGUAGES } from '../../src/i18n/languages';
 import { NEIGHBOUR_IDS } from '../../src/i18n/neighbours';
 import { Commentary, type Notice } from '../../src/shell/Commentary';
-import { carriedBy, hazardsAround, type HeardEvent, kindOf, meaningOfUse } from '../../src/shell/neighbourhood';
+import { carriedBy, hazardsAround, kindOf, meaningOfUse } from '../../src/shell/neighbourhood';
 import { NEIGHBOUR_GROUPS, verbsFor } from '../../src/shell/neighbours';
 import { HAZARD_VARIANTS } from '../../src/sim/hazards';
 import { createMatch } from '../../src/sim/match';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { centreX, centreZ } from '../../src/sim/space';
-import type { Hazard, Level, MatchState, PlayerState } from '../../src/sim/types';
+import type { Hazard, Level, MatchState, PlayerState, SimEvent } from '../../src/sim/types';
 
 const base = generateLevel('normal', 3);
 
@@ -75,8 +75,8 @@ describe('neighbours around', () => {
   it('warns of nobody while a truce keeps them calm, and later with their delayed clock', () => {
     const { level, state, player } = meeting({ variant: 'spikes' });
     const { period } = HAZARD_VARIANTS[level.hazards[0].variant];
-    const stageAt = (tick: number, clock?: object): unknown => {
-      Object.assign(state, { tick, hazardClocks: clock && [clock] });
+    const stageAt = (tick: number, clock: object = { delay: 0, calmUntil: 0 }): unknown => {
+      Object.assign(state, { tick, hazardClocks: [clock] });
       return hazardsAround(level, state, player, 5)[0].stage;
     };
     const warning = Array.from({ length: period }, (_, tick) => tick).find((tick) => stageAt(tick) === 'warning')!;
@@ -99,12 +99,12 @@ describe('the guide', () => {
 
 describe('Commentary', () => {
   const advice = [{ points: 0, isSure: true }, { points: 3, isSure: false }];
-  const notices = (events: readonly HeardEvent[], hazard: object = { kind: 'polbo' }, language: Language = 'gl'): (Notice | null)[] => {
+  const notices = (events: readonly SimEvent[], hazard: object = { kind: 'polbo' }, language: Language = 'gl'): (Notice | null)[] => {
     const { level, state } = meeting(hazard, {}, { chaser: 'cans', advice });
     const commentary = new Commentary(language, () => 'Suso');
     return events.map((event) => commentary.read(event, state, level));
   };
-  const read = (event: HeardEvent, hazard?: object): string | undefined => notices([event], hazard)[0]?.text;
+  const read = (event: SimEvent, hazard?: object): string | undefined => notices([event], hazard)[0]?.text;
 
   it('says in the words of each neighbour what has happened', () => {
     const texts = ['polbo', 'fuco', 'lector'].map((kind) => read({ type: 'stun', player: 0, hazard: 0 }, { kind }));
@@ -115,15 +115,16 @@ describe('Commentary', () => {
     for (const count of [0, 1, 2, 3]) expect(notices([{ type: 'shout', player: 0, count }], undefined, language)[0]?.text).toBe('Pasa, can!');
   });
 
-  it('keeps the third shout to be read when it frees the trousers', () => {
-    const [, freed] = notices([{ type: 'shout', player: 0, count: 3 }, { type: 'letGo', player: 0 }]);
-    expect(freed).toMatchObject({ text: 'Pasa, can!', detail: 'Soltoute!' });
-    expect(read({ type: 'letGo', player: 0 })).toBe('Soltoute!');
+  it('leaves the shout to its bubble and only tells what it achieved', () => {
+    const [shout, freed] = notices([{ type: 'shout', player: 0, count: 3 }, { type: 'letGo', player: 0 }]);
+    expect(shout).toMatchObject({ text: 'Pasa, can!', isInBubble: true });
+    expect(freed).toEqual({ text: 'Soltoute!', tone: 'good' });
+    expect(JSON.stringify(notices([{ type: 'dogSits', player: 0 }]))).not.toContain('Pasa, can!');
   });
 
   it('tells the sure advice of Quico from the doubtful one, and where he points', () => {
     const [sure, doubtful, unknown] = notices([0, 1, 9].map((index) => ({ type: 'advice', player: 0, advice: index })));
-    expect(sure).toMatchObject({ text: 'Por aí! Seguro!', detail: 'Quico o Sabido →', isAdvice: true });
+    expect(sure).toMatchObject({ text: 'Por aí! Seguro!', detail: 'Quico o Sabido →', isInBubble: true });
     expect(doubtful).toMatchObject({ text: 'Eu… diría que por aí', detail: 'Quico o Sabido ↑' });
     expect(unknown).toBeNull();
   });

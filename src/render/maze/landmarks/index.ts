@@ -7,6 +7,7 @@ import { ShapeBuilder } from '../../core/ShapeBuilder';
 import { SEA_LEVEL } from '../coast';
 import { type Quarter, quarterOnSide } from '../quarters';
 import { cow, haystack, horreo, oak } from './corredoira';
+import { farewell } from './farewell';
 import { bollards, crane, lighthouse, nets } from './peirao';
 import { boulder, dorna, parasol } from './praia';
 import { bunting, bus, chapel, townHouse } from './praza';
@@ -80,6 +81,7 @@ export function buildLandmarks({ size, seed, exits }: Level): BufferGeometry {
       isEastWest ? [STEP_X[side] * (half + out), along] : [along, STEP_Z[side] * (half + out)];
     const exit = exits.find((candidate) => candidate.side === side);
     const gate = exit ? (isEastWest ? centreZ(size, exit.cell) : centreX(size, exit.cell)) : Infinity;
+    if (exit) farewell(shape, (across, out) => at(gate + across, out), isEastWest);
     const items = LAND[quarterOnSide(seed, side)];
     const widths = items.map(({ width }) => (isEastWest ? 4.6 : width));
     for (const { index, along } of landmarkRow(widths, half, gate)) items[index].build(shape, ...at(along, items[index].out));

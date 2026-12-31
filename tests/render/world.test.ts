@@ -1,9 +1,9 @@
 import { type BufferGeometry, DataTexture, InstancedMesh, type Material, Mesh, type Object3D } from 'three';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { WorldEvent } from '../../src/render/neighbours';
 import { WorldView } from '../../src/render/WorldView';
 import { MatchRun } from '../../src/game/MatchRun';
 import { generateLevel } from '../../src/sim/maze/generate';
+import type { SimEvent } from '../../src/sim/types';
 import { stubCanvas } from '../support/blankCanvas';
 
 beforeEach(stubCanvas);
@@ -70,7 +70,7 @@ it('carries on when it hears an event or meets a hazard that it does not know', 
   match.run.skipOverview();
   play(match, 5);
   for (const event of [{ type: 'volcano', player: 0 }, { type: 'advice', player: 0, advice: 4 }, { type: 'truceStarts', player: 0, helper: 3 }]) {
-    expect(() => match.world.react(event as WorldEvent)).not.toThrow();
+    expect(() => match.world.react(event as SimEvent)).not.toThrow();
   }
   match.world.dispose();
 });

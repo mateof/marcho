@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { batchWalls } from '../../src/render/maze/WallView';
+import { batchWalls, WallView } from '../../src/render/maze/WallView';
 import { hides, WallLowering } from '../../src/render/maze/WallLowering';
 import { layWalls, WALL, type WallPiece } from '../../src/render/maze/wallLayout';
 import { QUARTER_COLOURS, QUARTERS, quarterOnSide } from '../../src/render/maze/quarters';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { DIFFICULTIES } from '../../src/sim/types';
-import { Color } from 'three';
+import { type BufferGeometry, Color, InstancedMesh, PerspectiveCamera } from 'three';
+import { Vision } from '../../src/render/core/Vision';
+import { DISTANT_SHAPES } from '../../src/render/maze/walls/distant';
+import { WALL_SHAPES } from '../../src/render/maze/walls/index';
 
 const wall = (z: number, along: 'x' | 'z' = 'x'): WallPiece => ({ x: 0, z, shape: 'run', along, quarter: 'praza', variant: 0 });
 const luminance = (color: number): number => {
@@ -19,12 +22,42 @@ describe.each(DIFFICULTIES)('the walls of a level on %s', (difficulty) => {
   it('puts every piece in exactly one batch and keeps the batches few', () => {
     const batches = batchWalls(pieces);
     expect(batches.flat().sort((a, b) => a - b)).toEqual(pieces.map((_, index) => index));
-    expect(batches.length).toBeLessThanOrEqual(110);
+    expect(batches.length).toBeLessThanOrEqual(16);
   });
 
   it('never lays two pieces on the same spot', () => {
     expect(new Set(pieces.map(({ x, z }) => `${x.toFixed(2)}:${z.toFixed(2)}`)).size).toBe(pieces.length);
   });
+});
+
+it('draws the walls seen from afar with less than half the triangles', () => {
+  const weight = (geometry: BufferGeometry): number => geometry.getAttribute('position').count / 3;
+  for (const quarter of QUARTERS) {
+    for (const variant of [0, 1, 2]) {
+      expect(weight(DISTANT_SHAPES[quarter].run(variant)), `${quarter} ${variant}`).toBeLessThan(weight(WALL_SHAPES[quarter].run(variant)) / 2);
+    }
+  }
+});
+
+it('draws in detail only the walls around the player, and none out of the picture', () => {
+  const level = generateLevel('hard', 5);
+  const pieces = layWalls(level);
+  const vision = new Vision(level.size);
+  const walls = new WallView(pieces, vision.uniforms);
+  const camera = new PerspectiveCamera(30, 1.6, 1, 900);
+  const shown = (height: number, x: number, reach: number): number[] => {
+    camera.position.set(x, height, 0.01);
+    camera.lookAt(x, 0, 0);
+    walls.update([], 1 / 60, { x, z: 0, reach, camera });
+    const [near, far] = [0, 1].map((side) => walls.group.children.slice(1).filter((_, index) => index % 2 === side));
+    return [near, far].map((piles) => piles.reduce((sum, pile) => sum + (pile as InstancedMesh).count, 0));
+  };
+  expect(shown(400, 0, -Infinity)).toEqual([0, pieces.length]);
+  const [near, far] = shown(60, 0, 8);
+  expect(near).toBeGreaterThan(20);
+  expect(near).toBeLessThan(pieces.length / 5);
+  expect(near + far).toBeLessThan(pieces.length / 2);
+  walls.dispose();
 });
 
 describe('the wall in front of a player', () => {

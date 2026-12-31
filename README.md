@@ -2,19 +2,19 @@
 
 Carreira por saír dun labirinto, no navegador. Ves o plano enteiro uns segundos, a cámara baixa ao centro e gaña quen saia primeiro.
 
-**Estado:** en desenvolvemento. Xa se pode correr contra un, dous ou tres rivais, cunha vista plana de proba.
+**Estado:** en desenvolvemento. Xa se pode xogar enteiro, contra un, dous ou tres rivais e con todos os veciños.
 
 ## Español
 
 Una carrera por salir de un laberinto, en el navegador. Ves el plano entero unos segundos, la cámara baja al centro y gana quien salga primero.
 
-**Estado:** en desarrollo. Ya se puede correr contra uno, dos o tres rivales, con una vista plana de prueba.
+**Estado:** en desarrollo. Ya se puede jugar entero, contra uno, dos o tres rivales y con todos los vecinos.
 
 ## English
 
 A race to get out of a maze, in the browser. You see the whole map for a few seconds, the camera drops to the centre and the first one out wins.
 
-**Status:** in development. You can already race one, two or three rivals, in a flat test view.
+**Status:** in development. The whole game can be played, against one, two or three rivals and with every neighbour.
 
 ## Controls
 
@@ -67,7 +67,7 @@ npm run balance
 
 ### Changing the view
 
-`src/main.ts` creates the view in one line. `createGameView` draws the world in 3D and `tools/shell/flatView.ts` is a flat view with the real race, only to try the menus; any other needs to keep `GameView`. A neighbour, an event or a garment without its own text or sound does not break anything: it goes unnamed or silent.
+`src/main.ts` creates the view in one line. `createGameView` draws the world in 3D and `tools/shell/flatView.ts` is a flat view with the real race, only to try the menus; any other needs to keep `GameView`. The screens tell the view with `setFreeArea` which part they leave free for the backdrop and the overview. A neighbour, an event or a garment without its own text or sound does not break anything: it goes unnamed or silent.
 
 ### Contract for the drawing
 
@@ -129,7 +129,7 @@ More about a player:
 
 `mechanicOf(variant)` gives `reach` along the corridor and `shape` with its measures. The bar turns `turn` of a circle around a pivot at `shape.pivotAcross` from the middle of the corridor, starting along the axis. The wave (`wave`) always runs towards positive `x` or `z`. Balbina (`dance`) throws forwards along the axis in the first half of `turn` and backwards in the second.
 
-**What moves.** `state.movers` has the place, facing and `isActive` of every body that travels: the crabs, the wave, and the peliqueiro and the van of Chelo, whose hazards have a `track` of cells and no fixed place. Those two are only on the scene while `isActive`. `moverWarns` comes `warnTicks` before each pass.
+**What moves.** `state.movers` has the place, facing and `isActive` of every body that travels: the crabs, the wave, and the peliqueiro and the van of Chelo, whose hazards have a `track` of cells and no fixed place. Those two only touch anybody while `isActive`. `moverWarns` comes `warnTicks` before each pass, and from then on the view shows them getting ready at the start of their `track`.
 
 **Who helps.** `level.helpers` has the kind and cell of the two. Pressing `act` beside `farruco` starts a truce; `state.truces` has the circles where nothing hurts, with `helper: null` for the one behind the van. `quico` only talks: `level.advice[i]` has the side he `points` to and `isSure`. When he is sure he is wrong; when he hesitates he is right.
 

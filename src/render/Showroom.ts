@@ -5,6 +5,7 @@ import type { CharacterModel } from '../characters/CharacterModel';
 import { createCharacterMaterial } from '../characters/characterMaterial';
 import { TrinketModels } from '../characters/TrinketModels';
 import type { Entrant } from './actors/Players';
+import type { Area } from './CameraRig';
 import { Owned } from './core/Owned';
 import { PALETTE } from './core/palette';
 import { ShapeBuilder } from './core/ShapeBuilder';
@@ -20,13 +21,6 @@ const EYE = 0.95;
 const GESTURE_EVERY = 6;
 const SWING = 0.35;
 const DUSK = 0x4a3580;
-
-export interface Area {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
 
 export function distanceFor(aspect: number): number {
   const up = Math.tan((FIELD * Math.PI) / 360);

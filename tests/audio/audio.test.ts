@@ -5,7 +5,7 @@ import { CHASER_CALLS, KIND_WARNINGS, warn } from '../../src/audio/kindSounds';
 import { BARS, type Mood, notesAt, STEPS_IN_BAR, stepSeconds } from '../../src/audio/music';
 import type { HissOptions, Instrument, ToneOptions } from '../../src/audio/sounds';
 import { NEIGHBOUR_IDS } from '../../src/i18n/neighbours';
-import type { HeardEvent } from '../../src/shell/neighbourhood';
+import type { SimEvent } from '../../src/sim/types';
 import { MECHANICS } from '../../src/sim/hazards';
 import { FakeAudioContext, installFakeAudio } from '../support/fakeAudio';
 
@@ -43,7 +43,7 @@ describe('sounds of the neighbours', () => {
   it('keep quiet with somebody or something unknown', () => {
     const recorder = new Recorder();
     warn('toString', recorder, 1, 0);
-    playOwn('eclipse' as HeardEvent['type'], recorder);
+    playOwn('eclipse' as SimEvent['type'], recorder);
     expect(recorder.played).toEqual([]);
   });
 

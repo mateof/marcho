@@ -1,121 +1,52 @@
-import { hazardPose, type HazardStage, HAZARD_VARIANTS } from '../sim/hazards';
+import { hazardPose, type HazardStage, hazardTick, isHazardCalm, mechanicOf } from '../sim/hazards';
 import { lengthOf } from '../sim/math';
 import { centreX, centreZ } from '../sim/space';
-import type { Side } from '../sim/maze/grid';
-import type { Hazard, Level, MatchState, PlayerState, SimEvent } from '../sim/types';
-
-interface ComingHazard {
-  kind?: string;
-  look?: number;
-}
-
-export interface Advice {
-  points: Side;
-  isSure: boolean;
-}
-
-interface ComingLevel {
-  chaser?: string;
-  helpers?: readonly { kind: string; cell: number }[];
-  advice?: readonly Advice[];
-}
-
-interface ComingPlayer {
-  heldBy?: number | null;
-  greeted?: readonly number[];
-  bittenTicks?: number;
-  shouts?: number;
-  carries?: string | null;
-  adviceHeard?: number | null;
-}
-
-interface ComingState {
-  movers?: readonly { hazard: number; x: number; z: number }[];
-  hazardClocks?: readonly { delay: number; calmUntil: number }[];
-  helpersReadyAt?: readonly number[];
-}
-
-export type HeardEvent =
-  | SimEvent
-  | { type: 'caught' | 'released' | 'greet' | 'shove' | 'loaf'; player: number; hazard: number }
-  | { type: 'moverWarns'; hazard: number }
-  | { type: 'bite' | 'letGo' | 'dogSits'; player: number }
-  | { type: 'shout'; player: number; count: number }
-  | { type: 'truceStarts'; player: number; helper: number }
-  | { type: 'truceEnds'; helper: number }
-  | { type: 'advice'; player: number; advice: number };
+import { DOGS, PIPER } from '../sim/tuning';
+import type { Carried, Hazard, Level, MatchState, PlayerState } from '../sim/types';
 
 export type UseMeaning = 'shout' | 'greet' | 'playIt' | 'throw' | 'gesture';
 
-export const SHOUTS_NEEDED = 3;
-const TALKING_REACH = 2.8;
-const DOG_REACH = 2.35;
+export const SHOUTS_NEEDED = DOGS.shoutsToFree;
 
 export function kindOf(hazard: Hazard | undefined): string {
-  if (!hazard) return '';
-  return (hazard as ComingHazard).kind ?? HAZARD_VARIANTS[hazard.variant]?.mechanic ?? '';
+  return hazard?.kind ?? '';
 }
 
-export function lookOf(hazard: Hazard | undefined): number {
-  return (hazard as ComingHazard | undefined)?.look ?? 0;
+export function carriedBy({ carries }: PlayerState): Carried | null {
+  return carries;
 }
 
-export function chaserOf(level: Level): string {
-  return (level as ComingLevel).chaser ?? 'xabaril';
+export function isBitten({ bittenTicks }: PlayerState): boolean {
+  return bittenTicks > 0;
 }
 
-export function carriedBy(player: PlayerState): string | null {
-  const { carries } = player as ComingPlayer;
-  return carries === undefined ? (player.armed ? 'chestnut' : null) : carries;
-}
-
-export function isBitten(player: PlayerState): boolean {
-  return ((player as ComingPlayer).bittenTicks ?? 0) > 0;
-}
-
-export function shoutsLeft(player: PlayerState): number {
-  return Math.max(1, SHOUTS_NEEDED - ((player as ComingPlayer).shouts ?? 0));
-}
-
-export function isHeld(player: PlayerState): boolean {
-  return typeof (player as ComingPlayer).heldBy === 'number';
+export function shoutsLeft({ shouts }: PlayerState): number {
+  return Math.max(1, SHOUTS_NEEDED - shouts);
 }
 
 function isNear(level: Level, player: PlayerState, cell: number, reach: number): boolean {
   return lengthOf(centreX(level.size, cell) - player.x, centreZ(level.size, cell) - player.z) < reach;
 }
 
-export function adviceAt(level: Level, index: number): Advice | null {
-  return (level as ComingLevel).advice?.[index] ?? null;
-}
-
-export function isHearingAdvice(player: PlayerState): boolean {
-  return typeof (player as ComingPlayer).adviceHeard === 'number';
-}
-
-export function isHunting(chaser: MatchState['chaser'], seat: number): boolean {
-  const mode: string = chaser.mode;
-  return chaser.target === seat && ['warning', 'chasing', 'biting'].includes(mode);
+export function isHunting({ target, mode }: MatchState['chaser'], seat: number): boolean {
+  return target === seat && ['warning', 'chasing', 'biting'].includes(mode);
 }
 
 function canScareDogs(level: Level, { chaser }: MatchState, player: PlayerState): boolean {
-  if (chaserOf(level) !== 'cans' || (chaser.mode !== 'warning' && chaser.mode !== 'chasing')) return false;
-  return lengthOf(chaser.x - player.x, chaser.z - player.z) <= DOG_REACH;
+  if (level.chaser !== 'cans' || (chaser.mode !== 'warning' && chaser.mode !== 'chasing')) return false;
+  return lengthOf(chaser.x - player.x, chaser.z - player.z) <= DOGS.shoutReach;
 }
 
 export function meaningOfUse(level: Level, state: MatchState, player: PlayerState): UseMeaning {
   if (isBitten(player)) return 'shout';
-  const greeted = (player as ComingPlayer).greeted ?? [];
   const waitsForGreeting = level.hazards.some(
-    (hazard, index) => kindOf(hazard) === 'herminia' && !greeted.includes(index) && isNear(level, player, hazard.cell, TALKING_REACH),
+    ({ kind, variant, cell }, index) => kind === 'herminia' && !player.greeted.includes(index) && isNear(level, player, cell, mechanicOf(variant).reach),
   );
   if (waitsForGreeting) return 'greet';
-  const helpers = (level as ComingLevel).helpers ?? [];
-  const readyAt = (state as ComingState).helpersReadyAt ?? [];
-  const piper = helpers.findIndex(({ kind, cell }) => kind === 'farruco' && isNear(level, player, cell, TALKING_REACH));
-  if (piper >= 0) return (readyAt[piper] ?? state.tick) > state.tick ? 'gesture' : 'playIt';
+  const piper = level.helpers.findIndex(({ kind, cell }) => kind === 'farruco' && isNear(level, player, cell, PIPER.reach));
+  if (piper >= 0) return state.helpersReadyAt[piper] > state.tick ? 'gesture' : 'playIt';
   if (canScareDogs(level, state, player)) return 'shout';
-  return carriedBy(player) ? 'throw' : 'gesture';
+  return player.carries ? 'throw' : 'gesture';
 }
 
 export interface NearbyHazard {
@@ -123,17 +54,15 @@ export interface NearbyHazard {
   kind: string;
   distance: number;
   across: number;
-  stage: HazardStage | null;
+  stage: HazardStage;
 }
 
-function stageOf(hazard: Hazard, state: MatchState, index: number): HazardStage | null {
-  if (!Object.hasOwn(HAZARD_VARIANTS, hazard.variant)) return null;
-  const { delay, calmUntil } = (state as ComingState).hazardClocks?.[index] ?? { delay: 0, calmUntil: state.tick };
-  return state.tick < calmUntil ? 'idle' : hazardPose(hazard, state.tick - delay).stage;
+function stageOf(hazard: Hazard, state: MatchState, index: number): HazardStage {
+  return isHazardCalm(state, index) ? 'idle' : hazardPose(hazard, hazardTick(state, index)).stage;
 }
 
 export function hazardsAround(level: Level, state: MatchState, player: PlayerState, reach: number): NearbyHazard[] {
-  const movers = new Map((state as ComingState).movers?.map((mover) => [mover.hazard, mover]));
+  const movers = new Map(state.movers.map((mover) => [mover.hazard, mover]));
   return level.hazards.flatMap((hazard, index) => {
     const { x, z } = movers.get(index) ?? { x: centreX(level.size, hazard.cell), z: centreZ(level.size, hazard.cell) };
     const across = x - player.x;
@@ -143,5 +72,5 @@ export function hazardsAround(level: Level, state: MatchState, player: PlayerSta
 }
 
 export function helpersAround(level: Level, player: PlayerState, reach: number): string[] {
-  return ((level as ComingLevel).helpers ?? []).filter(({ cell }) => isNear(level, player, cell, reach)).map(({ kind }) => kind);
+  return level.helpers.filter(({ cell }) => isNear(level, player, cell, reach)).map(({ kind }) => kind);
 }

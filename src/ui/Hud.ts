@@ -2,13 +2,12 @@ import { fill, formatClock } from '../i18n/format';
 import type { Language } from '../i18n/languages';
 import { MESSAGES } from '../i18n/messages';
 import type { Notice } from '../shell/Commentary';
-import { carriedBy, isBitten, isHearingAdvice, isHunting, shoutsLeft, SHOUTS_NEEDED, type UseMeaning } from '../shell/neighbourhood';
+import { carriedBy, isBitten, isHunting, shoutsLeft, SHOUTS_NEEDED, type UseMeaning } from '../shell/neighbourhood';
 import { phaseOf } from '../sim/match';
 import { MATCH, RULES, TICK_RATE } from '../sim/tuning';
 import type { Level, MatchState, PlayerState } from '../sim/types';
 import { button, element, icon, type IconName, ICONS, setText } from './dom';
 import { sketch } from './drawings/sketch';
-import { EdgeMarks } from './EdgeMarks';
 import { seatMark, seatStyle } from './seats';
 import { ThreadBar } from './ThreadBar';
 import { MEANINGS } from './useMeanings';
@@ -24,7 +23,6 @@ const STATE_ICONS: Record<SeatState, IconName | null> = {
   out: 'check',
 };
 const NOTICE_SECONDS = 2.2;
-const ADVICE_LINGERS = 0.6;
 const GO_TICKS = 50;
 const COUNTS = 3;
 const PLAYER = 0;
@@ -59,6 +57,7 @@ export class Hud {
   readonly results: HTMLButtonElement;
   readonly skip: HTMLButtonElement;
   readonly images: HTMLImageElement[] = [];
+  readonly mapArea = element('div', { class: 'hud-map', 'aria-hidden': 'true' });
   private readonly clock = element('output', { class: 'hud-clock' });
   private readonly seatsRow = element('ul', { class: 'hud-seats' });
   private readonly count = element('strong', { class: 'hud-count', 'aria-hidden': 'true' });
@@ -85,12 +84,10 @@ export class Hud {
   private readonly bite: HTMLElement;
   private readonly biteText = element('b');
   private readonly pips = Array.from({ length: SHOUTS_NEEDED }, () => element('i'));
-  private readonly marks = new EdgeMarks();
   private seats: Seat[] = [];
   private language: Language = 'gl';
   private carried: string | null = null;
   private noticeFor = 0;
-  private isAdvising = false;
 
   constructor(actions: { pause(): void; skip(): void; results(): void }) {
     this.pause = button('hud-pause', actions.pause, icon(ICONS.pause));
@@ -105,7 +102,7 @@ export class Hud {
     this.root = element(
       'section',
       { class: 'hud', hidden: true },
-      this.marks.root,
+      this.mapArea,
       element('header', { class: 'hud-top' }, this.pause, this.clock, this.seatsRow),
       this.count,
       this.intro,
@@ -158,7 +155,9 @@ export class Hud {
     this.root.hidden = !visible;
   }
 
-  say({ text, detail, tone, isAdvice = false }: Notice): void {
+  say({ text, detail, tone, isInBubble = false }: Notice): void {
+    setText(tone === 'alert' ? this.urgent : this.polite, detail ? `${text} ${detail}` : text);
+    if (isInBubble) return;
     setText(this.noticeText, text);
     setText(this.noticeDetail, detail ?? '');
     this.notice.dataset.tone = tone;
@@ -166,8 +165,6 @@ export class Hud {
     void this.notice.offsetWidth;
     this.notice.classList.add('shown');
     this.noticeFor = NOTICE_SECONDS;
-    this.isAdvising = isAdvice;
-    setText(tone === 'alert' ? this.urgent : this.polite, detail ? `${text} ${detail}` : text);
   }
 
   get isQuiet(): boolean {
@@ -200,9 +197,7 @@ export class Hud {
     const player = state.players[PLAYER];
     this.showBag(carriedBy(player));
     this.showBite(player);
-    if (this.isAdvising && this.noticeFor > 0 && isHearingAdvice(player)) this.noticeFor = Math.max(this.noticeFor, ADVICE_LINGERS);
     this.finished.hidden = player.mode !== 'out';
-    this.marks.update(level, state);
   }
 
   private showCount(tick: number): void {

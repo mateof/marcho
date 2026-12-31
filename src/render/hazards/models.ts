@@ -1,32 +1,31 @@
 import { Group, type Material, Mesh } from 'three';
 import { MONCHO_TURNS } from '../../characters/animation/villagerClips';
 import { clipsOf, lookOf, type RoleId, trinketsOf } from '../../characters/cast';
-import { TrinketModels } from '../../characters/TrinketModels';
 import { HAZARD_VARIANTS, type HazardPose } from '../../sim/hazards';
 import { MAZE, TICK_RATE } from '../../sim/tuning';
-import type { Hazard } from '../../sim/types';
+import type { Hazard, PackMember } from '../../sim/types';
 import { Owned } from '../core/Owned';
 import { PALETTE } from '../core/palette';
 import { ShapeBuilder } from '../core/ShapeBuilder';
-import { hazardExtras, type Placed } from '../neighbours';
 import { type KindLook, lookOfHazard } from '../roles';
-import { showTrinkets } from '../shadelessTrinkets';
 import { stageTicks } from './clock';
 import type { Cloakroom } from './Cloakroom';
 import { fittedTime, StagedClip } from './StagedClip';
+import { TrinketHeap } from './TrinketHeap';
 
 export interface HazardFrame {
   pose: HazardPose;
   seconds: number;
   delta: number;
   gesture: string | null;
-  mover?: Placed;
+  mover?: PackMember;
 }
 
 export interface HazardModel {
   readonly group: Group;
   readonly rides: boolean;
   readonly body: { along: number; across: number };
+  readonly reach: number;
   update(frame: HazardFrame): void;
   dispose(): void;
 }
@@ -38,8 +37,10 @@ export interface ModelKit {
 
 const WAVE_RUN = 3.2;
 const LADDER_MIDDLE = 1;
+const WALK_EASE = 12;
 const LADDER_PIVOT = -MAZE.corridor / 2;
 const LADDER_WALL = -0.95;
+const BODY_REACH = 1.6;
 
 export function swingSpot({ stage, progress, turn }: HazardPose): { along: number; across: number } {
   if (stage === 'active') {
@@ -69,11 +70,11 @@ export function throwOf({ throws }: Pick<KindLook, 'throws'>, { stage, turn }: P
 }
 
 function castModel(look: KindLook, hazard: Hazard, { cloakroom }: ModelKit): HazardModel {
-  const role: RoleId = lookOf(look.role, hazardExtras(hazard).look);
+  const role: RoleId = lookOf(look.role, hazard.look);
   const group = new Group();
   const across = look.across ?? 0;
   const isAlongX = hazard.axis === 'x';
-  const trinkets = new TrinketModels(cloakroom.material);
+  const trinkets = new TrinketHeap(cloakroom.material);
   const clips = clipsOf(role);
   const seat = new Group();
   seat.rotation.y = facingTurn(look, hazard);
@@ -106,26 +107,30 @@ function castModel(look: KindLook, hazard: Hazard, { cloakroom }: ModelKit): Haz
     group,
     rides: look.rides ?? false,
     body: { along: 0, across },
+    reach: Math.max(BODY_REACH, look.wave ? WAVE_RUN + 1 : 0, ...(look.troupe?.spots.map(([along]) => Math.abs(along) + 0.6) ?? [])),
     update({ pose, seconds, delta, gesture, mover }) {
       wave?.update(pose, seconds, delta, mover);
       if (look.turns) {
         const { along, across: aside } = swingSpot(pose);
-        seat.position.set(isAlongX ? along : aside, 0, isAlongX ? aside : along);
+        const [x, z] = isAlongX ? [along, aside] : [aside, along];
+        const ease = pose.stage === 'active' ? 1 : Math.min(1, delta * WALK_EASE);
+        seat.position.x += (x - seat.position.x) * ease;
+        seat.position.z += (z - seat.position.z) * ease;
         if (pose.stage === 'active') {
           const name = clipFor(look, hazard, pose);
           const time = (isAlongX ? pose.turn : 1 - pose.turn) * MONCHO_TURNS;
           singles[0].play(name, time, delta);
-          showTrinkets(trinkets, trinketsOf(role, name, time));
+          trinkets.show(trinketsOf(role, name, time));
           return;
         }
       }
       const name = gesture && gesture in clips ? gesture : clipFor(look, hazard, pose);
       const clip = singles[0].clip(name);
-      const isFree = pose.stage === 'idle' || name === gesture;
       const progress = look.throws === 'bothWays' && pose.stage === 'active' && throwOf(look, pose) < 0 ? 1 - pose.progress : pose.progress;
-      const time = isFree ? seconds : fittedTime(clip, progress, stageTicks(hazard, pose.stage) / TICK_RATE);
-      singles.forEach((single, index) => single.play(name, isFree ? time + index * 0.37 : time, delta));
-      showTrinkets(trinkets, trinketsOf(role, name, clip.loops ? time % clip.seconds : time));
+      const fitted = pose.stage === 'idle' || name === gesture ? null : fittedTime(clip, progress, stageTicks(hazard, pose.stage) / TICK_RATE);
+      singles.forEach((single, index) => single.play(name, fitted ?? seconds + index * 0.37, delta));
+      const time = fitted ?? seconds;
+      trinkets.show(trinketsOf(role, name, clip.loops ? time % clip.seconds : time));
     },
     dispose() {
       release();
@@ -138,7 +143,7 @@ function castModel(look: KindLook, hazard: Hazard, { cloakroom }: ModelKit): Haz
 
 interface Wave {
   seat: Group;
-  update(pose: HazardPose, seconds: number, delta: number, mover?: Placed): void;
+  update(pose: HazardPose, seconds: number, delta: number, mover?: PackMember): void;
   dispose(): void;
 }
 
@@ -180,6 +185,7 @@ function unknownModel({ toy }: ModelKit): HazardModel {
     group,
     rides: true,
     body: { along: 0, across: 0 },
+    reach: BODY_REACH,
     update({ pose: { stage, progress } }) {
       const up = stage === 'active' ? 1 : stage === 'warning' ? 0.2 + progress * 0.25 : Math.max(0, 1 - progress * 6);
       spring.position.y = -0.5 + up * 1.15;

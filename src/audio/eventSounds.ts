@@ -1,4 +1,4 @@
-import type { HeardEvent } from '../shell/neighbourhood';
+import type { SimEvent } from '../sim/types';
 import type { Instrument } from './sounds';
 
 type Own = (instrument: Instrument) => void;
@@ -16,7 +16,7 @@ const bagpipes: Own = (instrument) => {
   JIG.forEach((from, step) => instrument.tone({ from, length: step % 3 === 0 ? 0.19 : 0.14, volume: step % 3 === 0 ? 0.13 : 0.09, type: 'sawtooth', delay: step * JIG_STEP }));
 };
 
-const OWN_SOUNDS: Partial<Record<HeardEvent['type'], Own>> = {
+const OWN_SOUNDS: Partial<Record<SimEvent['type'], Own>> = {
   jump: (instrument) => {
     instrument.tone({ from: 260, to: 620, length: 0.16, volume: 0.2 });
   },
@@ -60,7 +60,7 @@ const OWN_SOUNDS: Partial<Record<HeardEvent['type'], Own>> = {
   finish: chime([523, 659, 784, 1047, 784, 1047], 0.11, 0.26, 0.4),
 };
 
-export function playOwn(type: HeardEvent['type'], instrument: Instrument): void {
+export function playOwn(type: SimEvent['type'], instrument: Instrument): void {
   OWN_SOUNDS[type]?.(instrument);
 }
 

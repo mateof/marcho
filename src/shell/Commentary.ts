@@ -4,8 +4,8 @@ import type { Language } from '../i18n/languages';
 import { MESSAGES, type Messages } from '../i18n/messages';
 import { neighbourText } from '../i18n/neighbours';
 import { MATCH, TICK_RATE } from '../sim/tuning';
-import type { Level, MatchState } from '../sim/types';
-import { adviceAt, chaserOf, type HeardEvent, kindOf } from './neighbourhood';
+import type { Level, MatchState, SimEvent } from '../sim/types';
+import { kindOf } from './neighbourhood';
 
 export type Tone = 'plain' | 'good' | 'alert';
 
@@ -13,7 +13,7 @@ export interface Notice {
   text: string;
   detail?: string;
   tone: Tone;
-  isAdvice?: boolean;
+  isInBubble?: boolean;
 }
 
 const PLAYER = 0;
@@ -22,7 +22,6 @@ const ARROWS = ['→', '↓', '←', '↑'];
 export class Commentary {
   private isChased = false;
   private someoneIsOut = false;
-  private shoutedAt = -Infinity;
 
   constructor(
     public language: Language,
@@ -32,7 +31,6 @@ export class Commentary {
   begin(): void {
     this.isChased = false;
     this.someoneIsOut = false;
-    this.shoutedAt = -Infinity;
   }
 
   hint(kind: string): Notice | null {
@@ -40,11 +38,11 @@ export class Commentary {
     return text && { text: text.hint, detail: text.name, tone: 'plain' };
   }
 
-  read(event: HeardEvent, state: MatchState, level: Level): Notice | null {
+  read(event: SimEvent, state: MatchState, level: Level): Notice | null {
     if ('player' in event && event.player !== PLAYER) return this.readRival(event, state);
     const { messages } = this;
     const hit = (hazard: number): string | undefined => neighbourText(kindOf(level.hazards[hazard]), this.language)?.hit;
-    const chaser = neighbourText(chaserOf(level), this.language);
+    const chaser = neighbourText(level.chaser, this.language);
     switch (event.type) {
       case 'stun':
         return { text: hit(event.hazard) ?? messages.gotStunned, tone: 'alert' };
@@ -71,14 +69,13 @@ export class Commentary {
       case 'bite':
         return { text: chaser?.hit ?? messages.chaserBehind, tone: 'alert' };
       case 'shout':
-        this.shoutedAt = state.tick;
-        return { text: this.passDog, tone: 'good' };
+        return { text: this.passDog, tone: 'good', isInBubble: true };
       case 'letGo':
         this.isChased = false;
-        return this.shoutedAt === state.tick ? { text: this.passDog, detail: messages.dogLetsGo, tone: 'good' } : { text: messages.dogLetsGo, tone: 'good' };
+        return { text: messages.dogLetsGo, tone: 'good' };
       case 'dogSits':
         this.isChased = false;
-        return { text: this.passDog, detail: messages.dogSits, tone: 'good' };
+        return { text: messages.dogSits, tone: 'good' };
       case 'pickup':
         return { text: messages.gotChestnut, tone: 'good' };
       case 'loaf':
@@ -88,14 +85,14 @@ export class Commentary {
       case 'truceStarts':
         return { text: messages.truce, tone: 'good' };
       case 'advice': {
-        const advice = adviceAt(level, event.advice);
+        const advice = level.advice[event.advice];
         if (!advice) return null;
         const quico = neighbourText('quico', this.language)?.name ?? '';
         return {
           text: bubbleText(advice.isSure ? 'adviceSure' : 'adviceDoubt', {}, this.language),
           detail: `${quico} ${ARROWS[advice.points]}`,
           tone: 'plain',
-          isAdvice: true,
+          isInBubble: true,
         };
       }
       case 'lookout':
@@ -108,7 +105,7 @@ export class Commentary {
     }
   }
 
-  private readRival(event: Extract<HeardEvent, { player: number }>, state: MatchState): Notice | null {
+  private readRival(event: Extract<SimEvent, { player: number }>, state: MatchState): Notice | null {
     if (event.type === 'truceStarts') return { text: this.messages.truce, tone: 'good' };
     if (event.type !== 'finish') return null;
     const isFirst = !this.someoneIsOut;

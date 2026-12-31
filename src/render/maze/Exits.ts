@@ -3,7 +3,7 @@ import { STEP_X, STEP_Z } from '../../sim/maze/grid';
 import { centreX, centreZ } from '../../sim/space';
 import { MAZE } from '../../sim/tuning';
 import type { Exit, Level } from '../../sim/types';
-import { CAMERA_TILT } from '../CameraRig';
+import type { Shot } from '../CameraRig';
 import { Owned } from '../core/Owned';
 import { PALETTE } from '../core/palette';
 import { ShapeBuilder, type Triple } from '../core/ShapeBuilder';
@@ -14,6 +14,9 @@ const BOARD_OUT = [3.4, 3.4, 3.4, 2.2] as const;
 const BOARD_UP = 2.3;
 const BOARD_ASIDE = 3.7;
 const OVERVIEW_BOARD = 1.7;
+const UPRIGHT_BOARD = { size: 1.35, out: 1.95 };
+const ROOMY_BOARD = { size: 2.3, out: 3.6 };
+export const UPRIGHT_ROOM = 3.5;
 const BEACON_HEIGHT = 16;
 export const BEACONS_LIT_AT = 9000;
 
@@ -64,10 +67,13 @@ function board(knots: number): BufferGeometry {
 export class Exits {
   readonly group = new Group();
   private readonly owned = new Owned();
-  private readonly boards: { mesh: Mesh; x: number; z: number; isEastWest: boolean }[] = [];
+  private readonly boards: { mesh: Mesh; exit: Exit }[] = [];
   private readonly beacons: InstancedMesh<CylinderGeometry, MeshBasicMaterial>;
 
-  constructor(level: Level, vision: VisionUniforms) {
+  constructor(
+    private readonly level: Level,
+    vision: VisionUniforms,
+  ) {
     const material = this.owned.keep(createToyMaterial(vision, { reach: 'remembered' }));
     const gates = new ShapeBuilder();
     for (const exit of level.exits) gate(gates, level, exit);
@@ -76,10 +82,7 @@ export class Exits {
     this.group.add(gateMesh);
     for (const exit of level.exits) {
       const mesh = new Mesh(this.owned.keep(board(exit.knots)), material);
-      const { x, z } = exitPlace(level, exit, BOARD_OUT[exit.side]);
-      mesh.position.set(x, BOARD_UP, z);
-      mesh.rotation.x = -CAMERA_TILT;
-      this.boards.push({ mesh, x, z, isEastWest: STEP_X[exit.side] !== 0 });
+      this.boards.push({ mesh, exit });
       this.group.add(mesh);
     }
     const cone = this.owned.keep(new CylinderGeometry(3.4, 1.1, BEACON_HEIGHT, 14, 1, true));
@@ -95,12 +98,16 @@ export class Exits {
     this.group.add(this.beacons);
   }
 
-  update(overview: number, tick: number): void {
-    const size = 1 + (OVERVIEW_BOARD - 1) * overview;
+  update(overview: number, tick: number, { tilt }: Shot, isTall: boolean): void {
     const aside = BOARD_ASIDE * (1 - overview);
-    for (const { mesh, x, z, isEastWest } of this.boards) {
-      mesh.scale.setScalar(size);
+    for (const { mesh, exit } of this.boards) {
+      const isEastWest = STEP_X[exit.side] !== 0;
+      const near = { size: 1, out: BOARD_OUT[exit.side] };
+      const far = !isTall ? { size: OVERVIEW_BOARD, out: near.out } : isEastWest ? UPRIGHT_BOARD : ROOMY_BOARD;
+      const { x, z } = exitPlace(this.level, exit, near.out + (far.out - near.out) * overview);
+      mesh.scale.setScalar(near.size + (far.size - near.size) * overview);
       mesh.position.set(isEastWest ? x : x + aside, BOARD_UP, isEastWest ? z - aside : z);
+      mesh.rotation.set(-tilt, 0, isTall && isEastWest ? (Math.PI / 2) * overview : 0);
     }
     const lit = Math.min(1, Math.max(0, (tick - BEACONS_LIT_AT) / 90));
     this.beacons.visible = lit > 0;

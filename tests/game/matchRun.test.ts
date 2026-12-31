@@ -13,6 +13,11 @@ const setup: MatchSetup = {
 const newRun = (): MatchRun => new MatchRun(levelFor(setup), setup);
 
 describe('a match in motion', () => {
+  it('brings the neighbours of its round', () => {
+    const chasers = [0, 1].map((round) => levelFor({ ...setup, round }).chaser);
+    expect(chasers).toEqual(['xabaril', 'cans']);
+  });
+
   it('plays the same race whatever the frame rate', () => {
     const [smooth, rough] = [newRun(), newRun()];
     for (const run of [smooth, rough]) {

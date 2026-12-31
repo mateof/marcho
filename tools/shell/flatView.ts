@@ -99,6 +99,8 @@ class FlatView implements GameView {
     if (!this.running) drawMazeMap(this.map, generateLevel('normal', 7), MAP_PIXELS);
   }
 
+  setFreeArea(): void {}
+
   showCharacter(character: string, outfit: Outfit | undefined, area: DOMRect): void {
     this.scene = 'character';
     this.studio ??= new PortraitStudio();

@@ -7,9 +7,8 @@ import { TrinketModels } from '../../characters/TrinketModels';
 import type { Outfit } from '../../characters/wardrobe/pieces';
 import { heightOf } from '../../sim/player';
 import { PENALTY, PLAYER, TICK_RATE } from '../../sim/tuning';
-import type { MatchState, PlayerState } from '../../sim/types';
+import type { Level, MatchState, PlayerState, SimEvent } from '../../sim/types';
 import type { Vision } from '../core/Vision';
-import { playerExtras, type WorldEvent } from '../neighbours';
 import { showTrinkets } from '../shadelessTrinkets';
 import { clipOfPlayer } from './playerClip';
 import { Tokens } from './Tokens';
@@ -19,6 +18,7 @@ const TURN_SPEED = 14;
 const GESTURE_SECONDS = 2.6;
 const SUNK = 0.34;
 const FINISH_STEP = 1.15;
+const SPIN_SPEED = Math.PI * 5;
 
 export interface Entrant {
   role: RoleId;
@@ -67,6 +67,7 @@ export class Players {
   constructor(
     entrants: readonly Entrant[],
     material: Material,
+    private readonly level: Level,
     private readonly vision: Vision,
   ) {
     this.tokens = new Tokens(entrants.length, vision.uniforms);
@@ -84,7 +85,7 @@ export class Players {
     this.group.add(this.tokens.mesh);
   }
 
-  react(event: WorldEvent): void {
+  react(event: SimEvent): void {
     if (event.type === 'gesture' || event.type === 'greet' || event.type === 'shout') this.actors[event.player].gesture = GESTURE_SECONDS;
   }
 
@@ -92,7 +93,7 @@ export class Players {
     this.actors.forEach((actor, index) => {
       const player = players[index];
       const { x, z, height } = places[index];
-      const { sinkTicks = 0, isPatched = false, heldBy = null } = playerExtras(player);
+      const { sinkTicks, isPatched, heldBy } = player;
       const holder = actor.model.mesh.parent as Group;
       actor.gesture = Math.max(0, actor.gesture - delta);
       const isVisible = index === 0 || this.vision.sees(x, z, 0.4);
@@ -102,7 +103,8 @@ export class Players {
       if (actor.animator.finished) actor.animator.play(clip, 0);
       if (!isVisible) return;
       const wanted = player.mode === 'out' ? 0 : Math.atan2(player.facingX, player.facingZ);
-      actor.heading = turnTowards(actor.heading, wanted, TURN_SPEED * delta);
+      const isDancing = heldBy !== null && this.level.hazards[heldBy].kind === 'balbina';
+      actor.heading = isDancing ? actor.heading + SPIN_SPEED * delta : turnTowards(actor.heading, wanted, TURN_SPEED * delta);
       holder.position.set(x, height - Math.min(1, sinkTicks / 20) * SUNK, z);
       holder.rotation.y = actor.heading;
       if (actor.model.isPatched !== isPatched) actor.model.isPatched = isPatched;

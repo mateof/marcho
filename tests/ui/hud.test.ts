@@ -34,19 +34,14 @@ describe('Hud', () => {
     expect(bite.hidden).toBe(true);
   });
 
-  it('keeps the words of Quico while he is heard, and only his', () => {
-    hud.say({ text: 'Por aí!', tone: 'plain', isAdvice: true });
-    for (let second = 0; second < 5; second += 0.1) {
-      show({ adviceHeard: 0 });
-      hud.pass(0.1);
-    }
-    expect(hud.isQuiet).toBe(false);
-    show({ adviceHeard: null });
-    hud.pass(1);
+  it('only reads aloud what already has a bubble in the world', () => {
+    hud.say({ text: 'Por aí!', detail: 'Quico →', tone: 'plain', isInBubble: true });
     expect(hud.isQuiet).toBe(true);
-    hud.say({ text: 'Mira ben!', tone: 'good' });
-    show({ adviceHeard: 0 });
-    hud.pass(3);
-    expect(hud.isQuiet).toBe(true);
+    expect(hud.root.querySelector('.hud-notice')?.textContent).toBe('');
+    expect(hud.root.querySelector('[role="status"]')?.textContent).toBe('Por aí! Quico →');
+  });
+
+  it('leaves the marks around the circle to the world', () => {
+    expect(hud.root.querySelector('.edge-mark')).toBeNull();
   });
 });

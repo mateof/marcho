@@ -2,7 +2,7 @@ import { PEOPLE, type PersonId, PERSON_IDS } from '../characters/people';
 import type { Outfit } from '../characters/wardrobe/pieces';
 import { playPress } from '../audio/eventSounds';
 import { GameAudio } from '../audio/GameAudio';
-import type { GameView, MatchSetup } from '../game/contract';
+import type { FreeScene, GameView, MatchSetup } from '../game/contract';
 import { formatTime } from '../i18n/format';
 import { MESSAGES, type Messages } from '../i18n/messages';
 import { NEIGHBOUR_IDS } from '../i18n/neighbours';
@@ -12,12 +12,13 @@ import { FreshPresses } from '../input/FreshPresses';
 import { gamepadFamily, gamepadName, labelsInUse } from '../input/gamepadNames';
 import type { ConnectedPad } from '../input/Gamepads';
 import { InputHub } from '../input/InputHub';
+import { castFor } from '../sim/cast';
 import { IDLE_INPUT, phaseOf, standingsOf } from '../sim/match';
 import { distancesFrom } from '../sim/maze/distances';
 import { generateLevel } from '../sim/maze/generate';
 import { cellAt } from '../sim/space';
 import { TICK_RATE } from '../sim/tuning';
-import type { Difficulty, Level, MatchState } from '../sim/types';
+import type { Difficulty, Level, MatchState, SimEvent } from '../sim/types';
 import type { ProfileStore, Settings } from '../storage/profile';
 import { element } from '../ui/dom';
 import { Hud, NEAR_EXIT_CELLS } from '../ui/Hud';
@@ -36,9 +37,8 @@ import { RaceScreen, rivalsText } from '../ui/screens/RaceScreen';
 import { type Outcome, ResultsScreen } from '../ui/screens/ResultsScreen';
 import { SettingsScreen } from '../ui/screens/SettingsScreen';
 import { type Hands, TouchControls } from '../ui/TouchControls';
-import { castFor } from './cast';
 import { Commentary, type Notice } from './Commentary';
-import { hazardsAround, type HeardEvent, helpersAround, meaningOfUse } from './neighbourhood';
+import { hazardsAround, helpersAround, meaningOfUse } from './neighbourhood';
 import { randomOutfit, type Slot, withPiece } from './outfits';
 import { freshSeed, planMatch } from './plan';
 import { ScreenStack } from './ScreenStack';
@@ -55,7 +55,8 @@ const HINT_REACH = 6.5;
 const PREVIEW_PIXELS = 640;
 const PREVIEW_SEED = 11;
 const MENU_KEYS: Readonly<Record<string, MenuCommand>> = { ArrowUp: 'up', ArrowDown: 'down' };
-const BLOWS: Readonly<Partial<Record<HeardEvent['type'], number>>> = { stun: 60, caught: 40, shove: 60, reel: 110, bite: 110, chaserWakes: 30 };
+const SPEAKERS = ['quico', 'herminia'];
+const BLOWS: Readonly<Partial<Record<SimEvent['type'], number>>> = { stun: 60, caught: 40, shove: 60, reel: 110, bite: 110, chaserWakes: 30 };
 
 export class Shell {
   private readonly hub = new InputHub();
@@ -227,6 +228,15 @@ export class Shell {
     this.tallQuery.addEventListener('change', () => this.applySettings());
     window.addEventListener('resize', () => this.view.resize());
     new ResizeObserver(() => this.poseCharacter()).observe(this.character.stage);
+    this.watchFreeArea('backdrop', this.home.gap);
+    this.watchFreeArea('overview', this.hud.mapArea);
+  }
+
+  private watchFreeArea(scene: FreeScene, gap: HTMLElement): void {
+    new ResizeObserver(() => {
+      const area = gap.getBoundingClientRect();
+      if (area.width > 0 && area.height > 0) this.view.setFreeArea(scene, area);
+    }).observe(gap);
   }
 
   private dropStalePress(event: KeyboardEvent): boolean {
@@ -352,6 +362,7 @@ export class Shell {
     this.hud.begin(this.names);
     setup.seats.forEach(({ character, outfit }, seat) => this.portraits.show(this.hud.images[seat], { id: character, outfit, framing: 'face' }));
     this.loading.begin(castFor(setup.difficulty, setup.round), (image, id) => this.portraits.show(image, { id, framing: 'face' }));
+    for (const id of SPEAKERS) this.portraits.show(element('img'), { id, framing: 'face' });
     this.view.setPaused(true);
     this.stack.reset('loading');
     this.show();
@@ -363,6 +374,7 @@ export class Shell {
         new Promise((resolve) => setTimeout(resolve, SHORTEST_LOADING)),
       ]);
     } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
       console.error('The match could not be prepared', error);
       if (attempt === this.attempt) this.loading.fail();
       return;
@@ -395,6 +407,7 @@ export class Shell {
   }
 
   private resume(): void {
+    this.portraits.rest();
     this.hub.release();
     this.wasAccepting = true;
     this.stack.reset();
@@ -520,7 +533,7 @@ export class Shell {
     return { id: device, notice: { text: `${messages.move}: ${move}. ${messages.jump}: ${jump}.`, tone: 'plain' } };
   }
 
-  private hear(events: readonly HeardEvent[], state: MatchState, level: Level): void {
+  private hear(events: readonly SimEvent[], state: MatchState, level: Level): void {
     if (!this.setup) return;
     this.last = { state, level };
     for (const event of events) {

@@ -3,12 +3,11 @@ import { CAST, clipsOf, trinketsOf } from '../../characters/cast';
 import type { CharacterModel } from '../../characters/CharacterModel';
 import { TrinketModels } from '../../characters/TrinketModels';
 import { centreX, centreZ } from '../../sim/space';
-import type { Level, MatchState } from '../../sim/types';
+import type { Helper, Level, MatchState, SimEvent } from '../../sim/types';
 import type { Vision } from '../core/Vision';
 import type { Cloakroom } from '../hazards/Cloakroom';
 import { StagedClip } from '../hazards/StagedClip';
 import type { Standing } from '../maze/WallLowering';
-import { type Helper, levelExtras, playerExtras, type WorldEvent } from '../neighbours';
 import { showTrinkets } from '../shadelessTrinkets';
 
 const ASIDE = 0.98;
@@ -37,7 +36,7 @@ export class Helpers {
     cloakroom: Cloakroom,
     private readonly vision: Vision,
   ) {
-    this.actors = (levelExtras(level).helpers ?? []).map(({ kind, cell }) => {
+    this.actors = level.helpers.map(({ kind, cell }) => {
       const model = cloakroom.single(kind);
       const trinkets = new TrinketModels(cloakroom.material);
       const holder = new Group();
@@ -49,11 +48,11 @@ export class Helpers {
     });
   }
 
-  react(event: WorldEvent, seconds: number): void {
+  react(event: SimEvent, seconds: number): void {
     if (event.type === 'truceStarts') this.act(event.helper, 'play', seconds, Infinity);
     if (event.type === 'truceEnds') this.act(event.helper, 'idle', seconds, 0);
     if (event.type !== 'advice') return;
-    const advice = levelExtras(this.level).advice?.[event.advice];
+    const advice = this.level.advice[event.advice];
     if (!advice) return;
     this.act(advice.helper, advice.isSure ? 'sure' : 'doubt', seconds, seconds + ADVICE_SECONDS);
     this.actors[advice.helper].heading = Math.atan2(STEP_X[advice.points], STEP_Z[advice.points]) * 0.5;
@@ -62,8 +61,8 @@ export class Helpers {
   update({ players }: MatchState, seconds: number, delta: number): Standing[] {
     const bodies: Standing[] = [];
     for (const player of players) {
-      const { adviceHeard } = playerExtras(player);
-      const speaker = this.actors[levelExtras(this.level).advice?.[adviceHeard ?? -1]?.helper ?? -1];
+      const { adviceHeard } = player;
+      const speaker = this.actors[this.level.advice[adviceHeard ?? -1]?.helper ?? -1];
       if (speaker) speaker.until = Math.max(speaker.until, seconds);
     }
     for (const actor of this.actors) {

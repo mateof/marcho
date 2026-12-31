@@ -3,8 +3,8 @@ import type { GameAudio } from '../audio/GameAudio';
 import { call, warn } from '../audio/kindSounds';
 import type { Mood } from '../audio/music';
 import { MATCH } from '../sim/tuning';
-import type { Level, MatchState } from '../sim/types';
-import { chaserOf, hazardsAround, type HeardEvent, isHunting, kindOf } from './neighbourhood';
+import type { Level, MatchState, SimEvent } from '../sim/types';
+import { hazardsAround, isHunting, kindOf } from './neighbourhood';
 
 const HEARING_REACH = 11;
 const COUNTS = 3;
@@ -23,7 +23,7 @@ export class Soundscape {
     this.hasFinish = false;
   }
 
-  hear(event: HeardEvent, state: MatchState, level: Level): void {
+  hear(event: SimEvent, state: MatchState, level: Level): void {
     const { audio } = this;
     if (event.type === 'go') playCount(audio, true);
     else if (event.type === 'finish') {
@@ -34,7 +34,7 @@ export class Soundscape {
       const heard = hazardsAround(level, state, state.players[PLAYER], HEARING_REACH).find(({ index }) => index === event.hazard);
       if (heard) warn(kindOf(level.hazards[event.hazard]), audio, 1 - heard.distance / HEARING_REACH, 0);
     } else if (event.type === 'chaserWakes') {
-      if (event.player === PLAYER) call(chaserOf(level), audio, 1);
+      if (event.player === PLAYER) call(level.chaser, audio, 1);
     } else if (event.type === 'truceStarts' || event.type === 'truceEnds' || ('player' in event && event.player === PLAYER)) playOwn(event.type, audio);
   }
 

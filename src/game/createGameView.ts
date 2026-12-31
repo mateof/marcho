@@ -8,7 +8,7 @@ import { Showroom } from '../render/Showroom';
 import { WorldView } from '../render/WorldView';
 import { MATCH, TICK_RATE } from '../sim/tuning';
 import type { Level, MatchState } from '../sim/types';
-import type { GameView, MatchSetup } from './contract';
+import type { FreeScene, GameView, MatchSetup } from './contract';
 import { levelFor, MatchRun } from './MatchRun';
 
 const SLICE_MS = 10;
@@ -66,6 +66,7 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
   let playing: Playing | null = null;
   let showroom: Showroom | null = null;
   let area: DOMRect | null = null;
+  const freeAreas: Partial<Record<FreeScene, DOMRect>> = {};
   let isRunning = false;
   let isPaused = false;
   let isReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -93,6 +94,7 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
     if (clientWidth === 0 || clientHeight === 0) return;
     renderer.setSize(clientWidth, clientHeight, false);
     playing?.world.rig.resize(clientWidth, clientHeight);
+    if (playing) playing.world.rig.freeArea = freeAreas[playing.run.isShowcase ? 'backdrop' : 'overview'] ?? null;
     if (showroom && area) showroom.frame(area, canvas.getBoundingClientRect());
   };
 
@@ -248,16 +250,20 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
       return () => frameListeners.delete(listener);
     },
     showBackdrop() {
-      if (mode === 'backdrop') return;
-      if (playing && mode === 'character' && playing.run.isShowcase) {
+      if (playing?.run.isShowcase && (mode === 'backdrop' || mode === 'character')) {
         turn += 1;
         mode = 'backdrop';
         isRunning = true;
+        isPaused = false;
         before = null;
         fit();
         return;
       }
       showBackdrop();
+    },
+    setFreeArea(scene, free) {
+      freeAreas[scene] = free;
+      fit();
     },
     showCharacter(character, outfit, place) {
       const entrant = entrantOf({ character, outfit });

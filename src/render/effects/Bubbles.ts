@@ -17,6 +17,12 @@ interface Bubble {
   isHeld: () => boolean;
 }
 
+interface SayOptions {
+  lasts?: number;
+  isHeld?: Bubble['isHeld'];
+  arrow?: string;
+}
+
 export class Bubbles {
   readonly group = new Group();
   isStill = false;
@@ -25,10 +31,10 @@ export class Bubbles {
 
   constructor(private readonly speech: Speech | null) {}
 
-  say(id: SpeechId, follow: Bubble['follow'], lasts = LASTS, isHeld: Bubble['isHeld'] = () => false): void {
+  say(id: SpeechId, follow: Bubble['follow'], { lasts = LASTS, isHeld = () => false, arrow = '' }: SayOptions = {}): void {
     const text = this.speech?.(id);
     if (!text) return;
-    const map = this.write(text);
+    const map = this.write(arrow ? `${text} ${arrow}` : text);
     const material = new SpriteMaterial({ map, depthTest: false, transparent: true });
     const sprite = new Sprite(material);
     const { width, height } = map.image as HTMLCanvasElement;

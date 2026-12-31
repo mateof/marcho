@@ -1,13 +1,19 @@
+import { InstancedMesh, MeshBasicMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { clipsOf } from '../../src/characters/cast';
+import { Vision } from '../../src/render/core/Vision';
+import { Cloakroom } from '../../src/render/hazards/Cloakroom';
 import { announced, isAlwaysOn, poseOfHazard, stageTicks } from '../../src/render/hazards/clock';
 import { threatOf } from '../../src/render/hazards/DangerMats';
+import { HazardStage } from '../../src/render/hazards/HazardStage';
 import { swingSpot, throwOf } from '../../src/render/hazards/models';
 import { fittedTime, withSteadyLights } from '../../src/render/hazards/StagedClip';
+import { TrinketHeap } from '../../src/render/hazards/TrinketHeap';
 import { KIND_LOOKS, lookOfHazard } from '../../src/render/roles';
-import { HAZARD_VARIANTS, hazardPose, type HazardVariantId } from '../../src/sim/hazards';
-import { createMatch } from '../../src/sim/match';
+import { HAZARD_VARIANTS, hazardPose, hazardTick, type HazardVariantId, isHazardActive, isHazardCalm } from '../../src/sim/hazards';
+import { createMatch, IDLE_INPUT, stepMatch } from '../../src/sim/match';
 import { generateLevel } from '../../src/sim/maze/generate';
+import { centreX, centreZ } from '../../src/sim/space';
 import { MAZE, TICK_RATE } from '../../src/sim/tuning';
 import type { Hazard } from '../../src/sim/types';
 
@@ -125,4 +131,87 @@ it('shows a hazard at rest for as long as a truce keeps it calm', () => {
   expect(poseOfHazard(level, state, 0).stage).toBe('idle');
   Object.assign(state, { hazardClocks: [{ delay: 0, calmUntil: state.tick }] });
   expect(poseOfHazard(level, state, 0).stage).toBe('active');
+});
+
+describe.each(VARIANTS.filter((variant) => !HAZARD_VARIANTS[variant].roams && !isAlwaysOn(HAZARD_VARIANTS[variant])))('%s and a truce', (variant) => {
+  const { period, warnTicks } = HAZARD_VARIANTS[variant];
+  const truceAt = Array.from({ length: 12 }, (_, step) => 1000 + Math.round((step * period) / 12));
+
+  it.each(truceAt)('only looks dangerous when it is, and warns before it hurts again, with music from %i', (from) => {
+    const base = generateLevel('normal', 5);
+    const hazard: Hazard = { ...base.hazards[0], variant, offset: 0, track: [] };
+    const level = { ...base, hazards: [hazard], hazardsNear: base.hazardsNear.map(() => []) };
+    const state = createMatch(level, { players: 1 });
+    state.tick = from;
+    const until = from + 200;
+    state.truces.push({ helper: null, x: centreX(level.size, hazard.cell), z: centreZ(level.size, hazard.cell), radius: 5, endsAt: until });
+    let warned = Infinity;
+    let rested = false;
+    for (let tick = 0; tick < 200 + period * 2; tick++) {
+      stepMatch(level, state, [IDLE_INPUT]);
+      const pose = poseOfHazard(level, state, 0);
+      const hurts = !isHazardCalm(state, 0) && isHazardActive(hazard, hazardTick(state, 0));
+      expect(pose.stage === 'active').toBe(hurts);
+      if (state.tick < until) expect(pose.stage).toBe('idle');
+      if (state.tick < until || rested) {
+        if (pose.stage === 'idle') expect(threatOf(pose, 1)[1]).toBe(0);
+      }
+      rested = state.tick < until;
+      if (pose.stage === 'warning') warned = Math.min(warned, state.tick);
+      if (!hurts || state.tick < until) continue;
+      expect(state.tick - warned).toBeGreaterThanOrEqual(Math.min(20, warnTicks || 20));
+      return;
+    }
+    throw new Error('It never came back');
+  });
+});
+
+it.each(['peliqueiro', 'chelo'] as const)('shows %s from its warning until the end of its way, and nowhere else', (kind) => {
+  const level = generateLevel('normal', 5, 1);
+  const index = level.hazards.findIndex((hazard) => hazard.kind === kind);
+  const state = createMatch(level, { players: 1, round: 1 });
+  const vision = new Vision(level.size);
+  vision.openWide();
+  const material = new MeshBasicMaterial();
+  const stage = new HazardStage(level, vision, { cloakroom: new Cloakroom(material), toy: material });
+  for (const _ of stage.build());
+  const { period, warnTicks } = HAZARD_VARIANTS[level.hazards[index].variant];
+  const ways = new Set<string>();
+  let seen = 0;
+  let since = 0;
+  let wasExpected = false;
+  state.tick = 0;
+  for (let tick = 0; tick < period; tick++) {
+    stepMatch(level, state, [IDLE_INPUT]);
+    stage.update(state, state.movers, state.tick / TICK_RATE, 1 / TICK_RATE, 1000);
+    const mover = state.movers.find(({ hazard }) => hazard === index)!;
+    const isExpected = mover.isActive || poseOfHazard(level, state, index).stage === 'warning';
+    since = isExpected === wasExpected ? since + 1 : 0;
+    wasExpected = isExpected;
+    if (since < 15) continue;
+    expect(stage.models[index].group.visible).toBe(isExpected);
+    if (!mover.isActive) continue;
+    const { x, z } = stage.models[index].group.position;
+    expect([x, z]).toEqual([mover.x, mover.z]);
+    ways.add(`${Math.round(x)},${Math.round(z)}`);
+    seen += 1;
+  }
+  expect(ways.size).toBeGreaterThan(10);
+  expect(seen).toBeLessThan(period - warnTicks);
+  stage.dispose();
+});
+
+it('draws the steam of a neighbour in one go and forgets what is no longer there', () => {
+  const heap = new TrinketHeap(new MeshBasicMaterial());
+  const puff = { kind: 'puff', at: [0, 1, 0], turn: [0, 0, 0], size: 1 } as const;
+  heap.show(Array.from({ length: 9 }, () => puff));
+  expect(heap.group.children).toHaveLength(1);
+  const [pile] = heap.group.children as InstancedMesh[];
+  expect(pile.count).toBe(9);
+  expect(pile.morphTargetInfluences).toHaveLength(pile.geometry.morphAttributes.position!.length);
+  heap.show([puff, { ...puff, size: 0 }]);
+  expect(pile.count).toBe(1);
+  heap.show([]);
+  expect(pile.visible).toBe(false);
+  heap.dispose();
 });

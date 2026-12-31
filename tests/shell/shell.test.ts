@@ -23,7 +23,7 @@ class FakeView implements GameView {
   readonly setups: MatchSetup[] = [];
   readonly scenes: string[] = [];
   paused = true;
-  failing = false;
+  failing: Error | null = null;
   input: PlayerInput | null = null;
   level: Level = generateLevel('easy', 1);
   state: MatchState = createMatch(this.level, { players: 3, round: 0 });
@@ -32,7 +32,7 @@ class FakeView implements GameView {
 
   async prepare(setup: MatchSetup): Promise<void> {
     this.setups.push(setup);
-    if (this.failing) throw new Error('no maze');
+    if (this.failing) throw this.failing;
     this.state = createMatch(this.level, { players: setup.seats.length, round: 0 });
   }
   start(): void {
@@ -58,6 +58,7 @@ class FakeView implements GameView {
   showBackdrop(): void {
     this.scenes.push('backdrop');
   }
+  setFreeArea(): void {}
   showCharacter(character: string): void {
     this.scenes.push(character);
   }
@@ -214,17 +215,27 @@ describe('Shell', () => {
 
   it('offers to try again when the maze cannot be prepared', async () => {
     const complaint = vi.spyOn(console, 'error').mockImplementation(() => {});
-    view.failing = true;
+    view.failing = new Error('no maze');
     press('.home .primary');
     await vi.advanceTimersByTimeAsync(5000);
     expect(screen()).toBe('loading');
     expect(page.document.activeElement?.textContent).toBe('Tentar de novo');
-    view.failing = false;
+    view.failing = null;
     press('.loading .primary');
     await vi.advanceTimersByTimeAsync(5000);
     expect(screen()).toBe('playing');
     expect(view.setups[1]).toEqual(view.setups[0]);
     expect(complaint).toHaveBeenCalledOnce();
+    complaint.mockRestore();
+  });
+
+  it('says nothing when another scene takes the place of the maze', async () => {
+    const complaint = vi.spyOn(console, 'error').mockImplementation(() => {});
+    view.failing = new DOMException('Another scene took its place', 'AbortError');
+    press('.home .primary');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(overlay.querySelector('.loading-actions')?.hidden).toBe(true);
+    expect(complaint).not.toHaveBeenCalled();
     complaint.mockRestore();
   });
 

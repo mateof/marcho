@@ -1,29 +1,34 @@
-import { BoxGeometry, BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, MeshDepthMaterial, Quaternion, Vector3 } from 'three';
+import { BoxGeometry, type BufferGeometry, type Camera, Frustum, Group, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, MeshBasicMaterial, MeshDepthMaterial, Quaternion, Sphere, Vector3 } from 'three';
 import { Owned } from '../core/Owned';
 import { createToyMaterial, LOWEST_SHARE } from '../core/toyMaterial';
 import type { VisionUniforms } from '../core/Vision';
-import { MAZE } from '../../sim/tuning';
 import { type Standing, WallLowering } from './WallLowering';
+import type { Quarter } from './quarters';
 import { WALL, type WallPiece } from './wallLayout';
-import { WALL_SHAPES } from './walls/index';
+import { DISTANT_SHAPES } from './walls/distant';
+import { WALL_SHAPES, type WallShapes } from './walls/index';
 
-const CHUNK = MAZE.cell * 8;
 const UP = new Vector3(0, 1, 0);
 
-interface Slot {
-  dips: InstancedBufferAttribute;
-  index: number;
-}
+const STEP = 0.8;
+const PIECE_REACH = WALL.length / 2 + STEP * 2;
 
 export function batchWalls(pieces: readonly WallPiece[]): number[][] {
   const batches = new Map<string, number[]>();
-  pieces.forEach(({ x, z, quarter, shape, variant }, index) => {
-    const key = [Math.floor(x / CHUNK), Math.floor(z / CHUNK), quarter, shape === 'post' ? shape : variant].join(':');
+  pieces.forEach(({ quarter, shape, variant }, index) => {
+    const key = [quarter, shape === 'post' ? shape : variant].join(':');
     const batch = batches.get(key);
     if (batch) batch.push(index);
     else batches.set(key, [index]);
   });
   return [...batches.values()];
+}
+
+export interface Sight {
+  x: number;
+  z: number;
+  reach: number;
+  camera: Camera;
 }
 
 class WallShadows {
@@ -67,49 +72,101 @@ class WallShadows {
   }
 }
 
+class WallPile {
+  readonly mesh: InstancedMesh;
+  private readonly dips: InstancedBufferAttribute;
+  private readonly owned = new Owned();
+
+  constructor(shape: BufferGeometry, material: Material, room: number) {
+    const geometry = this.owned.keep(shape);
+    this.dips = new InstancedBufferAttribute(new Float32Array(room), 1);
+    geometry.setAttribute('dip', this.dips);
+    this.mesh = this.owned.keep(new InstancedMesh(geometry, material, room));
+    this.mesh.receiveShadow = true;
+    this.mesh.frustumCulled = false;
+    this.mesh.count = 0;
+  }
+
+  lay(members: readonly number[], places: readonly Matrix4[], dips: Float32Array): void {
+    members.forEach((piece, index) => {
+      this.mesh.setMatrixAt(index, places[piece]);
+      this.dips.setX(index, dips[piece]);
+    });
+    this.mesh.count = members.length;
+    this.mesh.visible = members.length > 0;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.dips.needsUpdate = true;
+  }
+
+  dispose(): void {
+    this.owned.dispose();
+  }
+}
+
+interface Batch {
+  members: readonly number[];
+  near: WallPile;
+  far: WallPile;
+}
+
 export class WallView {
   readonly group = new Group();
+  private readonly batches: Batch[] = [];
   private readonly owned = new Owned();
   private readonly lowering: WallLowering;
-  private readonly slots: Slot[] = [];
   private readonly shadows: WallShadows;
+  private readonly places: readonly Matrix4[];
+  private readonly frustum = new Frustum();
+  private readonly laidFrom = new Vector3(Infinity, 0, 0);
+  private readonly laidThrough = new Matrix4();
+  private laid = { x: Infinity, z: Infinity, reach: 0 };
 
-  constructor(pieces: readonly WallPiece[], vision: VisionUniforms) {
+  constructor(
+    private readonly pieces: readonly WallPiece[],
+    vision: VisionUniforms,
+  ) {
     this.lowering = new WallLowering(pieces);
     this.shadows = this.owned.keep(new WallShadows(pieces));
     this.group.add(this.shadows.mesh);
     const material = this.owned.keep(createToyMaterial(vision, { reach: 'remembered', dips: true }));
-    const matrix = new Matrix4();
-    const shapes = new Map<string, BufferGeometry>();
-    for (const batch of batchWalls(pieces)) {
-      const { quarter, shape, variant } = pieces[batch[0]];
-      const name = `${quarter}:${shape === 'post' ? shape : variant}`;
-      const known = shapes.get(name) ?? this.owned.keep(shape === 'post' ? WALL_SHAPES[quarter].post() : WALL_SHAPES[quarter].run(variant));
-      shapes.set(name, known);
-      const geometry = this.owned.keep(new BufferGeometry());
-      for (const [attribute, values] of Object.entries(known.attributes)) geometry.setAttribute(attribute, values);
-      const dips = new InstancedBufferAttribute(new Float32Array(batch.length), 1);
-      geometry.setAttribute('dip', dips);
-      const mesh = this.owned.keep(new InstancedMesh(geometry, material, batch.length));
-      batch.forEach((piece, index) => {
-        const { x, z, along } = pieces[piece];
-        const turn = new Quaternion().setFromAxisAngle(UP, along === 'z' ? Math.PI / 2 : 0);
-        mesh.setMatrixAt(index, matrix.compose(new Vector3(x, 0, z), turn, new Vector3(1, 1, 1)));
-        this.slots[piece] = { dips, index };
-      });
-      mesh.receiveShadow = true;
-      mesh.computeBoundingSphere();
-      this.group.add(mesh);
+    this.places = pieces.map(({ x, z, along }) => new Matrix4().makeRotationY(along === 'z' ? Math.PI / 2 : 0).setPosition(x, 0, z));
+    const shapeOf = (kinds: Record<Quarter, WallShapes>, { quarter, shape, variant }: WallPiece): BufferGeometry => (shape === 'post' ? kinds[quarter].post() : kinds[quarter].run(variant));
+    for (const members of batchWalls(pieces)) {
+      const [near, far] = [WALL_SHAPES, DISTANT_SHAPES].map((kinds) => this.owned.keep(new WallPile(shapeOf(kinds, pieces[members[0]]), material, members.length)));
+      this.batches.push({ members, near, far });
+      this.group.add(near.mesh, far.mesh);
     }
   }
 
-  update(bodies: readonly Standing[], delta: number): void {
-    for (const piece of this.lowering.update(bodies, delta)) {
-      const { dips, index } = this.slots[piece];
-      dips.setX(index, this.lowering.dips[piece]);
-      dips.needsUpdate = true;
-      this.shadows.dips.setX(piece, this.lowering.dips[piece]);
-      this.shadows.dips.needsUpdate = true;
+  update(bodies: readonly Standing[], delta: number, sight: Sight): void {
+    const lowered = this.lowering.update(bodies, delta);
+    for (const piece of lowered) this.shadows.dips.setX(piece, this.lowering.dips[piece]);
+    if (lowered.length > 0) this.shadows.dips.needsUpdate = true;
+    if (lowered.length > 0 || this.hasMoved(sight)) this.lay(sight);
+  }
+
+  private hasMoved({ x, z, reach, camera }: Sight): boolean {
+    return Math.hypot(x - this.laid.x, z - this.laid.z) > STEP || Math.abs(reach - this.laid.reach) > STEP || camera.position.distanceTo(this.laidFrom) > STEP || !camera.projectionMatrix.equals(this.laidThrough);
+  }
+
+  private lay({ x, z, reach, camera }: Sight): void {
+    this.laid = { x, z, reach };
+    this.laidFrom.copy(camera.position);
+    this.laidThrough.copy(camera.projectionMatrix);
+    camera.updateMatrixWorld();
+    this.frustum.setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const ball = new Sphere(new Vector3(), PIECE_REACH);
+    for (const { members, near, far } of this.batches) {
+      const close: number[] = [];
+      const distant: number[] = [];
+      for (const piece of members) {
+        const place = this.pieces[piece];
+        ball.center.set(place.x, 0, place.z);
+        if (!this.frustum.intersectsSphere(ball)) continue;
+        (Math.hypot(place.x - x, place.z - z) < reach + PIECE_REACH ? close : distant).push(piece);
+      }
+      near.lay(close, this.places, this.lowering.dips);
+      far.lay(distant, this.places, this.lowering.dips);
     }
   }
 

@@ -24,6 +24,7 @@ const MAZE_BADGE = '<path d="M4 4h24v24H4zM16 4v8M10 12h12v10M10 18v4h6M22 28v-6
 export class HomeScreen {
   readonly root: HTMLElement;
   readonly portrait = element('img', { alt: '', class: 'portrait' });
+  readonly gap = element('div', { class: 'home-gap', 'aria-hidden': 'true' });
   readonly play: TextButton;
   private readonly title = element('h1', { class: 'logo' });
   private readonly tagline = element('p', { class: 'tagline' });
@@ -62,6 +63,7 @@ export class HomeScreen {
       'main',
       { class: 'screen home', hidden: true },
       element('header', { class: 'home-head' }, this.title, element('i', { class: 'wool', 'aria-hidden': 'true' }), this.tagline),
+      this.gap,
       element(
         'div',
         { class: 'home-menu' },

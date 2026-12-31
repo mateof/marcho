@@ -1,5 +1,6 @@
 import './ui/styles.css';
-import { createFlatView as createGameView } from '../tools/shell/flatView';
+import { createGameView } from './game/createGameView';
+import { bubbleText } from './i18n/bubbles';
 import { MESSAGES } from './i18n/messages';
 import { preferredLanguage } from './i18n/languages';
 import { loadFont } from './lettering/loadFont';
@@ -8,7 +9,9 @@ import { ProfileStore } from './storage/profile';
 import { button, element } from './ui/dom';
 
 function hasWebGl(): boolean {
-  return document.createElement('canvas').getContext('webgl2') !== null;
+  const probe = document.createElement('canvas').getContext('webgl2');
+  probe?.getExtension('WEBGL_lose_context')?.loseContext();
+  return probe !== null;
 }
 
 function showFailure(overlay: HTMLElement, text: string, tryAgain?: string): void {
@@ -28,7 +31,8 @@ async function boot(): Promise<void> {
     return;
   }
   try {
-    new Shell(createGameView(canvas), canvas, overlay, store).start();
+    const view = createGameView(canvas, { speech: (id) => bubbleText(id, {}, store.profile.settings.language) });
+    new Shell(view, canvas, overlay, store).start();
   } catch (error) {
     console.error('The game could not start', error);
     showFailure(overlay, loadFailed, tryAgain);

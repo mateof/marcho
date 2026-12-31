@@ -259,7 +259,7 @@ button {
 
 .home {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   background: linear-gradient(#1b1230e6, #1b123066 32%, #1b123000 45%, #1b1230d9 72%, var(--ink));
 }
 
@@ -1374,6 +1374,11 @@ kbd svg {
   z-index: 2;
 }
 
+.hud-map {
+  position: absolute;
+  inset: calc(66px + var(--top)) 0 calc(178px + var(--bottom));
+}
+
 .hud-top {
   position: absolute;
   inset: calc(10px + var(--top)) calc(12px + var(--right)) auto calc(12px + var(--left));
@@ -1656,48 +1661,6 @@ kbd svg {
   pointer-events: auto;
 }
 
-.edge-marks {
-  --reach: calc(min(50cqw, 50cqh) - 30px);
-  position: absolute;
-  top: 50%;
-  left: 50%;
-}
-
-.edge-mark {
-  --across: 0;
-  --down: 0;
-  position: absolute;
-  top: -20px;
-  left: -20px;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border: 3px solid var(--ink);
-  border-radius: 50%;
-  color: var(--ink);
-  background: var(--corn);
-  transform: translate(calc(var(--across) * var(--reach)), calc(var(--down) * var(--reach-down, var(--reach))));
-}
-
-.edge-mark svg {
-  width: 22px;
-  height: 22px;
-}
-
-.edge-chaser {
-  z-index: 1;
-  border-radius: 8px;
-  background: var(--ember);
-  animation: alarm 0.5s steps(2) infinite;
-}
-
-@keyframes alarm {
-  50% {
-    background: var(--lime);
-  }
-}
-
 .touch {
   --side-gap: calc(14px + var(--right));
   position: absolute;
@@ -1836,7 +1799,7 @@ kbd svg {
   }
 
   .home {
-    grid-template-rows: none;
+    grid-template-rows: auto minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr) minmax(290px, 40cqw);
     gap: 24px;
     background: linear-gradient(90deg, #1b1230cc, #1b123000 40%, #1b1230e6 66%);
@@ -1851,6 +1814,7 @@ kbd svg {
   }
 
   .home-menu {
+    grid-area: 1 / 2 / -1;
     align-self: center;
   }
 
@@ -2062,6 +2026,10 @@ kbd svg {
     break-inside: avoid;
   }
 
+  .hud-map {
+    inset: 6px calc(8px + var(--right)) 6px calc(16px + var(--left) + min(230px, 50cqw - 50cqh - 14px));
+  }
+
   .hud-intro {
     right: auto;
     left: calc(8px + var(--left));
@@ -2095,10 +2063,6 @@ kbd svg {
 }
 
 @container overlay (orientation: landscape) and (height < 600px) {
-  .edge-marks {
-    --reach-down: calc(50cqh - 82px);
-  }
-
   .results-head h2 {
     font-size: 1.7rem;
   }
@@ -2168,6 +2132,10 @@ kbd svg {
 }
 
 @container overlay (orientation: portrait) and (height < 720px) {
+  .hud-map {
+    bottom: calc(136px + var(--bottom));
+  }
+
   .hud-intro {
     bottom: calc(8px + var(--bottom));
     padding: 8px;

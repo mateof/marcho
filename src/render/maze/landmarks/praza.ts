@@ -39,14 +39,17 @@ export function bus(shape: ShapeBuilder, x: number, z: number): void {
   }
 }
 
-export function bunting(shape: ShapeBuilder, x: number, z: number, width: number, height: number): void {
-  const flags = 10;
+export function garland(shape: ShapeBuilder, [fromX, fromZ]: readonly [number, number], [toX, toZ]: readonly [number, number], height: number, flags: number): void {
   const colours = [0xff6b3d, 0x5fe3c0, 0xffd34d, 0xb79bff];
-  const at = (share: number): Triple => [x + (share - 0.5) * width, height - Math.sin(share * Math.PI) * 0.7, z];
-  for (const end of [-0.5, 0.5]) shape.rod([x + end * width, 0, z], [x + end * width, height, z], 0.08, 6, 0xfff6e3);
+  const at = (share: number): Triple => [fromX + (toX - fromX) * share, height - Math.sin(share * Math.PI) * 0.7, fromZ + (toZ - fromZ) * share];
+  for (const [x, z] of [[fromX, fromZ], [toX, toZ]]) shape.rod([x, 0, z], [x, height, z], 0.08, 6, 0xfff6e3);
   for (let flag = 0; flag < flags; flag++) {
     shape.rod(at(flag / flags), at((flag + 1) / flags), 0.02, 3, 0x4a3a72);
-    const [across, y] = at((flag + 0.5) / flags);
-    shape.cone(0.24, 0.5, 4, colours[flag % 4], { at: [across, y - 0.24, z], turn: [Math.PI, 0, 0], scale: [1, 1, 0.2] });
+    const [x, y, z] = at((flag + 0.5) / flags);
+    shape.cone(0.24, 0.5, 4, colours[flag % 4], { at: [x, y - 0.24, z], turn: [Math.PI, 0, 0], scale: [1, 1, 0.2] });
   }
+}
+
+export function bunting(shape: ShapeBuilder, x: number, z: number, width: number, height: number): void {
+  garland(shape, [x - width / 2, z], [x + width / 2, z], height, 10);
 }

@@ -5,7 +5,6 @@ import type { Place } from '../actors/Players';
 import { Owned } from '../core/Owned';
 import { VISION_FRAGMENT_HEAD } from '../core/toyMaterial';
 import type { VisionUniforms } from '../core/Vision';
-import { playerExtras, stateExtras } from '../neighbours';
 
 const TRUCES = 3;
 
@@ -105,22 +104,21 @@ export class GroundEffects {
   }
 
   update(state: MatchState, places: readonly Place[], seconds: number): void {
-    const truces = stateExtras(state).truces ?? [];
+    const truces = state.truces;
     this.truces.forEach((mesh, index) => {
       const truce = truces[index];
       mesh.visible = truce !== undefined && truce.endsAt > state.tick;
       if (mesh.visible) this.lay(mesh, truce.x, truce.z, truce.radius, truceShare(truce.endsAt - state.tick), seconds, 0.045);
     });
     places.forEach(({ x, z, height }, index) => {
-      const { sinkTicks = 0, heldBy = null } = playerExtras(state.players[index]);
+      const { sinkTicks, heldBy } = state.players[index];
       const mire = this.mires[index];
       mire.visible = sinkTicks > 0 && height === 0;
       if (mire.visible) this.lay(mire, x, z, 1.35, Math.min(1, sinkTicks / 12), seconds, 0.06);
       const rope = this.ropes[index];
-      const isCarried = stateExtras(state).movers?.some(({ hazard }) => hazard === heldBy) ?? false;
-      const holder = heldBy === null || isCarried ? undefined : this.level.hazards[heldBy];
-      rope.visible = holder !== undefined;
-      if (!holder) return;
+      const holder = heldBy === null ? undefined : this.level.hazards[heldBy];
+      rope.visible = holder?.kind === 'polbo';
+      if (!holder || !rope.visible) return;
       const [fromX, fromZ] = [centreX(this.level.size, holder.cell), centreZ(this.level.size, holder.cell)];
       const away = Math.max(0.4, Math.hypot(x - fromX, z - fromZ));
       rope.position.set((x + fromX) / 2, 0.95 + Math.sin(seconds * 9) * 0.05, (z + fromZ) / 2);

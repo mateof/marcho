@@ -1,14 +1,7 @@
 import { mechanicOf, MECHANICS } from '../sim/hazards';
-import type { Hazard } from '../sim/types';
+import type { Hazard, HazardKind } from '../sim/types';
 import type { RoleId } from '../characters/cast';
-import { hazardExtras } from './neighbours';
 
-export type HazardKind =
-  | 'centola' | 'polbo' | 'necoras' | 'berberechos' | 'percebes' | 'navallas'
-  | 'balbina' | 'remedios' | 'fuco' | 'moncho' | 'pementos' | 'lector'
-  | 'herminia' | 'peliqueiro' | 'chelo';
-export type ChaserKind = 'xabaril' | 'cans';
-export type HelperKind = 'farruco' | 'quico';
 
 export interface Troupe {
   count: number;
@@ -74,8 +67,8 @@ export function mechanicNameOf(hazard: Hazard): string {
 }
 
 export function lookOfHazard(hazard: Hazard): KindLook | null {
-  const { kind } = hazardExtras(hazard);
-  if (kind !== undefined && kind in KIND_LOOKS) return KIND_LOOKS[kind as HazardKind];
+  const { kind } = hazard;
+  if (kind in KIND_LOOKS) return KIND_LOOKS[kind];
   const known = KIND_OF_MECHANIC[mechanicNameOf(hazard)];
   return known ? KIND_LOOKS[known] : null;
 }
