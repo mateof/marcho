@@ -70,6 +70,7 @@ export interface BotMind extends RandomSource {
   dodge: Dodge | null;
   leap: Leap | null;
   swerve: Swerve | null;
+  fancied: number[];
   startledUntil: number;
   repelled: number;
   caughtAt: number[];
@@ -86,6 +87,7 @@ const UNKNOWN = -1;
 const FAVOURITE_BIAS = -700;
 const COMMON_BACKTRACK = 4;
 const PATCH_CELLS = 3;
+const CHANCE_OF_A_FANCY = 0.5;
 
 export function skillOf(mind: BotMind): BotSkill {
   return SKILLS[mind.skill];
@@ -141,6 +143,7 @@ export function createMind(level: Level, skill: Difficulty, seed: number): BotMi
     dodge: null,
     leap: null,
     swerve: null,
+    fancied: [],
     startledUntil: 0,
     repelled: 0,
     caughtAt: [],
@@ -169,6 +172,7 @@ export function createMind(level: Level, skill: Difficulty, seed: number): BotMi
   const candidates = briefing.exits.filter(({ kind }) => kind === favourite);
   const chosen = candidates[Math.floor(nextRandom(mind) * candidates.length)];
   mind.exitBias = briefing.exits.map((exit) => (exit === chosen ? FAVOURITE_BIAS : 0));
+  mind.fancied = level.slides.flatMap(({ path }) => (nextRandom(mind) < CHANCE_OF_A_FANCY ? path.slice(1) : []));
   return mind;
 }
 

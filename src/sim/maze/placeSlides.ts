@@ -1,21 +1,22 @@
 import { nextRandom, type RandomSource } from '../random';
-import { SLIDE, SLIDES, type Bump, type Slide, type SlideKind } from '../slides';
+import { LANES, SLIDE, SLIDES, type Bump, type Slide, type SlideKind } from '../slides';
 import { DIFFICULTIES, type Difficulty, type Drop } from '../types';
 import { isSolid } from './blocks';
-import { distancesFrom, stepsTo } from './distances';
+import { distancesFrom } from './distances';
 import { type Route, shuffled } from './exits';
 import { centreCell, columnOf, type Grid, isOpen, isPlaza, neighbour, opposite, rowOf, SIDES } from './grid';
-import { cheapestRoutes, type CostlyMaze, STRAIGHT_TICKS_PER_CELL } from './routeCost';
+import { withDrops } from './relief';
+import { cheapestRoutes, type CostlyMaze, STRAIGHT_TICKS_PER_CELL, surroundingsOf } from './routeCost';
 
 export const FEWEST_SOLID_CELLS = 2;
 export const MOST_SOLID_CELLS = 5;
-export const CELLS_SAVED_BY_A_SLIDE = 3;
+export const CELLS_TO_A_MOUTH = 3;
 export const CELLS_BETWEEN_SLIDES = 6;
-export const CHEAPEST_BY_SLIDE = 0.99;
-const WORTH_OF_A_CELL = 4;
+export const CHEAPEST_BY_SLIDE = 0.97;
+export const DEAREST_BY_SLIDE = 1.03;
+const WORTH_OF_A_ROUTE = 4;
 const FIRST_ROW = 1.9;
 const ROW_EVERY: Record<SlideKind, number> = { park: 0.95, water: 1.3 };
-const LANES = [-1, 0, 1] as const;
 const TWO_BUMPS: Record<Difficulty, number> = { easy: 0, normal: 0.35, hard: 0.6 };
 
 export function stepsOf({ path }: Pick<Slide, 'path'>): Drop[] {
@@ -46,29 +47,90 @@ function cellsApart(size: number, a: number, b: number): number {
   return Math.abs(columnOf(size, a) - columnOf(size, b)) + Math.abs(rowOf(size, a) - rowOf(size, b));
 }
 
-function pathsThroughBlocks(grid: Grid, routes: readonly Route[], busy: ReadonlySet<number>, dangers: ReadonlySet<number>): number[][] {
+interface Site {
+  path: number[];
+  route: number;
+  aside: number;
+}
+
+export function walledIn({ size, open }: Grid, cells: readonly number[]): Grid {
+  const filled = open.slice();
+  for (const cell of cells) {
+    filled[cell] = 0;
+    for (const side of SIDES) {
+      const beside = neighbour(size, cell, side);
+      if (beside >= 0) filled[beside] &= ~(1 << opposite(side));
+    }
+  }
+  return { size, open: filled };
+}
+
+function stepsAround(grid: Grid, from: number): Map<number, number> {
+  const steps = new Map([[from, 0]]);
+  for (const [cell, away] of steps) {
+    if (away === CELLS_TO_A_MOUTH) continue;
+    for (const side of SIDES) {
+      const beside = neighbour(grid.size, cell, side);
+      if (isOpen(grid, cell, side) && !steps.has(beside)) steps.set(beside, away + 1);
+    }
+  }
+  return steps;
+}
+
+function stepsLeftFrom(fromMouth: ReadonlyMap<number, number>, toExit: Int32Array, way: ReadonlySet<number>): number {
+  return Math.max(...[...fromMouth].map(([cell, away]) => (way.has(cell) ? toExit[cell] - away : -Infinity)));
+}
+
+export function routeServed(grid: Grid, ways: readonly (readonly number[])[], [mouth, ...rest]: readonly number[]): number {
+  const fromMouth = stepsAround(grid, mouth);
+  const foot = rest[rest.length - 1];
+  return ways.findIndex((way) => {
+    const toExit = distancesFrom(grid, [way[way.length - 1]]).steps;
+    return toExit[foot] >= 0 && toExit[foot] < stepsLeftFrom(fromMouth, toExit, new Set(way));
+  });
+}
+
+function sitesOf(grid: Grid, routes: readonly Route[], busy: ReadonlySet<number>, dangers: ReadonlySet<number>): Site[] {
   const { size } = grid;
-  const toExit = stepsTo(grid, routes.map(({ path }) => path[path.length - 1]));
-  const isFree = (cell: number): boolean => cell >= 0 && !isSolid(grid, cell) && !isPlaza(size, cell) && !busy.has(cell);
-  const isCleanFoot = (cell: number): boolean =>
-    SIDES.every((side) => !isOpen(grid, cell, side) || !dangers.has(neighbour(size, cell, side)));
-  return Array.from(grid.open, (_, from) => from).filter(isFree).flatMap((from) =>
-    SIDES.filter((side) => !isOpen(grid, from, opposite(side))).flatMap((side) => {
+  const walked = new Set(routes.flatMap(({ path }) => path));
+  const distances = routes.map(({ path }) => ({ toExit: distancesFrom(grid, [path[path.length - 1]]).steps, way: new Set(path) }));
+  const isBeside = (cell: number, others: ReadonlySet<number>): boolean =>
+    SIDES.some((side) => isOpen(grid, cell, side) && others.has(neighbour(size, cell, side)));
+  const isStreet = (cell: number): boolean => cell >= 0 && !isSolid(grid, cell) && !isPlaza(size, cell) && !busy.has(cell);
+  const canBeBuilt = (cell: number): boolean =>
+    cell >= 0 && (isSolid(grid, cell) || (isStreet(cell) && !walked.has(cell) && !isBeside(cell, busy)));
+  return Array.from(grid.open, (_, from) => from).filter(isStreet).flatMap((from) => {
+    const fromMouth = stepsAround(grid, from);
+    const passing = distances.map(({ toExit, way }) => stepsLeftFrom(fromMouth, toExit, way));
+    if (passing.every((left) => left < 0)) return [];
+    const steps = Math.min(...[...fromMouth].map(([cell, away]) => (walked.has(cell) ? away : Infinity)));
+    return SIDES.filter((side) => !isOpen(grid, from, opposite(side))).flatMap((side) => {
+      const sites: Site[] = [];
       const path = [from];
       let cell = neighbour(size, from, side);
-      while (cell >= 0 && isSolid(grid, cell) && path.length <= MOST_SOLID_CELLS) {
+      while (canBeBuilt(cell) && path.length <= MOST_SOLID_CELLS) {
         path.push(cell);
         cell = neighbour(size, cell, side);
+        if (path.length <= FEWEST_SOLID_CELLS || !isStreet(cell) || isBeside(cell, dangers)) continue;
+        const foot = cell;
+        const served = distances.flatMap(({ toExit }, route) => (toExit[foot] < passing[route] ? [route] : []));
+        for (const route of served) sites.push({ path: [...path, foot], route, aside: steps - served.length * WORTH_OF_A_ROUTE });
       }
-      if (path.length <= FEWEST_SOLID_CELLS || !isFree(cell) || !isCleanFoot(cell)) return [];
-      return toExit[from] - toExit[cell] - path.length >= CELLS_SAVED_BY_A_SLIDE ? [[...path, cell]] : [];
-    }),
-  );
+      return sites;
+    });
+  });
+}
+
+function keepsEverybodyFree(before: Grid, after: Grid, zone: readonly number[]): boolean {
+  return [[], zone, ...zone.map((cell) => [cell])].every((barred) => {
+    const [was, is] = [before, after].map((grid) => distancesFrom(grid, [centreCell(grid.size)], (cell) => !barred.includes(cell)).steps);
+    return was.every((steps, cell) => steps < 0 || is[cell] >= 0 || isSolid(after, cell));
+  });
 }
 
 function strewBumps(path: readonly number[], kind: SlideKind, difficulty: Difficulty, random: RandomSource): Bump[] {
   const bumps: Bump[] = [];
-  let free: readonly number[] = LANES;
+  let free = LANES;
   for (let along = FIRST_ROW; along <= path.length - 2 + 0.1; along += ROW_EVERY[kind]) {
     const count = nextRandom(random) < TWO_BUMPS[difficulty] ? 2 : 1;
     const taken = shuffled(LANES, random).slice(0, count);
@@ -81,34 +143,56 @@ function strewBumps(path: readonly number[], kind: SlideKind, difficulty: Diffic
   return bumps;
 }
 
+export interface PlacedSlides {
+  slides: Slide[];
+  grid: Grid;
+}
+
 export function placeSlides(
   grid: Grid,
+  drops: readonly Drop[],
   routes: readonly Route[],
   count: number,
   difficulty: Difficulty,
   { busy, dangers }: { busy: ReadonlySet<number>; dangers: ReadonlySet<number> },
   maze: CostlyMaze,
   random: RandomSource,
-): Slide[] | null {
+): PlacedSlides | null {
   const { size } = grid;
-  const ends = routes.map(({ path }) => path[path.length - 1]);
-  const usual = costsWithSlides(maze, [], ends);
+  const ways = routes.map(({ path }) => path);
+  const ends = ways.map((path) => path[path.length - 1]);
+  const usual = costsWithSlides({ ...maze, grid: withDrops(grid, drops) }, [], ends);
+  const fromCentre = distancesFrom(grid, [centreCell(size)]).steps;
+  const costsAlike = (built: Grid, slides: readonly Slide[]): boolean => {
+    const surroundings = maze.hazards.map(({ cell, axis }) => surroundingsOf(built, cell, axis, fromCentre[cell]));
+    const open = openSlides(withDrops(built, drops), slides);
+    return costsWithSlides({ ...maze, grid: open, surroundings }, slides, ends).every(
+      (cost, index) => cost >= usual[index] * CHEAPEST_BY_SLIDE && cost <= usual[index] * DEAREST_BY_SLIDE,
+    );
+  };
   const kinds: readonly SlideKind[] = nextRandom(random) < 0.5 ? ['park', 'water'] : ['water', 'park'];
-  const fromRoutes = distancesFrom(grid, routes.flatMap(({ path }) => path)).steps;
-  const worth = (path: readonly number[]): number => path.length * WORTH_OF_A_CELL - fromRoutes[path[0]];
-  const paths = shuffled(pathsThroughBlocks(grid, routes, busy, dangers), random).sort((a, b) => worth(b) - worth(a));
+  const waiting = shuffled(routes.map((_, route) => route), random);
+  const sites = shuffled(sitesOf(grid, routes, busy, dangers), random).sort((a, b) => waiting.indexOf(a.route) - waiting.indexOf(b.route) || a.aside - b.aside);
   const slides: Slide[] = [];
-  for (const path of paths) {
-    if (slides.length === count) break;
-    if (slides.some((other) => path.some((cell) => other.path.some((taken) => cellsApart(size, cell, taken) < CELLS_BETWEEN_SLIDES)))) continue;
+  const served = new Set<number>();
+  let built = grid;
+  const tryAt = ({ path, route }: Site): void => {
+    if (slides.some((other) => path.some((cell) => other.path.some((taken) => cellsApart(size, cell, taken) < CELLS_BETWEEN_SLIDES)))) return;
+    const filled = walledIn(built, path.slice(1, -1));
+    if (routeServed(filled, [ways[route]], path) < 0 || !keepsEverybodyFree(built, filled, maze.zone)) return;
     const kind = kinds[slides.length % 2];
     const slide: Slide = { kind, path, bumps: strewBumps(path, kind, difficulty, random) };
-    const together = [...slides, slide];
-    const open = openSlides(maze.grid, together);
-    const fromCentre = distancesFrom(open, [centreCell(size)]).steps;
-    if (routes.some(({ path: route }, index) => fromCentre[ends[index]] < route.length - 1)) continue;
-    if (costsWithSlides({ ...maze, grid: open }, together, ends).some((cost, index) => cost < usual[index] * CHEAPEST_BY_SLIDE)) continue;
+    if (!costsAlike(filled, [...slides, slide])) return;
     slides.push(slide);
+    served.add(route);
+    built = filled;
+  };
+  for (const isForAnother of [true, false]) {
+    for (const site of sites) {
+      if (slides.length === count) return { slides, grid: built };
+      if (isForAnother && served.has(site.route)) continue;
+      tryAt(site);
+    }
   }
-  return slides.length === count ? slides : null;
+  return slides.length === count ? { slides, grid: built } : null;
 }

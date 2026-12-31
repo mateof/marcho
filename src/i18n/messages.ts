@@ -258,7 +258,8 @@ const gl = {
   turbo: 'Arroutada!',
   parkSlide: 'Tobogán',
   waterSlide: 'Tobogán de auga',
-  slideHelp: 'Aos lados: carril. A favor: máis rápido.',
+  slideHelp: 'Aos lados: carril. A favor: máis rápido. Podes saltar.',
+  slideBrake: 'En contra: frear.',
   cleanSlide: 'Baixada limpa!',
 };
 
@@ -522,7 +523,8 @@ const es: Messages = {
   turbo: '¡Arrebato!',
   parkSlide: 'Tobogán',
   waterSlide: 'Tobogán de agua',
-  slideHelp: 'A los lados: carril. A favor: más rápido.',
+  slideHelp: 'A los lados: carril. A favor: más rápido. Puedes saltar.',
+  slideBrake: 'En contra: frenar.',
   cleanSlide: '¡Bajada limpia!',
 };
 
@@ -784,7 +786,8 @@ const en: Messages = {
   turbo: 'Coffee rush!',
   parkSlide: 'Slide',
   waterSlide: 'Water slide',
-  slideHelp: 'Sideways: lane. Downhill: faster.',
+  slideHelp: 'Sideways: lane. Downhill: faster. You can jump.',
+  slideBrake: 'Uphill: brake.',
   cleanSlide: 'Clean run!',
 };
 

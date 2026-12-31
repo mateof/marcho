@@ -6,14 +6,15 @@ import { stepBite } from '../../src/sim/dogs';
 import { createMatch, stepMatch } from '../../src/sim/match';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { EAST } from '../../src/sim/maze/grid';
+import { distancesFrom } from '../../src/sim/maze/distances';
 import { cheapestRoutes } from '../../src/sim/maze/routeCost';
-import { CHEAPEST_BY_SLIDE, costsWithSlides, openSlides } from '../../src/sim/maze/placeSlides';
+import { CELLS_TO_A_MOUTH, CHEAPEST_BY_SLIDE, costsWithSlides, openSlides, walledIn } from '../../src/sim/maze/placeSlides';
 import { isExposed } from '../../src/sim/setbacks';
-import { type Bump, SLIDE, SLIDES, type SlideKind } from '../../src/sim/slides';
+import { type Bump, freeLanesAt, SLIDE, SLIDES, type SlideKind } from '../../src/sim/slides';
 import { cellAt, centreX } from '../../src/sim/space';
 import { grant } from '../../src/sim/tricks/effects';
 import { INPUT_RANGE, MAZE, PLAYER } from '../../src/sim/tuning';
-import { DIFFICULTIES, type PlayerInput, type SimEvent } from '../../src/sim/types';
+import { DIFFICULTIES, type Level, type PlayerInput, type SimEvent } from '../../src/sim/types';
 import { roundOf } from '../../tools/balance/rounds';
 import { problemsOf } from '../../tools/balance/levels';
 import { arenaWith, EASTWARDS, STILL, WESTWARDS } from '../support/arena';
@@ -36,6 +37,11 @@ function atTheMouth(kind: SlideKind, bumps: Bump[] = []): ReturnType<typeof aren
     return { ticks, events };
   };
   return { ...arena, ride };
+}
+
+function isNear(level: Level, path: readonly number[], mouth: number): boolean {
+  const { steps } = distancesFrom(level, [mouth]);
+  return path.some((cell) => steps[cell] >= 0 && steps[cell] <= CELLS_TO_A_MOUTH);
 }
 
 function sit(run: (input: PlayerInput, ticks: number) => SimEvent[]): void {
@@ -224,11 +230,18 @@ describe.each(DIFFICULTIES)('the slides of Redes on %s', (difficulty) => {
     expect(new Set(levels.flatMap(({ slides }) => slides.map(({ kind }) => kind)))).toEqual(new Set(KINDS));
   });
 
+  it('lie beside the routes, and not always beside the same one', () => {
+    const met = levels.map((level) => level.exits.map(({ kind, path }) => ({ kind, isMet: level.slides.some((slide) => isNear(level, path, slide.path[0])) })));
+    const share = met.flat().filter(({ isMet }) => isMet).length / met.flat().length;
+    expect(share).toBeGreaterThan({ easy: 0.25, normal: 0.5, hard: 0.7 }[difficulty]);
+    for (const kind of ['short', 'middle', 'long']) expect(met.flat().some((route) => route.kind === kind && route.isMet), kind).toBe(true);
+  });
+
   it('always leave a lane free, no further than one lane from the one before', () => {
-    for (const { bumps } of levels.flatMap(({ slides }) => slides)) {
+    for (const slide of levels.flatMap(({ slides }) => slides)) {
       let before = [-1, 0, 1];
-      for (const row of [...new Set(bumps.map(({ along }) => along))]) {
-        const free = [-1, 0, 1].filter((lane) => !bumps.some((bump) => bump.along === row && bump.lane === lane));
+      for (const row of [...new Set(slide.bumps.map(({ along }) => along))]) {
+        const free = freeLanesAt(slide, row);
         expect(free.some((lane) => before.some((other) => Math.abs(other - lane) <= 1))).toBe(true);
         before = free;
       }
@@ -240,7 +253,7 @@ it('Porto has none', () => {
   for (const difficulty of DIFFICULTIES) expect(generateLevel(difficulty, 1).slides).toEqual([]);
 });
 
-it('a slide that would make a route more than one per cent cheaper is noticed by its cost', () => {
+it('a slide that would make a route more than three per cent cheaper is noticed by its cost', () => {
   const { level } = arenaWith(null);
   const { path } = level.exits[0];
   const maze = { grid: level, difficulty: 'normal' as const, hazards: [], surroundings: [], chaser: 'xabaril' as const, zone: [], zoneSteps: 1 };
@@ -250,6 +263,24 @@ it('a slide that would make a route more than one per cent cheaper is noticed by
   const [ridden] = costsWithSlides({ ...maze, grid: openSlides(level, [slide]) }, [slide], [path[path.length - 1]]);
   expect(ridden).toBeLessThan(usual * CHEAPEST_BY_SLIDE);
   expect(level.passages[path[4]] & (1 << EAST)).not.toBe(0);
+});
+
+it('walls in the cells under a slide from every side', () => {
+  const { level } = arenaWith(null);
+  const [before, cell, after] = level.exits[0].path.slice(4, 7);
+  const built = walledIn(level, [cell]);
+  expect(built.open[cell]).toBe(0);
+  expect((built.open[before] >> EAST) & 1).toBe(0);
+  expect(built.open[after]).toBe(level.open[after] & ~(1 << 2));
+  expect(level.open[cell]).not.toBe(0);
+});
+
+it('about half of the rivals fancy each slide', () => {
+  const level = generateLevel('normal', 5, 0, 'redes');
+  const [{ path }] = level.slides;
+  const fond = Array.from({ length: 200 }, (_, seed) => createMind(level, 'normal', seed)).filter(({ fancied }) => fancied.includes(path[1]));
+  expect(fond.length).toBeGreaterThan(70);
+  expect(fond.length).toBeLessThan(130);
 });
 
 it('the race is the same with the same inputs', () => {

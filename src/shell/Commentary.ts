@@ -5,7 +5,7 @@ import { MESSAGES, type Messages } from '../i18n/messages';
 import { neighbourText } from '../i18n/neighbours';
 import { shownAs } from '../render/maps';
 import { lengthOf } from '../sim/math';
-import { sideOfSlide } from '../sim/slides';
+import { sideOfSlide, SLIDES } from '../sim/slides';
 import { GULLS, MATCH, TICK_RATE } from '../sim/tuning';
 import type { Level, MatchState, SimEvent } from '../sim/types';
 import { isHunting, kindOf } from './neighbourhood';
@@ -49,8 +49,14 @@ export class Commentary {
   slideHelp(slide: number, level: Level): Notice {
     const { messages } = this;
     const side = sideOfSlide(level.size, level.slides[slide]);
-    const kind = level.slides[slide].kind === 'park' ? messages.parkSlide : messages.waterSlide;
-    return { text: `${kind} ${ARROWS[side]}`, detail: `${ARROWS[(side + 1) % 4]} ${ARROWS[(side + 3) % 4]} ${messages.slideHelp}`, tone: 'plain' };
+    const { kind } = level.slides[slide];
+    const ways = [(side + 1) % 4, (side + 3) % 4].sort((one, other) => other - one).map((way) => ARROWS[way]);
+    const lanes = `${ways.join(' ')} ${messages.slideHelp}`;
+    return {
+      text: `${kind === 'park' ? messages.parkSlide : messages.waterSlide} ${ARROWS[side]}`,
+      detail: SLIDES[kind].canBrake ? `${lanes} ${messages.slideBrake}` : lanes,
+      tone: 'plain',
+    };
   }
 
   rivalNear({ hazards }: Level): Notice {

@@ -158,15 +158,15 @@ function tryLevel(difficulty: Difficulty, seed: number, attempt: number, round: 
   const toBrakeFor = [...dangers, ...territory.cells, ...streams.map(({ cell }) => cell), ...edges];
   const turbos = rules.hasTurbos ? placeTurbos(grid, routes, (cell) => taken.has(cell), toBrakeFor, random) : [];
   if (!turbos) return null;
-  const downhill = withDrops(grid, relief.drops);
   const sharp = new Set([...toBrakeFor, ...placed.hazards.flatMap((hazard) => cellsUnder(grid, hazard))]);
   const underfoot = new Set([...taken, ...sharp, ...turbos.map(({ cell }) => cell), ...routes.flatMap(({ path }) => path.slice(-FLAT_CELLS_AT_AN_EXIT))]);
-  const slides = rules.slides
-    ? placeSlides(grid, routes, rules.slides[difficulty], difficulty, { busy: underfoot, dangers: sharp }, { ...placed.maze, grid: downhill }, random)
-    : [];
-  if (!slides) return null;
+  const ridden = rules.slides
+    ? placeSlides(grid, relief.drops, routes, rules.slides[difficulty], difficulty, { busy: underfoot, dangers: sharp }, placed.maze, random)
+    : { slides: [], grid };
+  if (!ridden) return null;
   const exits = exitsOf(routes, placed);
-  const oneWay = openSlides(downhill, slides);
+  const { slides, grid: built } = ridden;
+  const oneWay = openSlides(withDrops(built, relief.drops), slides);
   const passages = oneWay.open.slice();
   for (const { cell, side } of exits) passages[cell] |= 1 << side;
   return {
@@ -176,7 +176,7 @@ function tryLevel(difficulty: Difficulty, seed: number, attempt: number, round: 
     attempt,
     difficulty,
     size,
-    open: grid.open,
+    open: built.open,
     passages,
     heights: relief.heights,
     drops: relief.drops,
@@ -185,7 +185,7 @@ function tryLevel(difficulty: Difficulty, seed: number, attempt: number, round: 
     turbos,
     exits,
     hazards: [...placed.hazards, ...convoys],
-    hazardsNear: hazardsNear(grid, placed),
+    hazardsNear: hazardsNear(built, placed),
     territory,
     weapons,
     lookouts,

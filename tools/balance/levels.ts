@@ -9,7 +9,7 @@ import { FLAT_CELLS_AT_AN_EXIT, LOOKOUT_COUNT } from '../../src/sim/maze/generat
 import { centreCell, corridorAxis, isJunction, isOpen, isPlaza, neighbour, type Side, sideBetween, SIDES } from '../../src/sim/maze/grid';
 import { bestSideAt } from '../../src/sim/maze/helpers';
 import { CELLS_FROM_THE_DOGS, CONTRARY_CELLS, FEWEST_HAZARDS, MOST_SPREAD, spreadOf } from '../../src/sim/maze/placeHazards';
-import { CELLS_SAVED_BY_A_SLIDE, FEWEST_SOLID_CELLS, MOST_SOLID_CELLS } from '../../src/sim/maze/placeSlides';
+import { FEWEST_SOLID_CELLS, MOST_SOLID_CELLS, routeServed } from '../../src/sim/maze/placeSlides';
 import { CELLS_FROM_DANGER } from '../../src/sim/maze/placeStreams';
 import { CELLS_TO_BRAKE, TURBOS_PER_ROUTE } from '../../src/sim/maze/placeTurbos';
 import { CELLS_SAVED_BY_A_DROP } from '../../src/sim/maze/relief';
@@ -285,13 +285,14 @@ function turboProblems(level: Level, { hasTurbos }: MazeRules): string[] {
   return problems;
 }
 
+const SHORTEST_BY_SLIDE = 0.93;
+
 function slideProblems(level: Level, { slides: wanted }: MazeRules): string[] {
   const problems: string[] = [];
   const { slides, difficulty, size, passages, exits, hazards, territory, streams, drops, turbos, weapons, lookouts, helpers } = level;
   if (slides.length !== (wanted?.[difficulty] ?? 0)) problems.push(`${slides.length} slides`);
   if (slides.length === 0) return problems;
   const ends = exits.map(({ cell }) => cell);
-  const toExit = stepsTo(level, ends);
   const dangers = new Set([
     ...hazards.flatMap((hazard) => cellsOf(level, hazard)),
     ...territory.cells,
@@ -314,14 +315,14 @@ function slideProblems(level: Level, { slides: wanted }: MazeRules): string[] {
     if (used.has(mouth) || used.has(foot)) problems.push('something at the mouth or at the foot of a slide');
     const beside = SIDES.filter((way) => isOpen(level, foot, way)).map((way) => neighbour(size, foot, way));
     if (beside.some((cell) => dangers.has(cell))) problems.push('a danger beside the foot of a slide');
-    if (toExit[mouth] - toExit[foot] - (path.length - 1) < CELLS_SAVED_BY_A_SLIDE) problems.push('a slide that saves nothing');
+    if (routeServed(level, exits.map((exit) => exit.path), path) < 0) problems.push('a slide that nobody meets on the way');
   }
   const open = { size, open: passages };
   const back = stepsTo(open, ends);
   if (back.some((steps, cell) => steps < 0 && !isSolid(level, cell))) problems.push('somebody could be shut in');
   if (exits.some(({ path }) => path.some((cell, step) => step > 0 && !isOpen(level, path[step - 1], sideBetween(size, path[step - 1], cell))))) problems.push('a route that needs a slide');
   const fromCentre = distancesFrom(open, [centreCell(size)]).steps;
-  if (exits.some(({ cell, path }) => fromCentre[cell] < path.length - 1)) problems.push('a slide that shortens a route');
+  if (exits.some(({ cell, path }) => fromCentre[cell] < (path.length - 1) * SHORTEST_BY_SLIDE)) problems.push('a slide that shortens a route');
   return problems;
 }
 

@@ -1836,6 +1836,7 @@ kbd svg {
 
 .hud-notice small {
   color: #3c2b63;
+  text-wrap: balance;
 }
 
 .hud-notice small:empty {

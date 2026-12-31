@@ -94,7 +94,7 @@ function water(shape: ShapeBuilder, length: number): void {
     wall(FOAM, [side * 1.18, 0.48], [side * 1.42, 0.42]);
     const skirt = strip(length, 0, length, side > 0 ? [[side * 1.42, 0.42], [side * 1.32, -1]] : [[side * 1.32, -1], [side * 1.42, 0.42]], true);
     shape.add(skirt, BASIN);
-    for (let u = 0.5; u < length - 0.3; u += 1.05) shape.ball(0.2, FOAM, { at: [u, slideHeight(length, u) + 0.44, side * 1.3], scale: [1.5, 0.7, 1] }, 5, 3);
+    for (let u = 0.5; u < length - 0.3; u += 1.35) shape.ball(0.2, FOAM, { at: [u, slideHeight(length, u) + 0.44, side * 1.3], scale: [1.5, 0.7, 1] }, 5, 3);
     shape.cylinder(0.17, 0.2, TOP + 1.3, 6, FOAM, { at: [0.2, (TOP + 1.3) / 2, side * 1.24] });
     for (const y of [0.7, 1.5, 2.3]) shape.cylinder(0.205, 0.205, 0.26, 6, WATER, { at: [0.2, y, side * 1.24] });
     shape.ball(0.3, WATER, { at: [0.2, TOP + 1.45, side * 1.24] }, 6, 4);

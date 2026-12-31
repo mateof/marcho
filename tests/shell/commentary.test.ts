@@ -32,6 +32,14 @@ describe('what the race says about each neighbour', () => {
     expect(commentary.hint(shown)?.text).toBe(hint);
   });
 
+  it('explains how to ride each slide, and that only the one of the park has a brake', () => {
+    const level = generateLevel('hard', 5, 0, 'redes');
+    const details = (['park', 'water'] as const).map((kind) => commentary.slideHelp(level.slides.findIndex((slide) => slide.kind === kind), level).detail);
+    for (const detail of details) expect(detail).toMatch(/^(← →|↑ ↓) /);
+    expect(details[0]).toMatch(/Podes saltar\. En contra: frear\.$/);
+    expect(details[1]).toMatch(/Podes saltar\.$/);
+  });
+
   it('blames the tide in Redes and the wave in Porto Marchar', () => {
     const event = { type: 'stun', player: 0, hazard: 0 } as const;
     const texts = (['redes', 'porto'] as const).map((map) => {

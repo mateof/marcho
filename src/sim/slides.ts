@@ -93,6 +93,12 @@ export function placeOnSlide(level: Pick<Level, 'size'>, slide: Pick<Slide, 'pat
   };
 }
 
+export const LANES: readonly number[] = [-1, 0, 1];
+
+export function freeLanesAt({ bumps }: Pick<Slide, 'bumps'>, along: number): number[] {
+  return LANES.filter((lane) => !bumps.some((bump) => bump.lane === lane && Math.abs(bump.along - along) * MAZE.cell < SLIDE.bumpAlong));
+}
+
 export function hopHeightOf({ hopTicks }: Pick<Sliding, 'hopTicks'>): number {
   const share = hopTicks / SLIDE.hopTicks;
   return SLIDE.hopHeight * 4 * share * (1 - share);
