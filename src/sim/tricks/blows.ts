@@ -3,7 +3,7 @@ import { stepsTo } from '../maze/distances';
 import { nextRandom } from '../random';
 import { lengthOf } from '../math';
 import { placeInStream } from '../ground';
-import { isExposed, placeInHazard } from '../setbacks';
+import { isCarried, isExposed, placeInHazard } from '../setbacks';
 import { cellAt } from '../space';
 import type { Level, MatchState, PlayerState } from '../types';
 import { grant, isHarmed } from './effects';
@@ -100,7 +100,11 @@ export function flipUmbrella(state: MatchState, index: number, trick: TrickId | 
 }
 
 function apply(state: MatchState, { hits }: Tricks, { victim, by, trick }: Blow, verdict: Verdict): void {
-  if (verdict === 'unfair') return;
+  const player = state.players[victim];
+  if (verdict === 'unfair') {
+    if (player.mode === 'running' && player.effects.flame > 0 && !isCarried(player)) state.events.push({ type: 'flameGuards', player: victim, trick, by });
+    return;
+  }
   if (verdict === 'umbrella') {
     flipUmbrella(state, victim, trick);
     return;
@@ -109,7 +113,6 @@ function apply(state: MatchState, { hits }: Tricks, { victim, by, trick }: Blow,
     state.events.push({ type: 'trickMisses', player: victim, trick, by, why: verdict });
     return;
   }
-  const player = state.players[victim];
   grant(player, TRICKS[trick].effect);
   player.guardTicks = TRICK_LIMITS.respiteTicks;
   hits.push({ tick: state.tick, victim, by, trick });

@@ -687,7 +687,7 @@ export class Shell {
     const hasTricks = settings.slaps || settings.items;
     const map = MAP_CHOICES.includes(settings.map) ? settings.map : PLAYABLE_MAPS[0];
     const best = map === 'random' ? null : this.store.bestTime(difficulty, map, hasTricks);
-    const bestText = best === null ? messages.noBest : formatTime(best);
+    const bestText = best === null ? (hasTricks ? messages.noBestWithTricks : messages.noBest) : formatTime(best);
     this.home.show({
       name: PEOPLE[person].name,
       trade: personText(person, language).trade,

@@ -201,8 +201,8 @@ export class Hud {
     this.root.hidden = !visible;
   }
 
-  say({ text, detail, tone, isInBubble = false, yieldsToAlerts = false }: Notice): void {
-    if (yieldsToAlerts && this.noticeFor > 0 && this.notice.dataset.tone === 'alert') return;
+  say({ text, detail, tone, isInBubble = false, yieldsToAlerts = false, settles }: Notice): void {
+    if (yieldsToAlerts && this.noticeFor > 0 && this.notice.dataset.tone === 'alert' && this.noticeText.textContent !== settles) return;
     setText(tone === 'alert' ? this.urgent : this.polite, detail ? `${text} ${detail}` : text);
     if (isInBubble) return;
     setText(this.noticeText, text);

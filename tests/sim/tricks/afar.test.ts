@@ -107,6 +107,16 @@ describe('the octopus arm', () => {
     }
   });
 
+  it('tells that the blue flame stopped it when it was lit after the warning', () => {
+    const { state, run } = reaching(6);
+    run([USING, STILL], 1);
+    state.players[1].effects.flame = 100;
+    const events = run([STILL, STILL], 30);
+    expect(events).toContainEqual({ type: 'flameGuards', player: 1, trick: 'polbo', by: 0 });
+    expect(ofTrick(events, 'trick')).toEqual([]);
+    expect(state.players[1].effects.gripped).toBe(0);
+  });
+
   it('lets go four tenths after grabbing who changes direction twice', () => {
     const { state, run } = reaching(6);
     run([USING, STILL], 1);

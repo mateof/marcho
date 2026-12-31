@@ -24,6 +24,8 @@ export class ThumbRunner {
   private heading: Side | null = null;
   private turn: Turn | null = null;
   private isRiding = false;
+  private isHeld = false;
+  private uphill: Side | null = null;
   private glide: Side | null = null;
   private lane = 0;
   private laneWanted = 0;
@@ -45,6 +47,17 @@ export class ThumbRunner {
     this.heading = null;
     this.turn = null;
     this.glide = null;
+    this.isHeld = false;
+  }
+
+  hold(): void {
+    this.glide = null;
+    if (!this.isRiding) this.brake();
+    this.isHeld = true;
+  }
+
+  letGo(): void {
+    this.isHeld = false;
   }
 
   follow(level: Level, player: PlayerState, tick: number): void {
@@ -55,6 +68,7 @@ export class ThumbRunner {
       this.ride(level, player.slide);
       return;
     }
+    if (this.isRiding && this.isHeld) this.heading = null;
     this.isRiding = false;
     if (this.heading === null) return;
     const cell = cellAt(level.size, player.x, player.z);
@@ -79,6 +93,7 @@ export class ThumbRunner {
     const downhill = sideOfSlide(level.size, slide);
     if (!this.isRiding) {
       this.isRiding = true;
+      this.uphill = opposite(downhill);
       this.glide = null;
       this.heading = downhill;
       this.turn = null;
@@ -90,7 +105,7 @@ export class ThumbRunner {
   }
 
   get lean(): Pick<PlayerInput, 'x' | 'z'> {
-    const way = this.isRiding ? this.glide : this.heading;
+    const way = this.isRiding ? (this.glide ?? (this.isHeld ? this.uphill : null)) : this.heading;
     if (way === null) return { x: 0, z: 0 };
     return { x: STEP_X[way] * INPUT_RANGE, z: STEP_Z[way] * INPUT_RANGE };
   }

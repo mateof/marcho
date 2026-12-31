@@ -44,7 +44,7 @@ export function reachOut(level: Level, state: MatchState, index: number): Blow[]
 }
 
 export function closeTheArm(level: Level, state: MatchState, { by, victim, isDodged }: Threat, tricks: Tricks): Blow[] {
-  if (!isFairVictim(level, state, victim)) return [];
+  if (!isFairVictim(level, state, victim) && state.players[victim].effects.flame === 0) return [];
   if (isDodged || !isDownTheLine(level, state, by, victim, ARM.landReach, SIDES)) {
     state.events.push({ type: 'trickMisses', player: victim, trick: 'polbo', by, why: isDodged ? 'jumped' : 'short' });
     return [];

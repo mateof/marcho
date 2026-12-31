@@ -90,6 +90,20 @@ describe('the only door of the tricks', () => {
     expect(land(arena, { trick })).toEqual(['hit']);
   });
 
+  it.each(TRICK_IDS)('tells that the blue flame has stopped %s, only while it burns and never to whoever is out', (trick) => {
+    const arena = trickArena(2);
+    const [victim] = arena.state.players;
+    victim.effects.flame = 100;
+    expect(land(arena, { trick })).toEqual(['unfair']);
+    expect(arena.state.events).toEqual([{ type: 'flameGuards', player: 0, trick, by: 1 }]);
+    arena.state.events = [];
+    victim.mode = 'out';
+    land(arena, { trick });
+    Object.assign(victim, { mode: 'running', shieldTicks: 20 }).effects.flame = 0;
+    land(arena, { trick });
+    expect(arena.state.events).toEqual([]);
+  });
+
   it('does not spend the umbrella on what would not hurt anyway', () => {
     const arena = trickArena(2);
     Object.assign(arena.state.players[0], { guardTicks: 5 });

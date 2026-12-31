@@ -35,6 +35,7 @@ export class TouchControls {
   private readonly fingers = new Map<number, Finger>();
   private stickPointer: number | null = null;
   private stickCentre = { x: 0, y: 0 };
+  private stickTimer = 0;
   private hands: Hands = 'one';
   private meaning: UseMeaning = 'gesture';
 
@@ -111,7 +112,7 @@ export class TouchControls {
     finger.timer = window.setTimeout(() => {
       if (finger.hasSwiped) return;
       finger.isHeld = true;
-      this.hub.runner.brake();
+      this.hub.runner.hold();
     }, TAP_MILLISECONDS);
     this.fingers.set(pointerId, finger);
   }
@@ -124,6 +125,7 @@ export class TouchControls {
     this.stick.style.setProperty('--x', `${x - box.left}px`);
     this.stick.style.setProperty('--y', `${y - box.top}px`);
     this.stick.classList.add('held');
+    this.stickTimer = window.setTimeout(() => this.hub.runner.hold(), TAP_MILLISECONDS);
     this.onStick();
   }
 
@@ -139,12 +141,14 @@ export class TouchControls {
     const distance = Math.hypot(across, down);
     if (distance > TAP_SLOP) finger.hasMoved = true;
     if (distance < SWIPE) return;
-    Object.assign(finger, { x: event.clientX, y: event.clientY, hasSwiped: true });
+    if (finger.isHeld) this.hub.runner.letGo();
+    Object.assign(finger, { x: event.clientX, y: event.clientY, hasSwiped: true, isHeld: false });
     this.hub.runner.swipe(sideTowards(across, down));
   }
 
   private leanStick(across: number, down: number): void {
     const distance = Math.hypot(across, down);
+    if (distance > TAP_SLOP) this.stopHolding();
     const scale = distance > STICK_REACH ? STICK_REACH / distance : 1;
     this.stick.style.setProperty('--lean', `${across * scale}px`);
     this.stick.style.setProperty('--dip', `${down * scale}px`);
@@ -160,10 +164,17 @@ export class TouchControls {
     if (!finger) return;
     window.clearTimeout(finger.timer);
     this.fingers.delete(event.pointerId);
+    if (finger.isHeld) this.hub.runner.letGo();
     if (isTap && !finger.hasMoved && !finger.isHeld) this.hub.pulses.press('jump');
   }
 
+  private stopHolding(): void {
+    window.clearTimeout(this.stickTimer);
+    this.hub.runner.letGo();
+  }
+
   private dropStick(): void {
+    this.stopHolding();
     const wasHeld = this.stickPointer !== null;
     this.stickPointer = null;
     this.stick.classList.remove('held');
