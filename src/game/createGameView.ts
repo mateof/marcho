@@ -67,6 +67,7 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
   let showroom: Showroom | null = null;
   let area: DOMRect | null = null;
   const freeAreas: Partial<Record<FreeScene, DOMRect>> = {};
+  let covered: readonly DOMRect[] = [];
   let isRunning = false;
   let isPaused = false;
   let isReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -95,6 +96,7 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
     renderer.setSize(clientWidth, clientHeight, false);
     playing?.world.rig.resize(clientWidth, clientHeight);
     if (playing) playing.world.rig.freeArea = freeAreas[playing.run.isShowcase ? 'backdrop' : 'overview'] ?? null;
+    playing?.world.leaveFree(freeAreas.race ?? null, covered);
     if (showroom && area) showroom.frame(area, canvas.getBoundingClientRect());
   };
 
@@ -264,6 +266,10 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
     setFreeArea(scene, free) {
       freeAreas[scene] = free;
       fit();
+    },
+    setCovered(areas) {
+      covered = areas;
+      playing?.world.leaveFree(freeAreas.race ?? null, covered);
     },
     showCharacter(character, outfit, place) {
       const entrant = entrantOf({ character, outfit });

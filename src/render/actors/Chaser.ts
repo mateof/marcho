@@ -4,7 +4,7 @@ import type { CharacterModel } from '../../characters/CharacterModel';
 import { TrinketModels } from '../../characters/TrinketModels';
 import { CHASER, TICK_RATE } from '../../sim/tuning';
 import type { ChaserMode, Level, MatchState, PackMember, SimEvent } from '../../sim/types';
-import type { Vision } from '../core/Vision';
+import { BODY_ROOM, type Vision } from '../core/Vision';
 import type { Cloakroom } from '../hazards/Cloakroom';
 import { StagedClip } from '../hazards/StagedClip';
 import { showTrinkets } from '../shadelessTrinkets';
@@ -96,7 +96,7 @@ export class Chaser {
       beast.still = hasMoved ? 0 : beast.still + delta;
       Object.assign(spot, { x, z });
       const isGone = this.mode === 'defeated' && !this.isDog && this.seconds > 1.3;
-      holder.visible = !isGone && this.vision.sees(x, z, 1.4);
+      holder.visible = !isGone && this.vision.sees(x, z, BODY_ROOM);
       if (!holder.visible) return;
       holder.position.set(x + aside.x, 0, z + aside.z);
       holder.rotation.y = isBiting ? Math.atan2(facingX * BITE_REACH - aside.x, facingZ * BITE_REACH - aside.z) : Math.atan2(facingX, facingZ);

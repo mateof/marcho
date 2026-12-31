@@ -13,8 +13,7 @@ const base = generateLevel('easy', 3);
 
 function handOfQuico(points: Advice['points'], isSure: boolean): Vector3 {
   const level: Level = { ...base, helpers: [{ kind: 'quico', cell: base.exits[0].cell }], advice: [{ helper: 0, from: 0, points, isSure }] };
-  const vision = new Vision(level.size);
-  vision.openWide();
+  const vision = new Vision();
   const helpers = new Helpers(level, new Cloakroom(new MeshBasicMaterial({ map: new DataTexture() })), vision);
   const state = createMatch(level, { players: 1, round: 0 });
   helpers.react({ type: 'advice', player: 0, advice: 0 }, 0);

@@ -1,7 +1,6 @@
 import { Color, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
+import { INK_HEAD, inkUniform } from '../core/ink';
 import { Owned } from '../core/Owned';
-import { VISION_FRAGMENT_HEAD } from '../core/toyMaterial';
-import type { VisionUniforms } from '../core/Vision';
 
 export const DECALS = ['dot', 'stripes', 'paw', 'eye', 'path', 'track', 'rose', 'mat'] as const;
 export type DecalKind = (typeof DECALS)[number];
@@ -37,7 +36,8 @@ void main() {
 }`;
 
 const FRAGMENT = `
-${VISION_FRAGMENT_HEAD}
+${INK_HEAD}
+varying vec3 vPlace;
 uniform float overview;
 uniform float seconds;
 varying vec2 vSpot;
@@ -90,9 +90,7 @@ void main() {
     color = mix(inkColor, mix(vTint * 0.78, vTint, fill(step1)), fill(edge - 0.87));
   }
   float moment = vKind.y < 0.5 ? overview : vKind.y < 1.5 ? 1.0 - overview : 1.0;
-  float away = distance(vPlace.xz, visionCentre);
-  if (away > visionRadius && vKind.y > 0.5) discard;
-  gl_FragColor = vec4(throughVision(color, 0.0), alpha * moment);
+  gl_FragColor = vec4(color, alpha * moment);
   if (gl_FragColor.a < 0.01) discard;
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -102,7 +100,7 @@ export class Decals {
   readonly mesh: InstancedMesh<PlaneGeometry, ShaderMaterial>;
   private readonly owned = new Owned();
 
-  constructor(decals: readonly Decal[], vision: VisionUniforms) {
+  constructor(decals: readonly Decal[]) {
     const geometry = this.owned.keep(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
     const tints = new Float32Array(decals.length * 3);
     const kinds = new Float32Array(decals.length * 2);
@@ -118,7 +116,7 @@ export class Decals {
         uniforms: { overview: { value: 1 }, seconds: { value: 0 } },
       }),
     );
-    Object.assign(material.uniforms, vision);
+    Object.assign(material.uniforms, inkUniform());
     this.mesh = this.owned.keep(new InstancedMesh(geometry, material, Math.max(1, decals.length)));
     this.mesh.count = decals.length;
     const matrix = new Matrix4();

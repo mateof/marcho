@@ -25,6 +25,7 @@ const STICK_REACH = 48;
 export class TouchControls {
   readonly root: HTMLElement;
   readonly use: HTMLElement;
+  onStick: () => void = () => {};
   private readonly zone = element('div', { class: 'touch-zone' });
   private readonly jump: HTMLElement;
   private readonly jumpText = element('span');
@@ -48,6 +49,10 @@ export class TouchControls {
       window.addEventListener(type, (event) => this.lift(event, type === 'pointerup'));
     }
     this.root.addEventListener('contextmenu', (event) => event.preventDefault());
+  }
+
+  get covers(): readonly HTMLElement[] {
+    return [this.stick, this.use, this.jump];
   }
 
   private holdable(node: HTMLElement, action: 'jump' | 'act'): void {
@@ -119,6 +124,7 @@ export class TouchControls {
     this.stick.style.setProperty('--x', `${x - box.left}px`);
     this.stick.style.setProperty('--y', `${y - box.top}px`);
     this.stick.classList.add('held');
+    this.onStick();
   }
 
   private move(event: PointerEvent): void {
@@ -158,8 +164,10 @@ export class TouchControls {
   }
 
   private dropStick(): void {
+    const wasHeld = this.stickPointer !== null;
     this.stickPointer = null;
     this.stick.classList.remove('held');
+    if (wasHeld) this.onStick();
     for (const name of ['--lean', '--dip']) this.stick.style.removeProperty(name);
     this.hub.steer({ x: 0, z: 0 });
   }

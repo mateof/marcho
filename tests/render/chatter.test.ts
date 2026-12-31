@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RoleId } from '../../src/characters/cast';
 import type { BubbleId, Place } from '../../src/i18n/bubbles';
 import type { Helpers } from '../../src/render/actors/Helpers';
+import { CAMERA_TILT, CameraRig } from '../../src/render/CameraRig';
 import { Vision } from '../../src/render/core/Vision';
 import { Bubbles } from '../../src/render/effects/Bubbles';
 import { Chatter } from '../../src/render/effects/Chatter';
@@ -34,8 +35,10 @@ function street(hazards: Partial<Hazard>[], own: RoleId = 'maruxa', helpers: Lev
   Object.assign(state, { tick: 1 });
   const at = { x: centreX(level.size, cell), z: centreZ(level.size, cell) };
   Object.assign(state.players[0], at);
-  const vision = new Vision(level.size);
-  vision.look(at.x, at.z, 10);
+  const vision = new Vision();
+  const rig = new CameraRig();
+  rig.show({ ...at, distance: 30, tilt: CAMERA_TILT });
+  vision.look(rig.camera);
   const actors = helpers.map(() => {
     const holder = new Group();
     holder.position.set(at.x, 0, at.z);

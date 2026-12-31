@@ -58,6 +58,7 @@ export class Hud {
   readonly skip: HTMLButtonElement;
   readonly images: HTMLImageElement[] = [];
   readonly mapArea = element('div', { class: 'hud-map', 'aria-hidden': 'true' });
+  readonly safeArea = element('div', { class: 'hud-safe', 'aria-hidden': 'true' });
   private readonly clock = element('output', { class: 'hud-clock' });
   private readonly seatsRow = element('ul', { class: 'hud-seats' });
   private readonly count = element('strong', { class: 'hud-count', 'aria-hidden': 'true' });
@@ -104,6 +105,7 @@ export class Hud {
       'section',
       { class: 'hud', hidden: true },
       this.mapArea,
+      this.safeArea,
       element('header', { class: 'hud-top' }, this.pause, this.clock, this.seatsRow),
       this.count,
       this.intro,
@@ -113,6 +115,10 @@ export class Hud {
       this.polite,
       this.urgent,
     );
+  }
+
+  get covers(): readonly HTMLElement[] {
+    return [this.pause, this.clock, this.seatsRow, this.bite, this.help, this.notice, this.prompt, this.bag, this.finished];
   }
 
   begin(names: readonly string[]): void {

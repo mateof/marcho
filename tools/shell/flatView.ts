@@ -101,6 +101,8 @@ class FlatView implements GameView {
 
   setFreeArea(): void {}
 
+  setCovered(): void {}
+
   showCharacter(character: string, outfit: Outfit | undefined, area: DOMRect): void {
     this.scene = 'character';
     this.studio ??= new PortraitStudio();

@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, Float32BufferAttribute } from 'three';
+import { BufferGeometry, Color, Float32BufferAttribute, Sphere, Vector3 } from 'three';
 import { type Quarter, quarterAt } from './quarters';
 import { scatter } from './wallLayout';
 
@@ -6,6 +6,7 @@ export const SEA_LEVEL = -0.75;
 export const SHORE = 11;
 const CORNER = 7;
 const STEPS = 184;
+const STRETCH = 23;
 
 const PROFILES: Record<Quarter, readonly (readonly [out: number, y: number, color: number])[]> = {
   corredoira: [[0, 0, 0xcdb988], [1.4, 0, 0x9aa86a], [5, 0.05, 0x8a9e5c], [9, -0.1, 0x7a8f55], [10.6, -0.7, 0x77705a], [12.5, -2, 0x4f5a5a]],
@@ -31,7 +32,7 @@ function outline(half: number, out: number, corner: number, share: number): read
   return [x, z];
 }
 
-export function buildCoast(half: number, seed: number): BufferGeometry {
+export function buildCoast(half: number, seed: number): BufferGeometry[] {
   const rings = PROFILES.praia.length;
   const positions: number[] = [];
   const colors: number[] = [];
@@ -62,5 +63,15 @@ export function buildCoast(half: number, seed: number): BufferGeometry {
   geometry.setAttribute('glow', new Float32BufferAttribute(new Float32Array(positions.length / 3), 1));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
-  return geometry;
+  const steps = Array.from({ length: STEPS / STRETCH }, (_, index) => index * STRETCH);
+  return steps.map((from) => stretchOf(geometry, from * rings, (from + STRETCH + 1) * rings, indices.slice(from * (rings - 1) * 6, (from + STRETCH) * (rings - 1) * 6)));
+}
+
+function stretchOf(coast: BufferGeometry, from: number, to: number, indices: number[]): BufferGeometry {
+  const stretch = new BufferGeometry();
+  for (const name of ['position', 'normal', 'color', 'glow']) stretch.setAttribute(name, coast.getAttribute(name));
+  stretch.setIndex(indices);
+  const place = coast.getAttribute('position');
+  stretch.boundingSphere = new Sphere().setFromPoints(Array.from({ length: to - from }, (_, index) => new Vector3().fromBufferAttribute(place, from + index)));
+  return stretch;
 }
