@@ -107,7 +107,7 @@ export function stepMatch(level: Level, state: MatchState, inputs: readonly Play
   });
   wearOff(state);
   RIDES.meetTurbos(level, state);
-  stepTricks(level, state, asks);
+  stepTricks(level, state, asks, inputs);
   stepMovers(
     level,
     state,

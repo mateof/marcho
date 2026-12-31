@@ -5,6 +5,7 @@ import { nextRandom, type RandomSource } from '../random';
 import { isCarried } from '../setbacks';
 import { cellAt, centreX, centreZ } from '../space';
 import type { Level, MatchState } from '../types';
+import { brokenFloor } from './lines';
 import { BASKETS, ITEMS, TRICK_LIMITS } from './tables';
 import type { Basket, ItemId, Tricks } from './types';
 
@@ -25,8 +26,7 @@ function pickOne(source: RandomSource, cells: readonly number[]): number {
 function takenCells(level: Level): Set<number> {
   return new Set([
     ...level.hazards.flatMap(({ cell, track }) => [cell, ...track]),
-    ...level.drops.flatMap(({ from, to }) => [from, to]),
-    ...level.streams.map(({ cell }) => cell),
+    ...brokenFloor(level),
     ...level.slides.flatMap(({ path }) => path),
     ...level.turbos.map(({ cell }) => cell),
     ...level.helpers.map(({ cell }) => cell),

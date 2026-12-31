@@ -22,7 +22,7 @@ export interface FloorMark {
 }
 
 export const MOST_MARKS = 96;
-const HEIGHT = 0.06;
+export const MARK_HEIGHT = 0.06;
 const PLAIN = new Color(PALETTE.cal);
 const kindIs = (kind: MarkKind): string => `abs(vLook.x - ${MARK_KINDS.indexOf(kind)}.0) < 0.5`;
 
@@ -44,7 +44,7 @@ void main() {
   float s = sin(look.w);
   float c = cos(look.w);
   vec2 turned = vec2(vSpot.x * c + vSpot.y * s, vSpot.y * c - vSpot.x * s);
-  gl_Position = projectionMatrix * viewMatrix * vec4(place.x + turned.x, ${HEIGHT} + lie.x + dot(lie.yz, turned), place.y + turned.y, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * vec4(place.x + turned.x, ${MARK_HEIGHT} + lie.x + dot(lie.yz, turned), place.y + turned.y, 1.0);
 }`;
 
 const FRAGMENT = `

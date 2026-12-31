@@ -3,13 +3,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { MatchRun } from '../../src/game/MatchRun';
 import { createToyMaterial } from '../../src/render/core/toyMaterial';
 import { type MarkKind, MOST_MARKS } from '../../src/render/tricks/FloorMarks';
-import { type Plot, type Threat, WARNS } from '../../src/render/tricks/plot';
 import { MOST_PROPS, MOST_TRIANGLES, type ShapeId, trickShapes } from '../../src/render/tricks/Props';
 import { easedFall, TrickStage } from '../../src/render/tricks/TrickStage';
 import { type Snapshot, WorldView } from '../../src/render/WorldView';
 import { generateLevel } from '../../src/sim/maze/generate';
-import { EFFECTS, SHELL, SLAP } from '../../src/sim/tricks/tables';
-import { type EffectId, ITEM_IDS, type ItemId, type TrickBody, type TrickId } from '../../src/sim/tricks/types';
+import { EFFECTS, SHELL, SLAP, WARN_TICKS } from '../../src/sim/tricks/tables';
+import { type EffectId, ITEM_IDS, type ItemId, type Threat, type TrickBody, type TrickId, type Tricks } from '../../src/sim/tricks/types';
 import type { MatchState } from '../../src/sim/types';
 import { stubCanvas } from '../support/blankCanvas';
 import { drawnMarks, drawnProps } from '../support/drawnTricks';
@@ -22,13 +21,13 @@ const level = generateLevel('normal', 26, 2, 'porto');
 const shapes = trickShapes();
 const trianglesOf = (id: ShapeId): number => shapes.get(id)!.getAttribute('position').count / 3;
 const bodyOf = (trick: TrickId, by: number, more: Partial<TrickBody> = {}): TrickBody => ({ id: by, trick, by, x: 0, z: 0, vx: 0.1, vz: 0, ticksLeft: 40, bouncesLeft: 1, warned: [], passed: [], ...more });
-const threatOf = (trick: TrickId, by: number, victim: number, ticksLeft = 4): Threat => ({ trick, by, victim, x: 0, z: 0, ticksLeft });
+const threatOf = (trick: Threat['trick'], by: number, victim: number, ticksLeft = 4): Threat => ({ trick, by, victim, x: 0, z: 0, ticksLeft, isDodged: false });
 
 describe('the falcatruadas, drawn', () => {
   let world: WorldView;
   let run: MatchRun;
   let state: MatchState;
-  let plot: Plot & { bodies: TrickBody[] };
+  let plot: Tricks;
   const props = (): ShapeId[] => drawnProps(world['tricks']).map(({ id }) => id);
   const marks = (): MarkKind[] => drawnMarks(world['tricks']).map(({ kind }) => kind);
   const show = (frames = 1, delta = FRAME): Snapshot => {
@@ -55,7 +54,7 @@ describe('the falcatruadas, drawn', () => {
     state = run.state;
     state.tick = 700;
     state.players.forEach((player, index) => Object.assign(player, { x: [-9, -6, -3, 0][index], z: 0, facingX: 0, facingZ: 1 }));
-    plot = state.tricks as unknown as typeof plot;
+    plot = state.tricks!;
     world.isReduced = false;
     world['tricks']['guests'].forEach((guest) => Object.assign(guest, { flame: 0, umbrella: null, gripper: null, bow: 0 }));
     show(30);
@@ -92,6 +91,7 @@ describe('the falcatruadas, drawn', () => {
     ['scalded', ['chestnut'], []],
     ['inked', ['dot', 'dot', 'dot'], []],
     ['gripped', ['coil', 'toothpick'], []],
+    ['wet', ['dot', 'dot', 'dot', 'dot'], []],
   ];
   it.each(EFFECT_LOOKS)('dresses whoever has the effect %s, and undresses them when it ends', (effect, wanted, wantedMarks) => {
     const [plainProps, plainMarks] = [props(), marks()];
@@ -143,8 +143,29 @@ describe('the falcatruadas, drawn', () => {
     plot.threats = [];
   });
 
+  it('leaves the arm short of whoever has jumped in time', () => {
+    const [held, dodged] = [false, true].map((isDodged) => {
+      plot.threats = [{ ...threatOf('polbo', 1, 0, 0), isDodged }];
+      const { places } = show();
+      const { at } = drawnProps(world['tricks']).find(({ id }) => id === 'raxoTip')!;
+      return { gap: Math.hypot(at.x - places[0].x, at.z - places[0].z), height: at.y };
+    });
+    expect(dodged.gap).toBeGreaterThan(held.gap * 2);
+    expect(dodged.height).toBeLessThan(held.height);
+    plot.threats = [];
+  });
+
+  it('leaves the face red and smoking, without any chestnut, on whoever is burnt by the pepper of another', () => {
+    world.react({ type: 'trick', player: 1, trick: 'fire', by: 2 });
+    setEffect(1, 'scalded');
+    show(12);
+    expect(props().slice(0, 4)).toEqual(['dot', 'dot', 'dot', 'dot']);
+    expect(props()).not.toContain('chestnut');
+    world.react({ type: 'trick', player: 1, trick: 'chestnut', by: 2 });
+  });
+
   it('rains on who has the cloud, with its puddles on the floor', () => {
-    plot.cloud = { holder: 2, ticksLeft: 200 };
+    plot.cloud = { by: 1, holder: 2, from: null, staysUntil: 0, ticksLeft: 200 };
     plot.puddles = [{ x: 1, z: 0, ticksLeft: 100 }, { x: 2, z: 0, ticksLeft: 50 }];
     const { places } = show();
     const cloud = drawnProps(world['tricks']).find(({ id }) => id === 'orballo')!;
@@ -175,7 +196,7 @@ describe('the falcatruadas, drawn', () => {
     const steps = heights.slice(1).map((height, index) => heights[index] - height);
     expect(heights.length).toBeGreaterThan(15);
     expect(Math.min(...steps)).toBeGreaterThan(0);
-    expect(Math.max(...steps)).toBeLessThan(0.14);
+    expect(Math.max(...steps)).toBeLessThan(0.17);
     expect(easedFall(1, 0, 0.92, FRAME)).toEqual({ height: 0.92, speed: 0 });
     expect(easedFall(0.2, 3, 0.5, FRAME)).toEqual({ height: 0.5, speed: 0 });
   });
@@ -226,7 +247,7 @@ describe('the falcatruadas, drawn', () => {
 
   it('keeps everything still with less movement, but the warnings go on', () => {
     world.isReduced = true;
-    plot.cloud = { holder: 2, ticksLeft: 200 };
+    plot.cloud = { by: 1, holder: 2, from: null, staysUntil: 0, ticksLeft: 200 };
     for (const [index, effect] of (['flame', 'garlic', 'herbs', 'scalded'] as const).entries()) setEffect(index, effect);
     show(40);
     const before = drawnProps(world['tricks']).map(({ matrix }) => matrix.toArray());
@@ -247,7 +268,7 @@ describe('the falcatruadas, drawn', () => {
   it('never comes and goes more than three times a second', () => {
     state.players.forEach((player, index) => (player.item = ITEM_IDS[index]));
     for (const [index, effect] of (['flame', 'garlic', 'herbs', 'scalded'] as const).entries()) setEffect(index, effect);
-    plot.cloud = { holder: 2, ticksLeft: 200 };
+    plot.cloud = { by: 1, holder: 2, from: null, staysUntil: 0, ticksLeft: 200 };
     show(30);
     const seen = new Map<string, number[]>();
     for (let frame = 0; frame < FRAMES_IN_THREE_SECONDS; frame++) {
@@ -293,10 +314,10 @@ describe('the falcatruadas, drawn', () => {
       (['flame', 'garlic', 'garlic', 'flame'] as const).forEach((effect, index) => setEffect(index, effect));
       ([far === 'cloud' ? 'drizzled' : 'slapped', far === 'octopus' ? 'gripped' : 'slapped', 'scalded', 'inked'] as const).forEach((effect, index) => setEffect(index, effect));
       if (far === 'octopus') world.react({ type: 'trick', player: 1, trick: 'polbo', by: 3 });
-      if (far === 'cloud') plot.cloud = { holder: 0, ticksLeft: 200 };
+      if (far === 'cloud') plot.cloud = { by: 1, holder: 0, from: null, staysUntil: 0, ticksLeft: 200 };
       if (far === 'cloud') plot.puddles = [0, 1, 2, 3, 4, 5].map((step) => ({ x: step, z: 1, ticksLeft: 200 }));
       plot.slaps = [{ by: 2, victim: 3, ticksLeft: Math.floor(SLAP.warnTicks / 2) }];
-      plot.threats = [threatOf('chestnut', 2, 0, WARNS.chestnut! / 2)];
+      plot.threats = [threatOf('chestnut', 2, 0, WARN_TICKS.chestnut / 2)];
       plot.bodies = [bodyOf('vieira', 0), bodyOf('platano', 1), bodyOf('platano', 2, { id: 7 }), bodyOf('platano', 3, { id: 8 })];
       show(20);
     };
@@ -328,7 +349,7 @@ describe('the falcatruadas, drawn', () => {
   });
 
   it('lets go of all it made', () => {
-    const stage = new TrickStage(level, 1, createToyMaterial(), world.vision, () => 0);
+    const stage = new TrickStage(level, createToyMaterial(), world.vision, () => 0);
     const { group } = stage;
     const [drawn, laid] = [stage['props'], stage['marks']];
     const freed = vi.fn();

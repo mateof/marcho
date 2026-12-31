@@ -5,6 +5,8 @@ import type { Side } from '../maze/grid';
 import { seeTricks, type SeenTricks } from './tricks';
 import type { ChaserKind, ChaserMode, Drop, Exit, Hazard, Level, MatchState, PlayerState, Stream } from '../types';
 
+const SEEN_THROUGH_INK = 0.45;
+
 export interface SeenCell {
   cell: number;
   passages: number;
@@ -72,7 +74,8 @@ export function briefingOf(level: Level): Briefing {
 }
 
 export function visionRadiusOf(level: Level, player: PlayerState): number {
-  return player.lookoutTicks > 0 ? LOOKOUT.viewCells * MAZE.cell : RULES[level.difficulty].visionRadius;
+  const radius = player.lookoutTicks > 0 ? LOOKOUT.viewCells * MAZE.cell : RULES[level.difficulty].visionRadius;
+  return player.effects.inked > 0 ? radius * SEEN_THROUGH_INK : radius;
 }
 
 export function isInSight(level: Level, player: PlayerState, x: number, z: number): boolean {

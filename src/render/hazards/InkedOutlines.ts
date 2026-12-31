@@ -1,4 +1,5 @@
 import { Color, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
+import type { MatchState } from '../../sim/types';
 import { INK_HEAD, inkUniform } from '../core/ink';
 import { Owned } from '../core/Owned';
 import { PALETTE } from '../core/palette';
@@ -13,6 +14,10 @@ export interface Outline {
   width: number;
   depth: number;
   lie: Lie;
+}
+
+export function isInked({ players, tricks }: MatchState, index: number): boolean {
+  return players[index].effects.inked > 0 || (tricks?.threats ?? []).some(({ trick, victim }) => trick === 'tinta' && victim === index);
 }
 
 const VERTEX = `

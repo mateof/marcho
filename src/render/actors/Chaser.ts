@@ -4,6 +4,7 @@ import { mixPoses, type Pose } from '../../characters/animation/pose';
 import { clipsOf, lookOf, type RoleId, trinketsOf } from '../../characters/cast';
 import type { CharacterModel } from '../../characters/CharacterModel';
 import { TrinketModels } from '../../characters/TrinketModels';
+import { GARLIC } from '../../sim/tricks/tables';
 import { CHASER, TICK_RATE } from '../../sim/tuning';
 import type { ChaserMode, Level, MatchState, PackMember, SimEvent } from '../../sim/types';
 import { BODY_ROOM, type Vision } from '../core/Vision';
@@ -12,7 +13,6 @@ import { StagedClip } from '../hazards/StagedClip';
 import { guiseOf } from '../maps';
 import { CLIFF, type GroundAt, groundOf } from '../maze/ground';
 import { showTrinkets } from '../shadelessTrinkets';
-import { GARLIC_REACH } from '../tricks/plot';
 
 export const CHASER_SIZE = 1.35;
 const STILL_AFTER = 0.12;
@@ -104,7 +104,7 @@ export class Chaser {
     if (this.mode !== 'returning') this.hasTrophy = false;
     this.seconds += delta;
     const ease = Math.min(1, delta * 7);
-    const smells = players.some(({ x, z, effects }) => effects.garlic > 0 && Math.hypot(x - chaser.x, z - chaser.z) < GARLIC_REACH + SMELLS_BEYOND);
+    const smells = players.some(({ x, z, effects }) => effects.garlic > 0 && Math.hypot(x - chaser.x, z - chaser.z) < GARLIC.keepsAway + SMELLS_BEYOND);
     this.covering = Math.min(1, Math.max(0, this.covering + (smells ? delta : -delta) / COVER_SECONDS));
     this.beasts.forEach((beast, index) => {
       const { role, holder, staged, trinkets, aside, spot } = beast;

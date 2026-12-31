@@ -3,7 +3,7 @@ import { Shell } from '../../src/shell/Shell';
 import { MESSAGES } from '../../src/i18n/messages';
 import { stepMatch } from '../../src/sim/match';
 import { centreX, centreZ } from '../../src/sim/space';
-import { atTheFair } from '../../src/sim/tricks';
+import { fairOf } from '../../src/sim/tricks/fair';
 import { GULLS, TICK_RATE } from '../../src/sim/tuning';
 import { DIFFICULTIES, type SimEvent } from '../../src/sim/types';
 import { type KeyValueStore, ProfileStore } from '../../src/storage/profile';
@@ -603,7 +603,7 @@ describe('Shell', () => {
   it('shows what is at the fair while loading, and what it does in the pause, but not without items', async () => {
     store.takeRound('easy');
     press('.home .primary');
-    const wares = [...atTheFair(view.setups[0])];
+    const wares = [...fairOf(view.setups[0])];
     expect(wares.length).toBeGreaterThan(0);
     const names = (selector: string): string[] => overlay.querySelectorAll(`${selector} li b`).map(({ textContent }) => textContent);
     expect(isShown('.loading .fair')).toBe(true);
@@ -634,6 +634,29 @@ describe('Shell', () => {
     toggle('items');
     key('Escape');
     expect(card()).toContain('0:20.0');
+  });
+
+  it('keeps apart also the times of a race with slaps and no items', async () => {
+    store.profile.settings.items = false;
+    store.profile.settings.slaps = true;
+    await race();
+    getOut(0, 1800);
+    expect(store.profile.records.easy).toBeNull();
+    expect(store.profile.trickRecords.porto?.easy).toBe(30);
+  });
+
+  it('keeps the time by the rules the race began with, whatever is changed in the pause', async () => {
+    await race();
+    key('KeyP');
+    press('.dialog-actions .secondary', 3);
+    toggle('items');
+    expect(store.profile.settings.items).toBe(false);
+    key('Escape');
+    key('Escape');
+    expect(screen()).toBe('playing');
+    getOut(0, 1800);
+    expect(store.profile.records.easy).toBeNull();
+    expect(store.profile.trickRecords.porto?.easy).toBe(30);
   });
 
   it('explains each item the first time it comes out of a basket, and later only names it', async () => {

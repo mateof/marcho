@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isExposed, shieldLeft } from '../../../src/sim/setbacks';
 import { paceOf } from '../../../src/sim/neighbours';
 import { grant } from '../../../src/sim/tricks/effects';
 import { EFFECTS } from '../../../src/sim/tricks/tables';
@@ -63,13 +64,16 @@ describe('an effect', () => {
     expect(EFFECT_IDS.filter((id) => player.effects[id] > 0)).toEqual(['umbrella', 'herbs', 'slapped']);
   });
 
-  it('of the flame protects as the shield does, and never shortens a longer one', () => {
+  it('of the flame protects while it lasts, and does not shorten another shield', () => {
     const [player] = trickArena(1).state.players;
     grant(player, 'flame');
-    expect(player.shieldTicks).toBe(180);
+    expect(shieldLeft(player)).toBe(180);
+    expect(isExposed(player)).toBe(false);
+    player.effects.flame = 0;
+    expect(isExposed(player)).toBe(true);
     player.shieldTicks = 500;
     grant(player, 'flame');
-    expect(player.shieldTicks).toBe(500);
+    expect(shieldLeft(player)).toBe(500);
   });
 
   it.each(HELPLESS)('of %s takes the controls away until it ends', (effect) => {

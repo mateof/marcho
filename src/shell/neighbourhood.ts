@@ -6,6 +6,7 @@ import { neighbour, SIDES } from '../sim/maze/grid';
 import { cellAt, centreX, centreZ } from '../sim/space';
 import { isItemReady } from '../sim/tricks';
 import { slapTargetOf } from '../sim/tricks/slaps';
+import { throwTargetOf } from '../sim/tricks/throws';
 import type { ItemId } from '../sim/tricks/types';
 import { DOGS, GULLS, PIPER, TICK_RATE } from '../sim/tuning';
 import type { Carried, Hazard, Level, MatchState, PlayerState } from '../sim/types';
@@ -62,7 +63,8 @@ export function meaningOfUse(level: Level, state: MatchState, player: PlayerStat
   if (player.armed && state.chaser.mode !== 'defeated' && isWithinThrow(player, state.chaser)) return 'throw';
   const seat = state.players.indexOf(player);
   if (slapTargetOf(level, state, seat) !== null) return 'slap';
-  if (player.item !== null) return isItemReady(state, seat) ? player.item : 'itemWaits';
+  if (throwTargetOf(level, state, seat) !== null) return 'throw';
+  if (player.item !== null) return isItemReady(level, state, seat) ? player.item : 'itemWaits';
   return 'gesture';
 }
 

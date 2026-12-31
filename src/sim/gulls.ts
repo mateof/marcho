@@ -36,7 +36,7 @@ export function landsAfter(level: Level): number {
   return GULLS.fixedTicks[level.difficulty] + GULLS.fallTicks;
 }
 
-function whereItWouldBe(level: Level, { x, z, vx, vz }: PlayerState, ticks: number): { x: number; z: number } {
+export function whereItWouldBe(level: Level, { x, z, vx, vz }: PlayerState, ticks: number): { x: number; z: number } {
   let spot = { x, z };
   for (let tick = 0; tick < ticks; tick++) {
     const next = { x: spot.x + vx, z: spot.z + vz };
@@ -69,7 +69,7 @@ export function isFairGame(level: Level, state: MatchState, index: number): bool
   const { chaser } = state;
   const isHunted = chaser.target === index && (chaser.mode === 'warning' || chaser.mode === 'chasing');
   const isLookingOut = player.stillTicks > 0 || player.lookoutTicks > 0;
-  if (!isExposed(player) || player.bittenTicks > 0 || isHarmed(player) || isHunted || isLookingOut) return false;
+  if (!isExposed(player) || player.guardTicks > 0 || player.bittenTicks > 0 || isHarmed(player) || isHunted || isLookingOut) return false;
   return !isInTruce(state, player.x, player.z) && isClearOfHazards(level, state, player.x, player.z);
 }
 

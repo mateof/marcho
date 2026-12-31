@@ -1,6 +1,6 @@
 import { TICK_RATE } from '../tuning';
 import type { MapId } from '../types';
-import type { EffectId, ItemId, TrickId } from './types';
+import type { EffectId, ItemId, Threat, TrickId } from './types';
 
 export interface Effect {
   ticks: number;
@@ -8,15 +8,14 @@ export interface Effect {
   grip: number;
   turn: 'gift' | 'harm' | null;
   isHelpless: boolean;
-  shields: boolean;
 }
 
-const PLAIN: Effect = { ticks: 0, pace: 1, grip: 1, turn: null, isHelpless: false, shields: false };
+const PLAIN: Effect = { ticks: 0, pace: 1, grip: 1, turn: null, isHelpless: false };
 const GIFT: Effect = { ...PLAIN, turn: 'gift' };
 const HARM: Effect = { ...PLAIN, turn: 'harm' };
 
 export const EFFECTS: Record<EffectId, Effect> = {
-  flame: { ...GIFT, ticks: 180, shields: true },
+  flame: { ...GIFT, ticks: 180 },
   umbrella: { ...PLAIN, ticks: 720 },
   garlic: { ...GIFT, ticks: 360 },
   herbs: { ...GIFT, ticks: 180, pace: 1.5 },
@@ -32,6 +31,7 @@ export const EFFECTS: Record<EffectId, Effect> = {
   winded: { ...PLAIN, ticks: 24, pace: 0.8 },
   grazed: { ...PLAIN, ticks: 18, pace: 0.7 },
   bumped: { ...PLAIN, ticks: 30, pace: 0.6 },
+  wet: { ...PLAIN, ticks: 2, grip: 1 / 3 },
 };
 
 export interface Trick {
@@ -109,8 +109,8 @@ export const BASKETS = {
 
 export const SLAP = {
   startReach: 1.4,
-  landReach: 1.8,
-  warnTicks: 12,
+  landReach: 2,
+  warnTicks: 21,
   againTicks: 360,
 };
 
@@ -121,4 +121,65 @@ export const SHELL = {
   bounces: 3,
   ticks: 180,
   warnReach: 9,
+  spinTicks: 20,
+};
+
+export const WARN_TICKS: Record<Threat['trick'], number> = {
+  chestnut: 36,
+  loaf: 36,
+  fire: 30,
+  orballo: 48,
+  tinta: 48,
+  polbo: 30,
+};
+
+export const RING = {
+  radius: 0.65,
+};
+
+export const PEEL = {
+  behind: 0.8,
+  reach: 0.5,
+  ticks: 1200,
+  mostOwn: 2,
+  most: 6,
+};
+
+export const PEPPER = {
+  hotShare: 1 / 3,
+};
+
+export const FIRE = {
+  ticks: 60,
+  reach: 3,
+  halfWidth: 0.9,
+};
+
+export const SWAY = {
+  width: 0.7,
+  ticks: 72,
+};
+
+export const GARLIC = {
+  keepsAway: 4,
+};
+
+export const ARM = {
+  reach: 7,
+  landReach: 8,
+  shakesToFree: 2,
+  leastTicks: 24,
+};
+
+export const INK = {
+  shakenTicks: 18,
+  mostShakes: 5,
+};
+
+export const CLOUD = {
+  passReach: 1.2,
+  returnTicks: 60,
+  puddleTicks: 240,
+  puddleRadius: 0.9,
+  puddleGap: 1.4,
 };

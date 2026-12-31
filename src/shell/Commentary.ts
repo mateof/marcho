@@ -32,6 +32,10 @@ const TRICK_NAMES: Record<Exclude<TrickId, 'slap'>, keyof Messages> = {
   tinta: 'tinta',
   polbo: 'polbo',
 };
+const USED: Partial<Record<ItemId, keyof Messages>> = { queimada: 'queimadaOn', allo: 'alloOn', herbas: 'herbasOn' };
+const WARNED: Partial<Record<TrickId, keyof Messages>> = { vieira: 'vieiraWarns', tinta: 'tintaWarns', polbo: 'polboWarns', orballo: 'orballo' };
+const LANDED: Partial<Record<TrickId, keyof Messages>> = { chestnut: 'scalded', loaf: 'scalded', fire: 'scalded', platano: 'platanoHit', polbo: 'polboHit' };
+const FIRE_SEEN = 6;
 const GROUND_HINTS: Record<GroundAhead, keyof Messages> = { drop: 'dropAhead', uphill: 'uphillAhead', leap: 'streamAhead' };
 const ARROWS = ['→', '↓', '←', '↑'];
 
@@ -136,9 +140,15 @@ export class Commentary {
       case 'basket':
         return { text: messages[event.item], tone: 'good' };
       case 'itemUsed':
-        return event.item === 'queimada' ? { text: messages.queimadaOn, tone: 'good' } : null;
+        return USED[event.item] ? { text: messages[USED[event.item]!], tone: 'good' } : null;
+      case 'pepperBurns':
+        return { text: messages.pementoHot, tone: 'good' };
+      case 'umbrellaFlips':
+        return { text: messages.paraugasFlips, tone: 'good' };
+      case 'cloudPasses':
+        return { text: messages.orballoHit, detail: messages.orballoPass, tone: 'alert' };
       case 'trickWarns':
-        return event.trick === 'vieira' ? { text: messages.vieiraWarns, tone: 'alert' } : null;
+        return WARNED[event.trick] ? { text: messages[WARNED[event.trick]!], detail: event.by === PLAYER ? undefined : this.nameOf(event.by), tone: 'alert' } : null;
       case 'trick':
         return this.readTrick(event);
       case 'trickMisses':
@@ -163,7 +173,9 @@ export class Commentary {
     const { messages } = this;
     if (trick === 'slap') return { text: messages.gotSlapped, detail: this.nameOf(by), tone: 'alert' };
     const name = messages[TRICK_NAMES[trick]];
-    return { text: by === PLAYER ? name : fill(messages.hitBy, { name: this.nameOf(by), trick: name }), tone: 'alert' };
+    if (trick === 'orballo') return { text: messages.orballoHit, detail: messages.orballoPass, tone: 'alert' };
+    const blame = by === PLAYER ? name : fill(messages.hitBy, { name: this.nameOf(by), trick: name });
+    return LANDED[trick] ? { text: messages[LANDED[trick]!], detail: blame, tone: 'alert' } : { text: blame, tone: 'alert' };
   }
 
   private isCloseShave({ players: [player], gulls: [gull], chaser }: MatchState): boolean {
@@ -173,6 +185,12 @@ export class Commentary {
 
   private readRival(event: Extract<SimEvent, { player: number }>, state: MatchState): Notice | null {
     if (event.type === 'truceStarts') return { text: this.messages.truce, tone: 'good' };
+    if (event.type === 'cloudPasses' && event.from === PLAYER) return { text: this.messages.gullMissed, detail: this.messages.orballo, tone: 'good', yieldsToAlerts: true };
+    if (event.type === 'pepperBurns') {
+      const [me, rival] = [state.players[PLAYER], state.players[event.player]];
+      const isNear = me.mode === 'running' && lengthOf(me.x - rival.x, me.z - rival.z) < FIRE_SEEN;
+      return isNear ? { text: this.messages.pementoHot, detail: this.nameOf(event.player), tone: 'alert' } : null;
+    }
     if (event.type !== 'finish') return null;
     const isFirst = !this.someoneIsOut;
     this.someoneIsOut = true;

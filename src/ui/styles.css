@@ -1791,6 +1791,22 @@ kbd svg {
   display: block;
 }
 
+.hud-ail {
+  position: absolute;
+  top: -10px;
+  left: -8px;
+  width: 24px;
+  height: 24px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--lime);
+}
+
+.hud-ail > svg {
+  width: 100%;
+  height: 100%;
+}
+
 .hud-seat > svg:not(.seat-mark) {
   position: absolute;
   top: 100%;
@@ -2622,6 +2638,16 @@ kbd svg {
 
   .hud-intro p {
     display: none;
+  }
+}
+
+@container overlay (orientation: portrait) and (height < 600px) {
+  .loading-map span {
+    display: none;
+  }
+
+  .loading h2 {
+    font-size: 1.05rem;
   }
 }
 

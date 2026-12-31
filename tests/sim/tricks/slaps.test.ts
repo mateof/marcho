@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { grant } from '../../../src/sim/tricks/effects';
 import { slapTargetOf } from '../../../src/sim/tricks/slaps';
 import { SLAP } from '../../../src/sim/tricks/tables';
 import { PLAYER } from '../../../src/sim/tuning';
@@ -22,7 +23,7 @@ function facing(gap: number, players = 2): TrickArena {
 const of = (events: readonly SimEvent[], type: SimEvent['type']): SimEvent[] => events.filter((event) => event.type === type);
 
 describe('a slap', () => {
-  it('warns two tenths before landing, makes the victim lose half a step and costs the slapper something too', () => {
+  it('warns a third of a second before landing, enough for a person to jump,, makes the victim lose half a step and costs the slapper something too', () => {
     const { state, run } = facing(1);
     expect(run([ACTING, STILL], 1)).toEqual([{ type: 'trickWarns', player: 1, trick: 'slap', by: 0 }]);
     expect(run([STILL, STILL], SLAP.warnTicks - 1)).toEqual([]);
@@ -107,11 +108,29 @@ describe('a slap', () => {
     expect(state.tick - landedAt).toBe(480);
   });
 
+  it('costs nothing, not even the wait, when the victim gets somewhere safe during the warning', () => {
+    const { level, state, run, placeAt } = facing(1);
+    run([ACTING, STILL], 1);
+    placeAt(0, level.exits[0].path.length - 4);
+    placeAt(1, level.exits[0].path.length - 4, 1);
+    expect(run([STILL, STILL], SLAP.warnTicks)).toEqual([]);
+    expect(state.players[0].effects.winded).toBe(0);
+    expect(state.tricks!.slapReadyAt[0]).toBeLessThanOrEqual(state.tick);
+  });
+
   it('comes to nothing if the slapper is stunned before', () => {
     const { state, run } = facing(1);
     run([ACTING, STILL], 1);
     Object.assign(state.players[0], { mode: 'stunned', modeTicks: 40 });
     expect(of(run([STILL, STILL], 30), 'trick')).toEqual([]);
+    expect(state.tricks!.slaps).toEqual([]);
+  });
+
+  it.each(['slipping', 'seated', 'gripped'] as const)('comes to nothing if the slapper is left helpless before: %s', (effect) => {
+    const { state, run } = facing(1);
+    run([ACTING, STILL], 1);
+    grant(state.players[0], effect);
+    expect(of(run([STILL, STILL], SLAP.warnTicks), 'trick')).toEqual([]);
     expect(state.tricks!.slaps).toEqual([]);
   });
 

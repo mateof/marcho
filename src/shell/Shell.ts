@@ -20,7 +20,7 @@ import { PLAYABLE_MAPS } from '../sim/maps';
 import { distancesFrom } from '../sim/maze/distances';
 import { lengthOf } from '../sim/math';
 import { cellAt, centreX, centreZ } from '../sim/space';
-import { atTheFair } from '../sim/tricks';
+import { fairOf } from '../sim/tricks/fair';
 import { BASKETS } from '../sim/tricks/tables';
 import type { ItemId } from '../sim/tricks/types';
 import { TICK_RATE } from '../sim/tuning';
@@ -419,7 +419,7 @@ export class Shell {
   }
 
   private fairOf(setup: MatchSetup): ItemId[] {
-    return setup.rules.items ? atTheFair(setup) : [];
+    return setup.rules.items ? fairOf(setup) : [];
   }
 
   private begin(): void {

@@ -38,12 +38,16 @@ export function gripOf({ effects }: Pick<PlayerState, 'effects'>): number {
 }
 
 export function grant(player: PlayerState, id: EffectId): void {
-  const { ticks, turn, shields } = EFFECTS[id];
+  const { ticks, turn } = EFFECTS[id];
   if (turn !== null) {
     for (const other of EFFECT_IDS) if (EFFECTS[other].turn === turn) player.effects[other] = 0;
   }
   player.effects[id] = ticks;
-  if (shields) player.shieldTicks = Math.max(player.shieldTicks, ticks);
+}
+
+export function endEffect(state: MatchState, index: number, effect: EffectId): void {
+  state.players[index].effects[effect] = 0;
+  state.events.push({ type: 'effectEnds', player: index, effect });
 }
 
 export function wearOff(state: MatchState): void {
@@ -51,8 +55,8 @@ export function wearOff(state: MatchState): void {
     if (player.guardTicks > 0) player.guardTicks -= 1;
     for (const effect of EFFECT_IDS) {
       if (player.effects[effect] === 0) continue;
-      player.effects[effect] -= 1;
-      if (player.effects[effect] === 0) state.events.push({ type: 'effectEnds', player: index, effect });
+      if (player.effects[effect] === 1) endEffect(state, index, effect);
+      else player.effects[effect] -= 1;
     }
   });
 }

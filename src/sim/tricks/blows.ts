@@ -1,16 +1,19 @@
 import { mechanicOf } from '../hazards';
 import { stepsTo } from '../maze/distances';
 import { nextRandom } from '../random';
+import { placeInStream } from '../ground';
 import { isExposed, placeInHazard } from '../setbacks';
 import { cellAt } from '../space';
 import type { Level, MatchState, PlayerState } from '../types';
 import { grant, isHarmed } from './effects';
+import { STREAM } from '../tuning';
 import { TRICK_LIMITS, TRICKS } from './tables';
 import type { Blow, TrickId, Tricks, Verdict } from './types';
 
-const PLACES = 4;
+const TICK_SEED = 86028121;
+const PLACE_SEED = 49979687;
 
-function isNearAnExit(level: Level, cell: number): boolean {
+export function isNearAnExit(level: Level, cell: number): boolean {
   const ends = level.exits.map((exit) => exit.cell);
   return stepsTo({ size: level.size, open: level.passages }, ends)[cell] <= TRICK_LIMITS.cellsFromExit;
 }
@@ -22,11 +25,15 @@ function isAmongHazards(level: Level, { x, z }: PlayerState, cell: number): bool
   });
 }
 
+function isOverWater(level: Level, { x, z }: PlayerState, cell: number): boolean {
+  return level.streams.some((stream) => stream.kind === 'leap' && stream.cell === cell && Math.abs(placeInStream(level, stream, x, z).along) < STREAM.reach);
+}
+
 export function isFairVictim(level: Level, state: MatchState, index: number): boolean {
   const player = state.players[index];
   if (state.tick < TRICK_LIMITS.calmTicks || !isExposed(player) || player.bittenTicks > 0) return false;
   const cell = cellAt(level.size, player.x, player.z);
-  return cell >= 0 && !isAmongHazards(level, player, cell) && !isNearAnExit(level, cell);
+  return cell >= 0 && !isAmongHazards(level, player, cell) && !isOverWater(level, player, cell) && !isNearAnExit(level, cell);
 }
 
 function hasHadEnough(state: MatchState, { hits }: Tricks, victim: number, trick: TrickId): boolean {
@@ -77,25 +84,30 @@ function apply(state: MatchState, { hits }: Tricks, { victim, by, trick }: Blow,
 }
 
 export function turnOf(state: MatchState, { seed }: Tricks, index: number): number {
-  const first = Math.floor(nextRandom({ seed: seed + state.tick }) * PLACES);
-  return (state.players[index].place + first) % PLACES;
+  const { place } = state.players[index];
+  return nextRandom({ seed: seed ^ Math.imul(state.tick + 1, TICK_SEED) ^ Math.imul(place + 1, PLACE_SEED) });
 }
 
 export function landBlows(level: Level, state: MatchState, tricks: Tricks, blows: readonly Blow[]): Verdict[] {
-  const isBefore = (a: Blow, b: Blow): boolean =>
-    a.distance === b.distance ? turnOf(state, tricks, a.by) < turnOf(state, tricks, b.by) : a.distance < b.distance;
-  const judged = blows.map((blow) => judge(level, state, tricks, blow));
-  const verdicts = blows.map((blow, index): Verdict => {
-    const isLanding = judged[index] === 'hit' || judged[index] === 'umbrella';
-    const isBeaten = blows.some(
-      (other, rival) =>
-        rival !== index &&
-        other.victim === blow.victim &&
-        (judged[rival] === 'hit' || judged[rival] === 'umbrella') &&
-        (isBefore(other, blow) || (!isBefore(blow, other) && rival < index)),
-    );
-    return isLanding && isBeaten ? 'spared' : judged[index];
+  const turns = state.players.map((_, index) => turnOf(state, tricks, index));
+  const verdicts = blows.map((blow) => judge(level, state, tricks, blow));
+  const landing = blows
+    .map((blow, index) => ({ ...blow, index }))
+    .filter(({ index }) => verdicts[index] === 'hit' || verdicts[index] === 'umbrella')
+    .sort((a, b) => a.distance - b.distance || turns[a.by] - turns[b.by] || turns[a.victim] - turns[b.victim]);
+  const beaten = new Set<number>();
+  const spent = new Set<number>();
+  for (const { index, victim, body } of landing) {
+    if (beaten.has(victim) || (body !== undefined && spent.has(body))) {
+      verdicts[index] = 'spared';
+      continue;
+    }
+    beaten.add(victim);
+    if (body !== undefined) spent.add(body);
+  }
+  blows.forEach((blow, index) => {
+    apply(state, tricks, blow, verdicts[index]);
+    blow.settle?.(verdicts[index]);
   });
-  blows.forEach((blow, index) => apply(state, tricks, blow, verdicts[index]));
   return verdicts;
 }

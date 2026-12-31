@@ -3,6 +3,7 @@ import { createCharacterMaterial } from '../characters/characterMaterial';
 import { lengthOf } from '../sim/math';
 import { centreX, centreZ } from '../sim/space';
 import { LOOKOUT, MATCH, MAZE, RELIEF, RULES } from '../sim/tuning';
+import { isComingAt } from '../sim/tricks/shells';
 import type { TrickBody } from '../sim/tricks/types';
 import type { Gull, Level, MatchState, Mover, PackMember, SimEvent } from '../sim/types';
 import { Chaser } from './actors/Chaser';
@@ -20,6 +21,7 @@ import type { Speech } from './effects/Bubbles';
 import { Chatter } from './effects/Chatter';
 import { type EdgeMark, EdgeMarks } from './effects/EdgeMarks';
 import { GroundEffects } from './effects/GroundEffects';
+import { InkLayer } from './effects/InkLayer';
 import { markPixels, OwnMark } from './effects/OwnMark';
 import { PaintTracks } from './effects/PaintTracks';
 import { CONFETTI, CREAM, DUST, KNOCK, Particles, SPLASH, WOOL } from './effects/Particles';
@@ -28,6 +30,7 @@ import { Vignette } from './effects/Vignette';
 import { Cloakroom } from './hazards/Cloakroom';
 import { isOnTheRoad, MOVER_HEARD, poseOfHazard } from './hazards/clock';
 import { HazardStage } from './hazards/HazardStage';
+import { isInked } from './hazards/InkedOutlines';
 import { journeyAt, shotAt } from './journey';
 import { isAiming } from './lambona/flight';
 import { RING } from './lambona/FallMarks';
@@ -50,7 +53,6 @@ import type { Standing } from './maze/WallLowering';
 import { layWalls } from './maze/wallLayout';
 import { WallView } from './maze/WallView';
 import { zoneAt } from './maze/zones';
-import { isInked } from './tricks/plot';
 import { TrickStage } from './tricks/TrickStage';
 
 const SUN_FROM = new Vector3(-0.62, 1, 0.5).normalize();
@@ -147,6 +149,7 @@ export class WorldView {
   private readonly rides: RideStage;
   private readonly edges = new EdgeMarks();
   private readonly vignette = new Vignette();
+  private readonly ink = new InkLayer();
   private readonly veil: Mesh<PlaneGeometry, ShaderMaterial>;
   private readonly level: Level;
   private readonly look: MapLook;
@@ -209,7 +212,7 @@ export class WorldView {
     this.chaser = new Chaser(level, cloakroom, this.vision);
     this.helpers = new Helpers(level, cloakroom, this.vision);
     this.pickups = new Pickups(level, entrants.length, toy, this.vision);
-    this.tricks = new TrickStage(level, entrants.length, toy, this.vision, groundAt);
+    this.tricks = new TrickStage(level, toy, this.vision, groundAt);
     this.rides = new RideStage(groundAt);
     this.particles = new Particles(toy);
     this.chatter = new Chatter(level, entrants[0].role, this.vision, this.helpers, speech);
@@ -225,7 +228,7 @@ export class WorldView {
     if (this.relief) this.scene.add(this.relief.group);
     this.scene.add(
       ...coast, ...landmarks, this.sea.mesh, this.gulls.mesh, this.lambonas.group, this.floor.mesh, this.walls.group, this.signpost.group, this.exits.group, this.decals.mesh, this.guide.mesh, this.hazards.group, this.threads.mesh,
-      this.players.group, this.chaser.group, this.helpers.group, this.pickups.group, this.particles.mesh, this.chatter.group, this.groundEffects.group, this.tricks.group, this.rides.group, this.vignette.mesh, this.edges.mesh, this.veil,
+      this.players.group, this.chaser.group, this.helpers.group, this.pickups.group, this.particles.mesh, this.chatter.group, this.groundEffects.group, this.tricks.group, this.rides.group, this.vignette.mesh, this.ink.mesh, this.edges.mesh, this.veil,
     );
   }
 
@@ -343,6 +346,8 @@ export class WorldView {
     this.gulls.mesh.visible = !isOverview;
     this.gulls.update(this.isReduced ? 0 : this.seconds);
     this.edges.update(me, this.rig, isOverview || this.showcaseRadius !== null ? [] : this.marks(snapshot));
+    this.ink.isStill = this.isReduced;
+    this.ink.update(state, this.above(me, 0), this.rig, delta);
     this.vignette.share = this.showcaseRadius === null ? easeJourney(journey.descent) : 0;
     this.veil.visible = journey.fade > 0;
     this.veil.material.uniforms.share.value = journey.fade;
@@ -414,7 +419,7 @@ export class WorldView {
     this.hasFarShadow = isFar;
   }
 
-  private marks({ state, chaser, movers, gulls, places: [me] }: Snapshot): EdgeMark[] {
+  private marks({ state, chaser, movers, gulls, bodies, places: [me, ...rivals] }: Snapshot): EdgeMark[] {
     const marks: EdgeMark[] = [];
     if (state.chaser.target === 0 && (state.chaser.mode === 'warning' || state.chaser.mode === 'chasing')) marks.push({ x: chaser.x, z: chaser.z, kind: 'chaser' });
     for (const mover of movers) {
@@ -424,6 +429,8 @@ export class WorldView {
     }
     const lambona = gulls[0].phase === 'following' ? this.lambonas.whereOwnIs() : null;
     if (lambona) marks.push({ x: lambona.x, z: lambona.z, kind: 'gull' });
+    for (const shell of bodies) if (shell.trick === 'vieira' && isComingAt(this.level, shell, me)) marks.push({ x: shell.x, z: shell.z, kind: 'shell' });
+    for (const { trick, by, victim } of state.tricks?.threats ?? []) if (trick === 'orballo' && victim === 0) marks.push({ x: rivals[by - 1].x, z: rivals[by - 1].z, kind: 'cloud' });
     if (state.tick >= BEACONS_LIT_AT) marks.push(...this.level.exits.map((exit): EdgeMark => ({ ...exitPlace(this.level, exit, 0), kind: 'exit' })));
     return marks.filter(({ x, z }) => !this.vision.sees(x, z));
   }
@@ -481,7 +488,7 @@ export class WorldView {
 
   dispose(): void {
     for (const part of [
-      this.walls, this.signpost, this.floor, this.sea, this.gulls, this.lambonas, this.exits, this.decals, this.guide, this.hazards, this.players, this.threads, this.chaser, this.helpers, this.pickups, this.particles, this.chatter, this.groundEffects, this.tricks, this.rides, this.vignette, this.edges, this.owned,
+      this.walls, this.signpost, this.floor, this.sea, this.gulls, this.lambonas, this.exits, this.decals, this.guide, this.hazards, this.players, this.threads, this.chaser, this.helpers, this.pickups, this.particles, this.chatter, this.groundEffects, this.tricks, this.rides, this.vignette, this.ink, this.edges, this.owned,
     ]) part.dispose();
     this.relief?.dispose();
     this.ownMark?.dispose();
