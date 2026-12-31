@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import { PEOPLE, PERSON_IDS } from '../../src/characters/people';
+import { BUBBLES, bubbleText, PLACES } from '../../src/i18n/bubbles';
+import { fill, formatClock, formatTime } from '../../src/i18n/format';
+import { LANGUAGES, preferredLanguage } from '../../src/i18n/languages';
+import { MESSAGES } from '../../src/i18n/messages';
+import { NEIGHBOUR_IDS, neighbourName, neighbourText } from '../../src/i18n/neighbours';
+import { personText, pieceName } from '../../src/i18n/people';
+import { glyphFor } from '../../src/lettering/glyphs';
+import { PIECES, SLOTS } from '../../src/shell/outfits';
+
+const ONLY_IN_BODY_TEXT = '{}…«»;';
+const placeholders = (text: string): string[] => [...text.matchAll(/\{\w+\}/g)].map(([name]) => name).sort();
+
+describe('messages', () => {
+  it.each(LANGUAGES)('has every text written in %s, with the same gaps to fill', (language) => {
+    expect(Object.keys(MESSAGES[language]).sort()).toEqual(Object.keys(MESSAGES.gl).sort());
+    for (const [key, text] of Object.entries(MESSAGES[language])) {
+      expect(text.trim(), key).not.toBe('');
+      expect(text, key).not.toContain('\u2014');
+      expect(placeholders(text), key).toEqual(placeholders(MESSAGES.gl[key as keyof typeof MESSAGES.gl]));
+    }
+  });
+
+  it.each(LANGUAGES)('can letter every text in %s with its own typeface', (language) => {
+    const texts = [
+      ...Object.values(MESSAGES[language]),
+      ...NEIGHBOUR_IDS.map((id) => neighbourName(id, language)),
+      ...PERSON_IDS.map((id) => PEOPLE[id].name),
+    ];
+    const missing = [...new Set(texts.join('').toUpperCase())].filter(
+      (character) => !` ${ONLY_IN_BODY_TEXT}`.includes(character) && glyphFor(character) === undefined,
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it('takes the first supported language of the browser', () => {
+    expect(preferredLanguage(['fr-FR', 'gl-ES', 'en'])).toBe('gl');
+    expect(preferredLanguage(['es-MX'])).toBe('es');
+    expect(preferredLanguage(['en-GB'])).toBe('en');
+    expect(LANGUAGES).toContain(preferredLanguage([]));
+  });
+});
+
+describe('neighbour texts', () => {
+  it('tell the nineteen neighbours apart', () => {
+    expect(NEIGHBOUR_IDS).toHaveLength(19);
+  });
+
+  it.each(LANGUAGES)('explain in %s who each one is and how to get past', (language) => {
+    for (const id of NEIGHBOUR_IDS) {
+      const text = neighbourText(id, language);
+      for (const part of ['name', 'line', 'how', 'hint', 'hit'] as const) {
+        expect(text?.[part]?.trim(), `${id} ${part}`).toBeTruthy();
+        expect(text?.[part], `${id} ${part}`).not.toContain('\u2014');
+      }
+    }
+  });
+
+  it('never call Quico a fool', () => {
+    for (const language of LANGUAGES) expect(JSON.stringify(neighbourText('quico', language))).not.toMatch(/\b(tont[oa]|parvo|fool|silly)\b/i);
+  });
+
+  it('say nothing about somebody they do not know', () => {
+    expect(neighbourText('lobishome', 'gl')).toBeNull();
+    expect(neighbourText('toString', 'gl')).toBeNull();
+    expect(neighbourName('lobishome', 'gl')).toBe('');
+  });
+});
+
+describe('bubbles', () => {
+  it.each(LANGUAGES)('have every line and place in %s', (language) => {
+    expect(Object.keys(BUBBLES[language])).toEqual(Object.keys(BUBBLES.gl));
+    expect(Object.keys(PLACES[language])).toEqual(Object.keys(PLACES.gl));
+  });
+
+  it('shout to the dogs in Galician whatever the language', () => {
+    const [key] = Object.entries(BUBBLES.gl).find(([, text]) => text === 'Pasa, can!') ?? [''];
+    for (const language of LANGUAGES) expect(bubbleText(key, {}, language)).toBe('Pasa, can!');
+  });
+
+  it('stay empty for a line that is not written', () => {
+    expect(bubbleText('nothing', {}, 'gl')).toBe('');
+  });
+});
+
+describe('people and clothes', () => {
+  it.each(LANGUAGES)('have a trade, a line and a name for each piece in %s', (language) => {
+    for (const id of PERSON_IDS) {
+      const { trade, line } = personText(id, language);
+      expect(trade && line, id).toBeTruthy();
+    }
+    for (const slot of SLOTS) {
+      const names = PIECES[slot].map((id) => pieceName(slot, id, language));
+      expect(new Set(names).size, slot).toBe(names.length);
+    }
+  });
+
+  it('fall back to the identifier of a piece without a name', () => {
+    expect(pieceName('head', 'crown', 'en')).toBe('Crown');
+  });
+});
+
+describe('formats', () => {
+  it('write tenths without rounding up to sixty seconds', () => {
+    expect(formatTime(0)).toBe('0:00.0');
+    expect(formatTime(59.99)).toBe('0:59.9');
+    expect(formatTime(97.33)).toBe('1:37.3');
+  });
+
+  it('write a clock that does not go below zero', () => {
+    expect(formatClock(-3)).toBe('0:00');
+    expect(formatClock(72.9)).toBe('1:12');
+  });
+
+  it('fill the gaps they know', () => {
+    expect(fill('{name}: {seconds} s', { name: 'Suso', seconds: 20 })).toBe('Suso: 20 s');
+  });
+});

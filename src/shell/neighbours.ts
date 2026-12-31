@@ -1,0 +1,49 @@
+import type { Messages } from '../i18n/messages';
+import type { NeighbourId } from '../i18n/neighbours';
+import type { IconName } from '../ui/dom';
+
+export type Verb = 'jump' | 'wait' | 'still' | 'use' | 'run' | 'look' | 'under';
+
+export const VERBS: Record<Verb, { icon: IconName; label: keyof Messages }> = {
+  jump: { icon: 'jump', label: 'verbJump' },
+  wait: { icon: 'wait', label: 'verbWait' },
+  still: { icon: 'still', label: 'verbStill' },
+  use: { icon: 'use', label: 'verbUse' },
+  run: { icon: 'run', label: 'verbRun' },
+  look: { icon: 'look', label: 'verbLook' },
+  under: { icon: 'under', label: 'verbUnder' },
+};
+
+export const NEIGHBOUR_GROUPS: readonly { label: keyof Messages; members: readonly NeighbourId[] }[] = [
+  { label: 'groupChase', members: ['xabaril', 'cans'] },
+  { label: 'groupStreet', members: ['herminia', 'peliqueiro', 'chelo'] },
+  { label: 'groupSea', members: ['centola', 'polbo', 'necoras', 'berberechos', 'percebes', 'navallas'] },
+  { label: 'groupTown', members: ['balbina', 'remedios', 'fuco', 'moncho', 'pementos', 'lector'] },
+  { label: 'groupHelp', members: ['farruco', 'quico'] },
+];
+
+const HOW_TO_PASS: Record<NeighbourId, readonly Verb[]> = {
+  xabaril: ['run', 'use'],
+  cans: ['run', 'use'],
+  herminia: ['use'],
+  peliqueiro: ['run'],
+  chelo: ['run'],
+  centola: ['wait', 'under'],
+  polbo: ['still'],
+  necoras: ['wait', 'jump'],
+  berberechos: ['jump'],
+  percebes: ['run'],
+  navallas: ['jump', 'wait'],
+  balbina: ['wait'],
+  remedios: ['wait', 'jump'],
+  fuco: ['jump', 'wait'],
+  moncho: ['jump', 'wait'],
+  pementos: ['wait'],
+  lector: ['jump', 'wait'],
+  farruco: ['use'],
+  quico: ['look'],
+};
+
+export function verbsFor(id: string): readonly Verb[] {
+  return Object.hasOwn(HOW_TO_PASS, id) ? HOW_TO_PASS[id as NeighbourId] : [];
+}

@@ -1,0 +1,66 @@
+import type { Messages } from '../../i18n/messages';
+import { HANDS_CHOICES, type HandsChoice } from '../../storage/profile';
+import { type Choice, createChoice } from '../choice';
+import { element, ICONS, setText } from '../dom';
+import { type TextButton, textButton } from '../sheet';
+
+export interface PauseActions {
+  resume(): void;
+  restart(): void;
+  chooseHands(hands: HandsChoice): void;
+  openGuide(): void;
+  openSettings(): void;
+  quit(): void;
+}
+
+export class PauseScreen {
+  readonly root: HTMLElement;
+  private readonly title = element('h2');
+  private readonly reason = element('p', { class: 'note', role: 'status' });
+  private readonly resume: TextButton;
+  private readonly restart: TextButton;
+  private readonly guide: TextButton;
+  private readonly settings: TextButton;
+  private readonly quit: TextButton;
+  private readonly hands: Choice<HandsChoice>;
+
+  constructor(actions: PauseActions) {
+    this.resume = textButton('primary', actions.resume);
+    this.restart = textButton('secondary', actions.restart);
+    this.guide = textButton('secondary', actions.openGuide, ICONS.book);
+    this.settings = textButton('secondary', actions.openSettings, ICONS.gear);
+    this.quit = textButton('secondary', actions.quit);
+    this.hands = createChoice('pause-hands', HANDS_CHOICES, 'short touch-only', actions.chooseHands);
+    this.root = element(
+      'section',
+      { class: 'screen dialog pause', hidden: true },
+      element(
+        'div',
+        { class: 'dialog-box' },
+        this.title,
+        this.reason,
+        this.hands.root,
+        element('div', { class: 'dialog-actions' }, this.resume.root, this.restart.root, this.quit.root, this.guide.root, this.settings.root),
+      ),
+    );
+  }
+
+  explain(reason: string): void {
+    setText(this.reason, reason);
+  }
+
+  show(hands: HandsChoice): void {
+    this.hands.set(hands);
+  }
+
+  translate(messages: Messages): void {
+    setText(this.title, messages.pause);
+    this.root.setAttribute('aria-label', messages.pause);
+    this.resume.say(messages.resume);
+    this.restart.say(messages.restart);
+    this.guide.say(messages.howToPlay);
+    this.settings.say(messages.settings);
+    this.quit.say(messages.quit);
+    this.hands.translate(messages.hands, { auto: messages.autoHands, one: messages.oneHand, two: messages.twoHands });
+  }
+}

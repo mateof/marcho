@@ -1,11 +1,38 @@
-import './style.css';
+import './ui/styles.css';
+import { createFlatView as createGameView } from '../tools/shell/flatView';
+import { MESSAGES } from './i18n/messages';
+import { preferredLanguage } from './i18n/languages';
+import { loadFont } from './lettering/loadFont';
+import { Shell } from './shell/Shell';
+import { ProfileStore } from './storage/profile';
+import { button, element } from './ui/dom';
 
-const STATUS: Record<string, string> = {
-  gl: 'En desenvolvemento. Aínda non se pode xogar.',
-  es: 'En desarrollo. Todavía no se puede jugar.',
-  en: 'In development. Not playable yet.',
-};
+function hasWebGl(): boolean {
+  return document.createElement('canvas').getContext('webgl2') !== null;
+}
 
-const language = navigator.languages.map((tag) => tag.slice(0, 2)).find((code) => code in STATUS) ?? 'gl';
-document.documentElement.lang = language;
-document.querySelector('#status')!.textContent = STATUS[language];
+function showFailure(overlay: HTMLElement, text: string, tryAgain?: string): void {
+  const retry = tryAgain ? [button('primary', () => location.reload(), element('span', {}, tryAgain))] : [];
+  overlay.replaceChildren(element('section', { class: 'screen dialog', role: 'alert' }, element('div', { class: 'dialog-box' }, element('p', {}, text), ...retry)));
+}
+
+async function boot(): Promise<void> {
+  const canvas = document.querySelector<HTMLCanvasElement>('#scene');
+  const overlay = document.querySelector<HTMLElement>('#overlay');
+  if (!canvas || !overlay) throw new Error('The page has no scene or overlay');
+  const store = new ProfileStore(preferredLanguage(navigator.languages));
+  const { noWebgl, loadFailed, tryAgain } = MESSAGES[store.profile.settings.language];
+  await loadFont().catch((error: unknown) => console.warn('The lettering could not load', error));
+  if (!hasWebGl()) {
+    showFailure(overlay, noWebgl);
+    return;
+  }
+  try {
+    new Shell(createGameView(canvas), canvas, overlay, store).start();
+  } catch (error) {
+    console.error('The game could not start', error);
+    showFailure(overlay, loadFailed, tryAgain);
+  }
+}
+
+void boot();

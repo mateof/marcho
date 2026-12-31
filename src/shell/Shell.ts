@@ -1,0 +1,698 @@
+import { PEOPLE, type PersonId, PERSON_IDS } from '../characters/people';
+import type { Outfit } from '../characters/wardrobe/pieces';
+import { playPress } from '../audio/eventSounds';
+import { GameAudio } from '../audio/GameAudio';
+import type { GameView, MatchSetup } from '../game/contract';
+import { formatTime } from '../i18n/format';
+import { MESSAGES, type Messages } from '../i18n/messages';
+import { NEIGHBOUR_IDS } from '../i18n/neighbours';
+import { personText } from '../i18n/people';
+import type { MenuCommand } from '../input/controls';
+import { FreshPresses } from '../input/FreshPresses';
+import { gamepadFamily, gamepadName, labelsInUse } from '../input/gamepadNames';
+import type { ConnectedPad } from '../input/Gamepads';
+import { InputHub } from '../input/InputHub';
+import { IDLE_INPUT, phaseOf, standingsOf } from '../sim/match';
+import { distancesFrom } from '../sim/maze/distances';
+import { generateLevel } from '../sim/maze/generate';
+import { cellAt } from '../sim/space';
+import { TICK_RATE } from '../sim/tuning';
+import type { Difficulty, Level, MatchState } from '../sim/types';
+import type { ProfileStore, Settings } from '../storage/profile';
+import { element } from '../ui/dom';
+import { Hud, NEAR_EXIT_CELLS } from '../ui/Hud';
+import { drawMazeMap } from '../ui/MazeMap';
+import { isWriting, runCommand } from '../ui/navigate';
+import { padKey } from '../ui/padLabels';
+import { Portraits } from '../ui/Portraits';
+import { CharacterScreen } from '../ui/screens/CharacterScreen';
+import { GamepadScreen } from '../ui/screens/GamepadScreen';
+import { GuideScreen } from '../ui/screens/GuideScreen';
+import { HomeScreen } from '../ui/screens/HomeScreen';
+import { LoadingScreen } from '../ui/screens/LoadingScreen';
+import { LostScreen } from '../ui/screens/LostScreen';
+import { PauseScreen } from '../ui/screens/PauseScreen';
+import { RaceScreen, rivalsText } from '../ui/screens/RaceScreen';
+import { type Outcome, ResultsScreen } from '../ui/screens/ResultsScreen';
+import { SettingsScreen } from '../ui/screens/SettingsScreen';
+import { type Hands, TouchControls } from '../ui/TouchControls';
+import { castFor } from './cast';
+import { Commentary, type Notice } from './Commentary';
+import { hazardsAround, type HeardEvent, helpersAround, meaningOfUse } from './neighbourhood';
+import { randomOutfit, type Slot, withPiece } from './outfits';
+import { freshSeed, planMatch } from './plan';
+import { ScreenStack } from './ScreenStack';
+import { Soundscape } from './Soundscape';
+
+type ScreenId = 'home' | 'character' | 'race' | 'guide' | 'settings' | 'gamepad' | 'loading' | 'pause' | 'results' | 'lost';
+
+const PLAYER = 0;
+const SHORTEST_LOADING = 1600;
+const RESULTS_DELAY = 1.8;
+const RESULTS_GUARD = 0.6;
+const LONGEST_FRAME = 0.1;
+const HINT_REACH = 6.5;
+const PREVIEW_PIXELS = 640;
+const PREVIEW_SEED = 11;
+const MENU_KEYS: Readonly<Record<string, MenuCommand>> = { ArrowUp: 'up', ArrowDown: 'down' };
+const BLOWS: Readonly<Partial<Record<HeardEvent['type'], number>>> = { stun: 60, caught: 40, shove: 60, reel: 110, bite: 110, chaserWakes: 30 };
+
+export class Shell {
+  private readonly hub = new InputHub();
+  private readonly audio = new GameAudio();
+  private readonly sound = new Soundscape(this.audio);
+  private readonly portraits = new Portraits();
+  private readonly stack = new ScreenStack<ScreenId>();
+  private readonly hud: Hud;
+  private readonly touch = new TouchControls(this.hub);
+  private readonly home: HomeScreen;
+  private readonly character: CharacterScreen;
+  private readonly race: RaceScreen;
+  private readonly guide: GuideScreen;
+  private readonly settingsScreen: SettingsScreen;
+  private readonly gamepad: GamepadScreen;
+  private readonly loading: LoadingScreen;
+  private readonly pauseScreen: PauseScreen;
+  private readonly results: ResultsScreen;
+  private readonly lost = new LostScreen(() => location.reload());
+  private readonly screens: Record<ScreenId, HTMLElement>;
+  private readonly openers = new Map<ScreenId, HTMLElement>();
+  private readonly commentary: Commentary;
+  private readonly presses = new FreshPresses();
+  private readonly calmQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly tallQuery = window.matchMedia('(orientation: portrait)');
+  private readonly previews = new Map<Difficulty, Level>();
+  private readonly turnedDown = new Set<string>();
+  private setup: MatchSetup | null = null;
+  private names: string[] = [];
+  private stepsToExit: Int32Array | null = null;
+  private last: { state: MatchState; level: Level } | null = null;
+  private attempt = 0;
+  private before = 0;
+  private overFor = 0;
+  private resultsFor = 0;
+  private wasAccepting = true;
+  private isRecord = false;
+  private rivalNear = new Set<number>();
+  private padsSeen = '';
+
+  constructor(
+    private readonly view: GameView,
+    canvas: HTMLCanvasElement,
+    private readonly overlay: HTMLElement,
+    private readonly store: ProfileStore,
+  ) {
+    this.commentary = new Commentary(this.settings.language, (seat) => this.names[seat]);
+    this.hud = new Hud({ pause: () => this.pause(), skip: () => this.view.skipOverview(), results: () => this.openResults() });
+    this.home = new HomeScreen({
+      play: () => this.playNew(),
+      openCharacter: () => this.open('character'),
+      openRace: () => this.open('race'),
+      openGuide: () => this.openGuide(),
+      openSettings: () => this.open('settings'),
+      setUpGamepad: () => this.setUpGamepad(this.hub.gamepads.stranger),
+    });
+    this.character = new CharacterScreen({
+      choose: (person) => this.choosePerson(person),
+      changePiece: (slot, step) => this.changePiece(slot, step),
+      surprise: () => this.wear(randomOutfit({ seed: freshSeed() })),
+      wearOwn: () => this.wear(PEOPLE[this.person].outfit),
+      back: () => this.goBack(),
+    });
+    this.race = new RaceScreen({
+      chooseDifficulty: (difficulty) => this.changeSettings({ difficulty }),
+      chooseRivals: (rivals) => this.changeSettings({ rivals }),
+      play: () => this.playNew(),
+      back: () => this.goBack(),
+    });
+    this.guide = new GuideScreen(() => this.goBack());
+    this.guide.onNeighbours = () => this.showNeighbours();
+    this.settingsScreen = new SettingsScreen({
+      change: (change) => this.changeSettings(change),
+      setUpGamepad: () => this.setUpGamepad(this.hub.gamepads.stranger ?? this.hub.gamepads.inHand),
+      toggleFullscreen: () => this.toggleFullscreen(),
+      back: () => this.goBack(),
+    });
+    this.gamepad = new GamepadScreen({ save: (bindings) => this.saveBindings(bindings), close: () => this.goBack() });
+    this.loading = new LoadingScreen({ retry: () => this.playAgain(), menu: () => this.goHome() });
+    this.pauseScreen = new PauseScreen({
+      resume: () => this.resume(),
+      restart: () => this.playAgain(),
+      chooseHands: (hands) => this.changeSettings({ hands }),
+      openGuide: () => this.openGuide(),
+      openSettings: () => this.open('settings'),
+      quit: () => this.goHome(),
+    });
+    this.results = new ResultsScreen({
+      rematch: () => this.playNew(),
+      sameMaze: () => this.playAgain(),
+      change: () => this.change(),
+      menu: () => this.goHome(),
+    });
+    this.screens = {
+      home: this.home.root,
+      character: this.character.root,
+      race: this.race.root,
+      guide: this.guide.root,
+      settings: this.settingsScreen.root,
+      gamepad: this.gamepad.root,
+      loading: this.loading.root,
+      pause: this.pauseScreen.root,
+      results: this.results.root,
+      lost: this.lost.root,
+    };
+    overlay.append(this.touch.root, this.hud.root, ...Object.values(this.screens));
+    this.listen(canvas);
+  }
+
+  start(): void {
+    this.view.onEvents((events, state, level) => this.hear(events, state, level));
+    this.view.onFrame((state, level) => this.follow(state, level));
+    if (!this.store.save()) this.home.warnUnsaved();
+    this.applySettings();
+    this.goHome();
+    requestAnimationFrame((now) => this.run(now));
+  }
+
+  private get settings(): Settings {
+    return this.store.profile.settings;
+  }
+
+  private get messages(): Messages {
+    return MESSAGES[this.settings.language];
+  }
+
+  private get person(): PersonId {
+    return this.store.profile.character;
+  }
+
+  private get outfit(): Outfit {
+    return this.store.profile.outfits[this.person];
+  }
+
+  private get isRacing(): boolean {
+    return this.stack.current === null && this.setup !== null;
+  }
+
+  private get isCalm(): boolean {
+    const { motion } = this.settings;
+    return motion === 'calm' || (motion === 'auto' && this.calmQuery.matches);
+  }
+
+  private get hands(): Hands {
+    const { hands } = this.settings;
+    return hands === 'auto' ? (this.tallQuery.matches ? 'one' : 'two') : hands;
+  }
+
+  private listen(canvas: HTMLCanvasElement): void {
+    window.addEventListener('blur', () => this.pause());
+    document.addEventListener('visibilitychange', () => {
+      this.audio.setAway(document.hidden);
+      if (document.hidden) this.pause();
+    });
+    document.addEventListener('fullscreenchange', () => this.showScreenState());
+    canvas.addEventListener('webglcontextlost', () => this.loseGraphics());
+    this.hub.onGamepadLost = () => this.pause(this.messages.gamepadLost);
+    this.hub.gamepads.bindingsFor = (id) => this.store.bindingsFor(id);
+    this.hub.gamepads.onStrangerPress = () => this.greetStranger();
+    this.hub.onDevice = () => this.showDevice();
+    if (window.matchMedia('(pointer: coarse)').matches) this.hub.use('touch');
+    for (const type of ['pointerup', 'keydown'] as const) window.addEventListener(type, () => this.audio.unlock());
+    window.addEventListener('keydown', (event) => this.onKey(event));
+    window.addEventListener('keyup', (event) => this.dropStalePress(event));
+    this.overlay.addEventListener('click', (event) => {
+      if (event.target instanceof Element && event.target.closest('button')) playPress(this.audio);
+    });
+    this.calmQuery.addEventListener('change', () => this.applySettings());
+    this.tallQuery.addEventListener('change', () => this.applySettings());
+    window.addEventListener('resize', () => this.view.resize());
+    new ResizeObserver(() => this.poseCharacter()).observe(this.character.stage);
+  }
+
+  private dropStalePress(event: KeyboardEvent): boolean {
+    if (this.stack.current !== 'results' || !this.presses.isStale(event, this.resultsFor < RESULTS_GUARD)) return false;
+    event.preventDefault();
+    return true;
+  }
+
+  private onKey(event: KeyboardEvent): void {
+    if (this.dropStalePress(event)) return;
+    if (event.isComposing || isWriting(event) || (event.repeat && !MENU_KEYS[event.code])) return;
+    const isPausing = event.code === 'KeyP' && (this.isRacing || this.stack.current === 'pause');
+    if (event.code === 'Escape' || isPausing) {
+      event.preventDefault();
+      this.goBack();
+      return;
+    }
+    if (this.isRacing && event.code === 'Enter' && document.activeElement === document.body) this.view.skipOverview();
+    const command = MENU_KEYS[event.code];
+    if (!command || this.isRacing) return;
+    event.preventDefault();
+    this.command(command);
+  }
+
+  private command(command: MenuCommand): void {
+    const { current } = this.stack;
+    if (command === 'back') this.goBack();
+    else if (command === 'pause') {
+      if (this.isRacing || current === 'pause') this.goBack();
+    } else if (current !== null) runCommand(this.screens[current], command);
+    else if (command === 'accept' && this.last?.state.players[PLAYER].mode === 'out') this.openResults();
+  }
+
+  private open(id: ScreenId): void {
+    const opener = document.activeElement;
+    if (opener instanceof HTMLElement) this.openers.set(id, opener);
+    this.stack.push(id);
+    this.show();
+  }
+
+  private goBack(): void {
+    const { current } = this.stack;
+    if (current === null) this.pause();
+    else if (current === 'pause') this.resume();
+    else {
+      const closed = this.stack.pop();
+      if (closed) this.leave(closed);
+      else if (current === 'loading' || current === 'results') this.goHome();
+    }
+  }
+
+  private leave(closed: ScreenId): void {
+    if (closed === 'gamepad') this.leaveGamepadSetup();
+    this.show();
+    if (closed === 'character') this.view.showBackdrop();
+    const opener = this.openers.get(closed);
+    if (opener?.isConnected && opener.offsetParent !== null) opener.focus({ preventScroll: true });
+  }
+
+  private show(): void {
+    const { current } = this.stack;
+    for (const [id, root] of Object.entries(this.screens)) root.hidden = id !== current;
+    this.overlay.dataset.screen = current ?? 'playing';
+    this.overlay.classList.toggle('over-race', this.setup !== null);
+    this.hud.show(this.isRacing);
+    this.refreshTexts();
+    this.audio.setMood(this.isRacing ? 'race' : this.setup === null || current === 'results' ? 'menu' : 'silent');
+    if (current === null) {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      return;
+    }
+    this.hub.playing = false;
+    this.touch.show(false);
+    this.view.setInput(IDLE_INPUT);
+    const entry = this.screens[current].querySelector<HTMLElement>('.primary:not([hidden])');
+    if (entry && entry.offsetParent !== null) entry.focus({ preventScroll: true });
+    if (current === 'character') this.poseCharacter();
+    if (current === 'race') this.drawPreview();
+  }
+
+  private goHome(): void {
+    this.attempt++;
+    this.setup = null;
+    this.last = null;
+    this.results.close();
+    this.stack.reset('home');
+    this.view.setPaused(true);
+    this.view.showBackdrop();
+    this.show();
+  }
+
+  private change(): void {
+    this.goHome();
+    this.open('race');
+  }
+
+  private openGuide(): void {
+    const { inHand } = this.hub.gamepads;
+    this.guide.open(this.hub.inUse, inHand && { family: gamepadFamily(inHand.id), bindings: this.hub.gamepads.bindingsOf(inHand) });
+    this.open('guide');
+  }
+
+  private showNeighbours(): void {
+    for (const id of NEIGHBOUR_IDS) this.portraits.show(this.guide.portraits[id], { id, framing: 'face' });
+  }
+
+  private playNew(): void {
+    const { difficulty } = this.settings;
+    void this.play(planMatch(this.store.profile, freshSeed(), this.store.takeRound(difficulty)));
+  }
+
+  private playAgain(): void {
+    if (this.setup) void this.play(this.setup);
+  }
+
+  private async play(setup: MatchSetup): Promise<void> {
+    const attempt = ++this.attempt;
+    this.setup = setup;
+    this.last = null;
+    this.stepsToExit = null;
+    this.results.close();
+    this.names = setup.seats.map(({ character }) => PEOPLE[character as PersonId].name);
+    this.hud.begin(this.names);
+    setup.seats.forEach(({ character, outfit }, seat) => this.portraits.show(this.hud.images[seat], { id: character, outfit, framing: 'face' }));
+    this.loading.begin(castFor(setup.difficulty, setup.round), (image, id) => this.portraits.show(image, { id, framing: 'face' }));
+    this.view.setPaused(true);
+    this.stack.reset('loading');
+    this.show();
+    try {
+      await Promise.all([
+        this.view.prepare(setup, (share) => {
+          if (attempt === this.attempt) this.loading.progress(share);
+        }),
+        new Promise((resolve) => setTimeout(resolve, SHORTEST_LOADING)),
+      ]);
+    } catch (error) {
+      console.error('The match could not be prepared', error);
+      if (attempt === this.attempt) this.loading.fail();
+      return;
+    }
+    if (attempt === this.attempt) this.begin();
+  }
+
+  private begin(): void {
+    this.portraits.rest();
+    this.commentary.begin();
+    this.sound.begin();
+    this.hub.release();
+    this.overFor = 0;
+    this.isRecord = false;
+    this.rivalNear = new Set();
+    this.wasAccepting = true;
+    this.stack.reset();
+    this.view.start();
+    this.show();
+    if (document.hidden) this.pause();
+  }
+
+  private pause(reason = ''): void {
+    if (!this.isRacing) return;
+    this.hub.release();
+    this.view.setPaused(true);
+    this.pauseScreen.explain(reason);
+    this.stack.reset('pause');
+    this.show();
+  }
+
+  private resume(): void {
+    this.hub.release();
+    this.wasAccepting = true;
+    this.stack.reset();
+    this.view.setPaused(false);
+    this.show();
+  }
+
+  private loseGraphics(): void {
+    this.attempt++;
+    this.view.setPaused(true);
+    this.stack.reset('lost');
+    this.show();
+  }
+
+  private openResults(): void {
+    if (!this.last || !this.isRacing) return;
+    this.resultsFor = 0;
+    this.presses.forget();
+    this.stack.reset('results');
+    this.show();
+    const outcome = this.outcomeOf(this.last.state, this.last.level);
+    this.portraits.show(this.results.speaker, { id: this.speakerOf(outcome), framing: 'face' });
+    this.results.show(outcome, this.isCalm);
+  }
+
+  private speakerOf({ standings }: Outcome): string {
+    const [first] = standings;
+    return first.player === PLAYER && first.finishedAt !== null ? 'quico' : 'herminia';
+  }
+
+  private outcomeOf(state: MatchState, level: Level): Outcome {
+    return { standings: standingsOf(level, state), level, state, names: this.names, isRecord: this.isRecord };
+  }
+
+  private run(now: number): void {
+    requestAnimationFrame((next) => this.run(next));
+    const seconds = Math.min(LONGEST_FRAME, (now - this.before) / 1000);
+    this.before = now;
+    const commands = this.hub.menuCommands();
+    this.watchGamepads(seconds);
+    if (this.stack.current === 'results') this.resultsFor += seconds;
+    const isGuarded = this.stack.current === 'results' && this.resultsFor < RESULTS_GUARD;
+    if (this.stack.current !== 'gamepad' && !isGuarded) {
+      for (const command of commands) this.command(command);
+      if (commands.length > 0) this.audio.unlock();
+    }
+    if (this.isRacing) {
+      this.hud.pass(seconds);
+      if (this.last?.state.over) {
+        this.overFor += seconds;
+        if (this.overFor > RESULTS_DELAY) this.openResults();
+      }
+    } else this.audio.update();
+  }
+
+  private follow(state: MatchState, level: Level): void {
+    this.last = { state, level };
+    if (!this.isRacing) return;
+    const player = state.players[PLAYER];
+    const phase = phaseOf(state);
+    const isPlaying = player.mode !== 'out' && phase !== 'over';
+    this.hub.playing = isPlaying;
+    this.hub.follow(level, state);
+    const input = this.hub.playInput();
+    this.view.setInput(isPlaying ? input : IDLE_INPUT);
+    if (phase === 'overview' && input.jump && !this.wasAccepting) this.view.skipOverview();
+    this.wasAccepting = input.jump;
+    this.touch.show(this.hub.touching && isPlaying && phase !== 'overview');
+    const meaning = meaningOfUse(level, state, player);
+    this.touch.mean(meaning, this.messages);
+    this.hud.ask(meaning, isPlaying && !this.hub.touching ? this.useKey() : null);
+    this.stepsToExit ??= distancesFrom(level, level.exits.map(({ cell }) => cell)).steps;
+    const steps = this.stepsToExit;
+    const stepsLeft = state.players.map(({ x, z }) => steps[cellAt(level.size, x, z)] ?? Infinity);
+    this.hud.update(level, state, stepsLeft);
+    this.sound.follow(state, level);
+    if (phase !== 'race' || !isPlaying) return;
+    this.watchRivals(state, stepsLeft);
+    this.teach(state, level);
+  }
+
+  private useKey(): HTMLElement {
+    const { inHand } = this.hub.gamepads;
+    if (this.hub.inUse !== 'gamepad' || !inHand) return element('kbd', {}, 'E');
+    const [label] = labelsInUse(gamepadFamily(inHand.id), this.hub.gamepads.bindingsOf(inHand), 'act');
+    return label ? padKey(label, this.messages) : element('kbd', {}, 'E');
+  }
+
+  private watchRivals(state: MatchState, stepsLeft: readonly number[]): void {
+    state.players.forEach(({ mode }, seat) => {
+      if (seat === PLAYER || mode === 'out' || stepsLeft[seat] > NEAR_EXIT_CELLS || this.rivalNear.has(seat)) return;
+      if (this.rivalNear.size === 0) this.hud.say({ text: this.messages.rivalNear, tone: 'plain' });
+      this.rivalNear.add(seat);
+      this.sound.ring();
+    });
+  }
+
+  private teach(state: MatchState, level: Level): void {
+    if (!this.hud.isQuiet) return;
+    const controls = this.controlsHint();
+    if (this.store.noteHint(controls.id)) {
+      this.hud.say(controls.notice);
+      return;
+    }
+    const player = state.players[PLAYER];
+    const near = hazardsAround(level, state, player, HINT_REACH)
+      .sort((a, b) => a.distance - b.distance)
+      .map(({ kind }) => kind);
+    for (const kind of [...near, ...helpersAround(level, player, HINT_REACH)]) {
+      const notice = this.commentary.hint(kind);
+      if (!notice || !this.store.noteHint(kind)) continue;
+      this.hud.say(notice);
+      return;
+    }
+  }
+
+  private controlsHint(): { id: string; notice: Notice } {
+    const { messages } = this;
+    const device = this.hub.inUse;
+    if (device === 'touch') return { id: `touch-${this.hands}`, notice: { text: this.hands === 'one' ? messages.oneHandNote : messages.twoHandsNote, tone: 'plain' } };
+    const move = device === 'gamepad' ? messages.padAny : messages.arrows;
+    const jump = device === 'gamepad' ? 'A' : messages.space;
+    return { id: device, notice: { text: `${messages.move}: ${move}. ${messages.jump}: ${jump}.`, tone: 'plain' } };
+  }
+
+  private hear(events: readonly HeardEvent[], state: MatchState, level: Level): void {
+    if (!this.setup) return;
+    this.last = { state, level };
+    for (const event of events) {
+      if (this.isRacing) this.sound.hear(event, state, level);
+      if (event.type === 'finish' && event.player === PLAYER) this.noteTime(state);
+      const notice = this.commentary.read(event, state, level);
+      if (notice && this.isRacing) this.hud.say(notice);
+      const blow = BLOWS[event.type];
+      if (blow && 'player' in event && event.player === PLAYER) this.shake(blow);
+    }
+    const isShown = this.stack.current === 'results';
+    if (isShown && events.some(({ type }) => type === 'finish' || type === 'over')) this.results.update(this.outcomeOf(state, level));
+  }
+
+  private noteTime(state: MatchState): void {
+    const { finishedAt } = state.players[PLAYER];
+    if (finishedAt === null || !this.setup) return;
+    this.isRecord = this.store.addTime(this.setup.difficulty, finishedAt / TICK_RATE);
+  }
+
+  private shake(milliseconds: number): void {
+    if (!this.settings.vibration) return;
+    if (this.hub.touching && 'vibrate' in navigator) navigator.vibrate(milliseconds);
+    const { inHand } = this.hub.gamepads;
+    if (this.hub.inUse !== 'gamepad' || !inHand) return;
+    const { vibrationActuator } = navigator.getGamepads()[inHand.index] ?? {};
+    vibrationActuator
+      ?.playEffect('dual-rumble', { duration: milliseconds * 2, strongMagnitude: 0.6, weakMagnitude: 0.4 })
+      .catch((error: unknown) => console.warn('The gamepad could not vibrate', error));
+  }
+
+  private choosePerson(person: PersonId): void {
+    this.store.profile.character = person;
+    this.saveLook();
+  }
+
+  private changePiece(slot: Slot, step: number): void {
+    this.wear(withPiece(this.outfit, slot, step));
+  }
+
+  private wear(outfit: Outfit): void {
+    this.store.profile.outfits[this.person] = { ...outfit };
+    this.saveLook();
+  }
+
+  private saveLook(): void {
+    this.store.save();
+    this.refreshTexts();
+    this.poseCharacter();
+  }
+
+  private poseCharacter(): void {
+    if (this.stack.current !== 'character') return;
+    this.view.showCharacter(this.person, this.outfit, this.character.stage.getBoundingClientRect());
+  }
+
+  private drawPreview(): void {
+    const { difficulty } = this.settings;
+    const level = this.previews.get(difficulty) ?? generateLevel(difficulty, PREVIEW_SEED);
+    this.previews.set(difficulty, level);
+    drawMazeMap(this.race.map, level, PREVIEW_PIXELS);
+  }
+
+  private changeSettings(change: Partial<Settings>): void {
+    Object.assign(this.settings, change);
+    this.store.save();
+    this.applySettings();
+    if (change.difficulty) this.drawPreview();
+  }
+
+  private applySettings(): void {
+    const { settings, isCalm } = this;
+    this.audio.setLevels(settings.effects, settings.music, settings.muted);
+    this.view.setReducedMotion(isCalm);
+    this.overlay.dataset.motion = isCalm ? 'calm' : 'full';
+    this.touch.arrange(this.hands, settings.leftHanded);
+    document.documentElement.lang = settings.language;
+    this.commentary.language = settings.language;
+    this.translate();
+    this.showDevice();
+    this.showScreenState();
+  }
+
+  private translate(): void {
+    const { language } = this.settings;
+    const { messages } = this;
+    document.title = messages.title;
+    for (const screen of [this.home, this.race, this.pauseScreen, this.settingsScreen, this.gamepad, this.lost]) screen.translate(messages);
+    for (const screen of [this.character, this.guide, this.loading, this.results, this.hud]) screen.translate(language);
+    this.touch.translate(messages);
+    this.refreshTexts();
+  }
+
+  private refreshTexts(): void {
+    const { messages, person, outfit, settings } = this;
+    const { language, difficulty, rivals } = settings;
+    const best = this.store.profile.records[difficulty];
+    const bestText = best === null ? messages.noBest : `${messages.best}: ${formatTime(best)}`;
+    this.home.show({
+      name: PEOPLE[person].name,
+      trade: personText(person, language).trade,
+      race: `${messages[difficulty]} · ${rivalsText(rivals, messages)}`,
+      best: bestText,
+    });
+    this.character.show(person, outfit, language);
+    this.race.show(difficulty, rivals, bestText);
+    this.pauseScreen.show(settings.hands);
+    this.settingsScreen.show(settings);
+    if (this.stack.current === 'home') this.portraits.show(this.home.portrait, { id: person, outfit, framing: 'face' });
+    if (this.stack.current !== 'character') return;
+    for (const id of PERSON_IDS) this.portraits.show(this.character.portraits[id], { id, outfit: this.store.profile.outfits[id], framing: 'face' });
+  }
+
+  private showDevice(): void {
+    this.overlay.dataset.device = this.hub.inUse;
+    this.overlay.dataset.hands = this.hands;
+    this.overlay.dataset.side = this.settings.leftHanded ? 'left' : 'right';
+  }
+
+  private showScreenState(): void {
+    this.settingsScreen.showScreen(document.fullscreenEnabled, document.fullscreenElement !== null);
+  }
+
+  private toggleFullscreen(): void {
+    const change = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    change.catch((error: unknown) => console.warn('The screen could not change', error));
+  }
+
+  private greetStranger(): void {
+    const { stranger } = this.hub.gamepads;
+    const { current } = this.stack;
+    if (stranger && !this.turnedDown.has(stranger.id) && (current === 'home' || current === 'pause')) this.setUpGamepad(stranger);
+  }
+
+  private setUpGamepad(pad: ConnectedPad | null): void {
+    if (!pad || this.stack.has('gamepad')) return;
+    this.hub.gamepads.settingUp = pad.index;
+    this.gamepad.begin(pad.id);
+    this.open('gamepad');
+  }
+
+  private get padBeingSetUp(): ConnectedPad | null {
+    const { gamepads } = this.hub;
+    return gamepads.settingUp === null ? null : gamepads.find(gamepads.settingUp);
+  }
+
+  private saveBindings(bindings: Parameters<ProfileStore['saveBindings']>[1]): void {
+    const pad = this.padBeingSetUp;
+    if (pad) this.store.saveBindings(pad.id, bindings);
+  }
+
+  private leaveGamepadSetup(): void {
+    const pad = this.padBeingSetUp;
+    if (pad && !this.store.bindingsFor(pad.id)) this.turnedDown.add(pad.id);
+    this.hub.gamepads.settingUp = null;
+    this.hub.menuCommands();
+    this.padsSeen = '';
+  }
+
+  private watchGamepads(seconds: number): void {
+    if (this.stack.current === 'gamepad') {
+      const pad = this.padBeingSetUp;
+      if (pad) this.gamepad.update(pad, seconds);
+      else this.goBack();
+      return;
+    }
+    const { inHand, stranger } = this.hub.gamepads;
+    const seen = JSON.stringify([inHand, stranger].map((pad) => pad && [pad.index, pad.id]));
+    if (seen === this.padsSeen) return;
+    this.padsSeen = seen;
+    this.home.offerGamepad(stranger !== null);
+    const known = stranger ?? inHand;
+    this.settingsScreen.showGamepad(known && (gamepadName(known.id) || this.messages.gamepad));
+  }
+}
