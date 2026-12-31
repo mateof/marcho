@@ -78,7 +78,7 @@ export class Commentary {
       }
       case 'chaserDefeated':
         this.isChased = false;
-        return { text: messages.chaserBeaten, tone: 'good' };
+        return { text: shownAs(level.map, level.chaser) === 'evaristo' ? messages.evaristoBeaten : messages.chaserBeaten, tone: 'good' };
       case 'bite':
         return { text: chaser?.hit ?? messages.chaserBehind, tone: 'alert' };
       case 'shout':

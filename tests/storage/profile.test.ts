@@ -52,10 +52,10 @@ describe('profile', () => {
 
   it('opens a profile from before there were maps with its times in Porto Marchar', () => {
     const old = { settings: { language: 'es', difficulty: 'hard' }, records: { easy: 61.2, normal: null, hard: 88 }, rounds: { easy: 3, normal: 0, hard: 2 } };
-    const { settings, records, mapRecords, rounds } = parseProfile(JSON.stringify(old), 'gl');
+    const { settings, records, mapRecords, rounds, mapRounds } = parseProfile(JSON.stringify(old), 'gl');
     expect(settings).toMatchObject({ map: 'porto', language: 'es', difficulty: 'hard' });
     expect({ records, rounds }).toEqual({ records: old.records, rounds: old.rounds });
-    expect(mapRecords).toEqual({});
+    expect({ mapRecords, mapRounds }).toEqual({ mapRecords: {}, mapRounds: {} });
   });
 
   it('keeps the random place as the choice of the player', () => {
@@ -86,6 +86,22 @@ describe('profile', () => {
     const first = new ProfileStore('gl', store);
     expect([first.takeRound('easy'), first.takeRound('easy'), first.takeRound('hard')]).toEqual([0, 1, 0]);
     expect(new ProfileStore('gl', store).takeRound('easy')).toBe(2);
+  });
+
+  it('counts the rounds of each map on its own, and Porto Marchar goes on from the count of an old profile', () => {
+    const store = memoryStore();
+    store.setItem('marcho:profile', JSON.stringify({ rounds: { easy: 3 } }));
+    const first = new ProfileStore('gl', store);
+    expect([first.takeRound('easy'), first.takeRound('easy', 'redes'), first.takeRound('easy', 'redes'), first.takeRound('hard', 'redes')]).toEqual([3, 0, 1, 0]);
+    const second = new ProfileStore('gl', store);
+    expect([second.takeRound('easy'), second.takeRound('easy', 'redes'), second.takeRound('hard', 'redes')]).toEqual([4, 2, 1]);
+  });
+
+  it('starts again the rounds of a map that were saved broken', () => {
+    expect(parseProfile(JSON.stringify({ mapRounds: { redes: { easy: -1, normal: 'x', hard: 2 }, vigo: 7 } }), 'gl').mapRounds).toEqual({
+      vigo: { easy: 0, normal: 0, hard: 0 },
+      redes: { easy: 0, normal: 0, hard: 2 },
+    });
   });
 
   it.each([
