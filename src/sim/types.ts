@@ -179,6 +179,7 @@ export interface PlayerState {
   rideCells: number;
   adviceHeard: number | null;
   fall: Fall | null;
+  dryBank: number;
   slide: Sliding | null;
   item: ItemId | null;
   effects: Effects;

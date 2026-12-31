@@ -193,9 +193,10 @@ function leapStream(mind: BotMind, view: BotView, run: PlayerInput): PlayerInput
   if (view.self.airTicks > 0) return run;
   if (mind.leap?.cell !== cell || mind.leap.isSpent) mind.leap = { cell, error: misjudge(mind), isSpent: false };
   const fromTheBank = STREAM.reach + PLAYER.radius;
-  if (view.self.stainTicks > 0 && distance < fromTheBank + BRAKING_ROOM) return IDLE_INPUT;
+  const atFullSpeed = PLAYER.speed * (PLAYER.jumpTicks / 2 + mind.leap.error);
+  if (view.self.stainTicks > 0 && distance < Math.max(fromTheBank, atFullSpeed) + BRAKING_ROOM) return IDLE_INPUT;
   const isStarting = lengthOf(view.self.vx, view.self.vz) < PLAYER.speed / 2;
-  const takeOff = isStarting ? fromTheBank : PLAYER.speed * (PLAYER.jumpTicks / 2 + mind.leap.error);
+  const takeOff = isStarting ? fromTheBank : atFullSpeed;
   if (distance > takeOff) return distance < takeOff + DECIDING_ROOM ? run : strollOrRun(mind, view, run);
   mind.leap.isSpent = true;
   return { ...run, jump: true };

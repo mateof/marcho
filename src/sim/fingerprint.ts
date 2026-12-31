@@ -15,6 +15,7 @@ const EMPTY_BY_DEFAULT: Record<string, (part: unknown) => boolean> = {
   drops: (part) => (part as unknown[]).length === 0,
   streams: (part) => (part as unknown[]).length === 0,
   fall: (part) => part === null,
+  dryBank: (part) => part === 0,
   slides: (part) => (part as unknown[]).length === 0,
   turbos: (part) => (part as unknown[]).length === 0,
   slide: (part) => part === null,

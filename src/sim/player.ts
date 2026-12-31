@@ -74,6 +74,7 @@ export function createPlayer(size: number, place: number): PlayerState {
     rideCells: 0,
     adviceHeard: null,
     fall: null,
+    dryBank: 0,
     slide: null,
     item: null,
     effects: noEffects(),

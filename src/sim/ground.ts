@@ -57,7 +57,8 @@ export function isWading(level: Level, { x, z, airTicks }: PlayerState): boolean
   );
 }
 
-function bankOf(level: Level, stream: Stream, thread: readonly number[], along: number): number {
+function bankOf(level: Level, stream: Stream, { dryBank, thread }: PlayerState, along: number): number {
+  if (dryBank !== 0) return dryBank;
   const cameFrom = thread[thread.length - 2];
   if (cameFrom === undefined) return along < 0 ? -1 : 1;
   return Math.sign(placeInStream(level, stream, centreX(level.size, cameFrom), centreZ(level.size, cameFrom)).along) || 1;
@@ -68,10 +69,17 @@ export function meetStreams(level: Level, state: MatchState, index: number, heig
   const player = state.players[index];
   const cell = cellAt(level.size, player.x, player.z);
   const stream = level.streams.findIndex(({ kind, cell: wet }) => kind === 'leap' && wet === cell);
-  if (stream < 0 || height >= STREAM.clearHeight) return;
+  if (stream < 0) {
+    player.dryBank = 0;
+    return;
+  }
+  if (height >= STREAM.clearHeight) return;
   const { along, across } = placeInStream(level, level.streams[stream], player.x, player.z);
-  if (Math.abs(along) >= STREAM.reach) return;
-  const bank = bankOf(level, level.streams[stream], player.thread, along) * (STREAM.reach + PLAYER.radius);
+  if (Math.abs(along) >= STREAM.reach) {
+    if (player.airTicks === 0) player.dryBank = Math.sign(along);
+    return;
+  }
+  const bank = bankOf(level, level.streams[stream], player, along) * (STREAM.reach + PLAYER.radius);
   const isAlongX = level.streams[stream].axis === 'x';
   player.airTicks = 0;
   player.jumpMemory = 0;
