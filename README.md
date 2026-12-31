@@ -120,7 +120,7 @@ Call `stepMatch` 60 times per second (`TICK_RATE`). The drawing reads `level` an
 
 **Exits.** `level.exits` has the four: `kind` (`long`, `middle` or `short`), `knots` (1 to 3, the danger to show on the map), `path` from the centre and the indexes of its `hazards`.
 
-**Who is there.** `round` counts the races played in a row, from 0, and chooses with the difficulty the eight neighbours of the maze: `level.cast`. In Porto Marchar any three rounds in a row bring all nineteen; on easy, from the third on, because the first two have no peliqueiro. The tables are in the rules of each map, in `src/sim/maps`.
+**Who is there.** `round` counts the races played on the same map and difficulty, from 0, and chooses with the difficulty the eight neighbours of the maze: `level.cast`. In Porto Marchar any three rounds in a row bring all nineteen; on easy, from the third on, because the first two have no peliqueiro. The tables are in the rules of each map, in `src/sim/maps`.
 
 **Input.** `x` and `z` go from -127 to 127. `jump` and `act` are the state of the button; the simulation finds the press.
 

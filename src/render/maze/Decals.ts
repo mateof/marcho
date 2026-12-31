@@ -4,7 +4,7 @@ import { INK_HEAD, inkUniform } from '../core/ink';
 import { Owned } from '../core/Owned';
 import { type GroundAt, SLOPE_FROM } from './ground';
 
-export const DECALS = ['dot', 'stripes', 'paw', 'eye', 'path', 'track', 'rose', 'mat'] as const;
+export const DECALS = ['dot', 'stripes', 'paw', 'eye', 'path', 'track', 'rose', 'mat', 'suitcase'] as const;
 export type DecalKind = (typeof DECALS)[number];
 
 export interface Decal {
@@ -87,11 +87,19 @@ void main() {
     alpha = fill(r - 0.98) * 0.92;
     color = mix(vTint * 0.72, vTint, fill(swirl));
     color = mix(inkColor, color, fill(r - 0.92));
-  } else {
+  } else if (vKind.x < 7.5) {
     float edge = max(abs(p.x), abs(p.y));
     float step1 = abs(fract(p.y * 2.0 + abs(p.x) * 0.8 + 0.25) - 0.5) - 0.18;
     alpha = fill(edge - 0.97);
     color = mix(inkColor, mix(vTint * 0.78, vTint, fill(step1)), fill(edge - 0.87));
+  } else {
+    vec2 beyond = abs(p - vec2(0.0, -0.22)) - vec2(0.6, 0.32);
+    float body = length(max(beyond, 0.0)) - 0.08;
+    float handle = max(abs(length(p - vec2(0.0, 0.18)) - 0.36) - 0.08, 0.1 - p.y);
+    float seam = max(abs(p.y + 0.06) - 0.035, body);
+    alpha = fill(length(p) - 0.98);
+    color = mix(vTint, inkColor, fill(min(handle, body)));
+    color = mix(color, vTint, fill(seam));
   }
   float moment = vKind.y < 0.5 ? overview : vKind.y < 1.5 ? 1.0 - overview : 1.0;
   gl_FragColor = vec4(color, alpha * moment);

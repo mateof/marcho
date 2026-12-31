@@ -6,10 +6,11 @@ import { type Building, HOUSE_SHAPES, isBeside, layTown } from '../../src/render
 import { PLAIN_SHAPES, plainOf, TownView } from '../../src/render/maze/TownView';
 import { isSolid } from '../../src/sim/maze/blocks';
 import { generateLevel } from '../../src/sim/maze/generate';
-import { isPlaza } from '../../src/sim/maze/grid';
+import { isPlaza, neighbour, SIDES, STEP_X, STEP_Z } from '../../src/sim/maze/grid';
 import { centreX, centreZ } from '../../src/sim/space';
 import { MAZE } from '../../src/sim/tuning';
 import { DIFFICULTIES, type Level } from '../../src/sim/types';
+import { hasPassage } from '../../src/sim/walls';
 
 const SEEDS = [3, 5, 21];
 const { coats, models } = redes.town;
@@ -17,6 +18,7 @@ const RACE_BUDGET = 25000;
 const OVERVIEW_BUDGET = 45000;
 const MOST_PILES = 12;
 const BULGE = 0.1;
+const ALONG_THE_SIDE = [-1.1, -0.6, 0, 0.6, 1.1];
 
 const covers = ({ x, z, width, depth }: Building, atX: number, atZ: number, slack = 0): boolean => Math.abs(atX - x) <= width / 2 + slack && Math.abs(atZ - z) <= depth / 2 + slack;
 const isBlock = ({ shape }: Building): boolean => shape === 'deep' || shape === 'manor';
@@ -56,6 +58,20 @@ describe.each(DIFFICULTIES)('the town of Redes on %s', (difficulty) => {
         if (isSolid(level, cell)) return !blocks.some((building) => covers(building, x, z, 0.01));
         return buildings.some((building) => Math.abs(building.x - x) < inside + building.width / 2 && Math.abs(building.z - z) < inside + building.depth / 2);
       });
+      expect(wrong).toEqual([]);
+    }
+  });
+
+  it('has houses all along every closed side of a street and none in the way through, not even at the foot of a drop', () => {
+    for (const { level, buildings } of towns) {
+      const wrong = Array.from(level.open, (_, cell) => cell).filter((cell) => !isSolid(level, cell)).flatMap((cell) =>
+        SIDES.filter((side) => {
+          const [x, z] = [centreX(level.size, cell) + (STEP_X[side] * MAZE.cell) / 2, centreZ(level.size, cell) + (STEP_Z[side] * MAZE.cell) / 2];
+          const isBuilt = ALONG_THE_SIDE.map((along) => buildings.some((building) => covers(building, x + STEP_Z[side] * along, z + STEP_X[side] * along, 0.01)));
+          const isFootOfDrop = level.drops.some(({ from, to }) => to === cell && from === neighbour(level.size, cell, side));
+          return isBuilt.some((built) => built === (hasPassage(level, cell, side) || isFootOfDrop));
+        }).map((side) => `${cell} ${side}`),
+      );
       expect(wrong).toEqual([]);
     }
   });

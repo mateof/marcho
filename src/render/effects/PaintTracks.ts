@@ -41,6 +41,7 @@ export class PaintTracks {
     const paint = this.owned.keep(new MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: -2 }));
     this.mesh = this.owned.keep(new InstancedMesh(shape, paint, TRACKS));
     this.mesh.frustumCulled = false;
+    for (let index = 0; index < TRACKS; index++) this.mesh.setColorAt(index, PAINTS[index % PAINTS.length]);
     this.mesh.count = 0;
     this.walkers = Array.from({ length: players }, () => ({ x: 0, z: 0, left: 0 }));
   }
@@ -67,8 +68,6 @@ export class PaintTracks {
     track.at.set(atX, y + SHAPE.height, atZ);
     track.turn.setFromUnitVectors(UP, new Vector3(-alongX, 1, -alongZ).normalize()).multiply(new Quaternion().setFromAxisAngle(UP, turn));
     Object.assign(track, { size: 0.6 + size * 0.4, born: seconds });
-    this.mesh.setColorAt(this.next, PAINTS[this.next % PAINTS.length]);
-    this.mesh.instanceColor!.needsUpdate = true;
     this.mesh.count = Math.max(this.mesh.count, this.next + 1);
     this.next = (this.next + 1) % TRACKS;
   }
