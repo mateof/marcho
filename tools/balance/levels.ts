@@ -3,15 +3,17 @@ import { HAZARD_VARIANTS, mechanicOf, sideCellsOf } from '../../src/sim/hazards'
 import { rulesOf } from '../../src/sim/maps';
 import { isSolid } from '../../src/sim/maze/blocks';
 import { hasShelter } from '../../src/sim/maze/convoys';
-import { distancesFrom } from '../../src/sim/maze/distances';
+import { distancesFrom, stepsTo } from '../../src/sim/maze/distances';
 import { CELLS_SAVED, FEWEST_OWN } from '../../src/sim/maze/exits';
-import { LOOKOUT_COUNT } from '../../src/sim/maze/generate';
-import { centreCell, corridorAxis, isJunction, isOpen, isPlaza, sideBetween } from '../../src/sim/maze/grid';
+import { FLAT_CELLS_AT_AN_EXIT, LOOKOUT_COUNT } from '../../src/sim/maze/generate';
+import { centreCell, corridorAxis, isJunction, isOpen, isPlaza, neighbour, sideBetween, SIDES } from '../../src/sim/maze/grid';
 import { bestSideAt } from '../../src/sim/maze/helpers';
 import { CELLS_FROM_THE_DOGS, CONTRARY_CELLS, FEWEST_HAZARDS, MOST_SPREAD, spreadOf } from '../../src/sim/maze/placeHazards';
+import { CELLS_FROM_DANGER } from '../../src/sim/maze/placeStreams';
+import { CELLS_SAVED_BY_A_DROP } from '../../src/sim/maze/relief';
 import type { MazeRules } from '../../src/sim/maze/rules';
 import { canEscapeFrom, cellsTrappedBehind, WEAPON_COUNT } from '../../src/sim/maze/territory';
-import { MAZE, PLAYER } from '../../src/sim/tuning';
+import { MAZE, PLAYER, RELIEF } from '../../src/sim/tuning';
 import type { Difficulty, Hazard, Level, NeighbourKind } from '../../src/sim/types';
 
 const FIRST_FREE_CELLS = 3;
@@ -133,7 +135,7 @@ function convoyProblems(level: Level): string[] {
 
 function helperProblems(level: Level): string[] {
   const problems: string[] = [];
-  const { helpers, advice, exits } = level;
+  const { helpers, advice, exits, size, passages } = level;
   const kindsWith = (cell: number): string =>
     exits.filter(({ path }) => path.includes(cell)).map(({ kind }) => kind).join();
   if (helpers.length !== 2) problems.push(`${helpers.length} helpers`);
@@ -142,7 +144,7 @@ function helperProblems(level: Level): string[] {
   if (helpers.some(({ cell }) => !isJunction(level, cell))) problems.push('a helper away from the junctions');
   const ends = exits.map(({ cell }) => cell);
   for (const { helper, points, isSure } of advice) {
-    if (isSure === (bestSideAt(level, helpers[helper].cell, ends) === points)) {
+    if (isSure === (bestSideAt({ size, open: passages }, helpers[helper].cell, ends) === points)) {
       problems.push(isSure ? 'quico is sure and right' : 'quico hesitates and is wrong');
     }
   }
@@ -187,11 +189,80 @@ function blockProblems(level: Level, { blocks }: MazeRules): string[] {
   return problems;
 }
 
+function isFlat(level: Level, cells: readonly number[]): boolean {
+  return cells.every((cell) => level.heights[cell] === level.heights[cells[0]]);
+}
+
+function reliefProblems(level: Level, { relief }: MazeRules): string[] {
+  const problems: string[] = [];
+  const { size, heights, passages, drops, exits, hazards, territory, streams, weapons, lookouts, helpers, difficulty } = level;
+  if (!relief) return heights.some((height) => height !== 0) || drops.length > 0 ? ['relief on flat ground'] : [];
+  if (drops.length !== relief.drops[difficulty]) problems.push(`${drops.length} drops`);
+  const cells = Array.from(heights, (_, cell) => cell);
+  for (const cell of cells) {
+    for (const side of SIDES) {
+      const next = neighbour(size, cell, side);
+      if (next < 0) continue;
+      const isDrop = drops.some(({ from, to }) => (from === cell && to === next) || (from === next && to === cell));
+      if (!isDrop && Math.abs(heights[cell] - heights[next]) > 1) problems.push(`a step of two levels beside ${cell}`);
+    }
+  }
+  if (heights[centreCell(size)] !== 0 || !isFlat(level, cells.filter((cell) => isPlaza(size, cell)))) problems.push('a plaza on a slope');
+  if (!isFlat(level, territory.cells)) problems.push('a territory on a slope');
+  if (exits.some(({ path }) => !isFlat(level, path.slice(-FLAT_CELLS_AT_AN_EXIT)))) problems.push('an exit on a slope');
+  const standing = hazards.filter(({ track }) => track.length === 0);
+  if (standing.some((hazard) => !isFlat(level, cellsOf(level, hazard)))) problems.push('a hazard on a slope');
+  const dangers = new Set([
+    ...hazards.flatMap((hazard) => cellsOf(level, hazard)),
+    ...territory.cells,
+    ...streams.map(({ cell }) => cell),
+  ]);
+  const used = new Set([...dangers, ...weapons, ...lookouts, ...helpers.map(({ cell }) => cell)]);
+  const ends = exits.map(({ cell }) => cell);
+  const toExit = distancesFrom(level, ends).steps;
+  const fromCentre = distancesFrom({ size, open: passages }, [centreCell(size)]).steps;
+  if (exits.some(({ cell, path }) => fromCentre[cell] < path.length - 1)) problems.push('a drop that shortens a route');
+  for (const { from, to } of drops) {
+    const side = sideBetween(size, from, to);
+    if (heights[from] - heights[to] !== RELIEF.dropLevels) problems.push(`a drop of ${heights[from] - heights[to]} levels`);
+    if (((passages[from] >> side) & 1) === 0 || ((passages[to] >> ((side + 2) % 4)) & 1) === 1) problems.push('a drop that is not one way');
+    if (isOpen(level, from, side)) problems.push('a drop in the middle of a street');
+    if (toExit[from] - toExit[to] - 1 < CELLS_SAVED_BY_A_DROP) problems.push('a drop that saves nothing');
+    if (used.has(from) || used.has(to)) problems.push('something on the edge or at the foot of a drop');
+    const foot = SIDES.filter((way) => isOpen(level, to, way)).map((way) => neighbour(size, to, way));
+    if (foot.some((cell) => dangers.has(cell))) problems.push('a danger beside the foot of a drop');
+  }
+  const back = stepsTo({ size, open: passages }, ends);
+  if (cells.some((cell) => !isSolid(level, cell) && back[cell] < 0)) problems.push('somebody could be shut in');
+  return problems;
+}
+
+function streamProblems(level: Level, { streams: rules }: MazeRules): string[] {
+  const problems: string[] = [];
+  const { streams, difficulty, hazards, size } = level;
+  const countOf = (wanted: string): number => streams.filter(({ kind }) => kind === wanted).length;
+  const wanted = rules ? [rules.leaps[difficulty], rules.fords, rules.bridges] : [0, 0, 0];
+  if ([countOf('leap'), countOf('ford'), countOf('bridge')].join() !== wanted.join()) problems.push(`${streams.length} streams`);
+  for (const { cell, axis } of streams) {
+    const step = axis === 'x' ? 1 : size;
+    const around = [cell - step, cell, cell + step];
+    if (around.some((beside) => corridorAxis(level, beside) !== axis)) problems.push('a stream beside a corner or junction');
+    if (!isFlat(level, around)) problems.push('a stream on a slope');
+    const { steps } = distancesFrom(level, [cell]);
+    const dangers = [...hazards.flatMap(({ cell: place, track }) => (track.length > 0 ? track : [place])), ...level.territory.cells];
+    const others = streams.filter((other) => other.cell !== cell).map((other) => other.cell);
+    if ([...dangers, ...others].some((danger) => steps[danger] < CELLS_FROM_DANGER)) problems.push('a stream too close to a danger');
+  }
+  return problems;
+}
+
 export function problemsOf(level: Level): string[] {
   const rules = rulesOf(level.map);
   return [
     ...blockProblems(level, rules),
     ...routeProblems(level, rules),
+    ...reliefProblems(level, rules),
+    ...streamProblems(level, rules),
     ...hazardProblems(level),
     ...territoryProblems(level),
     ...castProblems(level),

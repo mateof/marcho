@@ -8,6 +8,7 @@ import type { Place as Spot } from '../actors/Players';
 import type { Vision } from '../core/Vision';
 import { isOnTheRoad, poseOfHazard } from '../hazards/clock';
 import { lookOf as lookOfMap, shownAs } from '../maps';
+import { groundOf } from '../maze/ground';
 import { zoneOfCell } from '../maze/zones';
 import { lookInMap } from '../roles';
 import { Bubbles, type SayOptions, type Speech } from './Bubbles';
@@ -53,7 +54,7 @@ export class Chatter {
     private readonly helpers: Helpers,
     speech: Speech | null,
   ) {
-    this.bubbles = new Bubbles(speech);
+    this.bubbles = new Bubbles(speech, groundOf(level));
   }
 
   get group(): Bubbles['group'] {

@@ -4,8 +4,10 @@ import type { Level, MatchState } from '../../sim/types';
 import type { Place } from '../actors/Players';
 import { INK_HEAD, inkUniform } from '../core/ink';
 import { Owned } from '../core/Owned';
+import { type GroundAt, groundOf, isHilly } from '../maze/ground';
 
 const TRUCES = 3;
+const TRUCE_SQUARES = 44;
 
 const VERTEX = `
 varying vec2 vSpot;
@@ -61,6 +63,8 @@ export class GroundEffects {
   private readonly truces: Ring[];
   private readonly mires: Ring[];
   private readonly ropes: Mesh[];
+  private readonly groundAt: GroundAt;
+  private readonly isHilly: boolean;
 
   constructor(
     private readonly level: Level,
@@ -68,8 +72,10 @@ export class GroundEffects {
     rope: Mesh['material'],
     ropeShape: Mesh['geometry'],
   ) {
+    this.groundAt = groundOf(level);
+    this.isHilly = isHilly(level);
     const plane = this.owned.keep(new PlaneGeometry(2, 2).rotateX(-Math.PI / 2));
-    const ring = (look: number): Ring => {
+    const ring = (look: number, shape = plane): Ring => {
       const material = this.owned.keep(
         new ShaderMaterial({
           vertexShader: VERTEX,
@@ -80,13 +86,13 @@ export class GroundEffects {
         }),
       );
       Object.assign(material.uniforms, inkUniform());
-      const mesh = new Mesh(plane, material);
+      const mesh = new Mesh(shape, material);
       mesh.visible = false;
       mesh.renderOrder = 2;
       this.group.add(mesh);
       return mesh;
     };
-    this.truces = Array.from({ length: TRUCES }, () => ring(0));
+    this.truces = Array.from({ length: TRUCES }, () => ring(0, this.isHilly ? this.owned.keep(new PlaneGeometry(2, 2, TRUCE_SQUARES, TRUCE_SQUARES).rotateX(-Math.PI / 2)) : plane));
     this.mires = Array.from({ length: players }, () => ring(1));
     this.owned.keep(ropeShape);
     this.ropes = Array.from({ length: players }, () => {
@@ -102,6 +108,7 @@ export class GroundEffects {
     this.truces.forEach((mesh, index) => {
       const truce = truces[index];
       mesh.visible = truce !== undefined && truce.endsAt > state.tick;
+      if (mesh.visible && this.isHilly) this.drape(mesh, truce);
       if (mesh.visible) this.lay(mesh, truce.x, truce.z, truce.radius, truceShare(truce.endsAt - state.tick), seconds, 0.045);
     });
     places.forEach(({ x, z, height }, index) => {
@@ -115,14 +122,22 @@ export class GroundEffects {
       if (!holder || !rope.visible) return;
       const [fromX, fromZ] = [centreX(this.level.size, holder.cell), centreZ(this.level.size, holder.cell)];
       const away = Math.max(0.4, Math.hypot(x - fromX, z - fromZ));
-      rope.position.set((x + fromX) / 2, 0.95 + Math.sin(seconds * 9) * 0.05, (z + fromZ) / 2);
+      rope.position.set((x + fromX) / 2, this.groundAt(fromX, fromZ) + 0.95 + Math.sin(seconds * 9) * 0.05, (z + fromZ) / 2);
       rope.rotation.y = Math.atan2(x - fromX, z - fromZ);
       rope.scale.set(1, 1, away);
     });
   }
 
+  private drape(mesh: Ring, { x, z, radius }: { x: number; z: number; radius: number }): void {
+    if (mesh.position.x === x && mesh.position.z === z && mesh.scale.x === radius) return;
+    const place = mesh.geometry.getAttribute('position');
+    const middle = this.groundAt(x, z);
+    for (let corner = 0; corner < place.count; corner++) place.setY(corner, this.groundAt(x + place.getX(corner) * radius, z + place.getZ(corner) * radius) - middle);
+    place.needsUpdate = true;
+  }
+
   private lay(mesh: Ring, x: number, z: number, size: number, share: number, seconds: number, height: number): void {
-    mesh.position.set(x, height, z);
+    mesh.position.set(x, this.groundAt(x, z) + height, z);
     mesh.scale.set(size, 1, size);
     const { uniforms } = mesh.material;
     uniforms.size.value = size;

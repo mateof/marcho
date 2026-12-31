@@ -116,6 +116,21 @@ export const GULLS = {
   stainedPace: 0.6,
 };
 
+export const RELIEF = {
+  levelHeight: 1,
+  dropLevels: 2,
+  fallTicks: 18,
+};
+
+export const STREAM = {
+  width: 0.9,
+  reach: 0.75,
+  clearHeight: 0.35,
+  outTicks: 36,
+  fordReach: 1.2,
+  fordPace: 0.7,
+};
+
 export const MATCH = {
   descentTicks: 120,
   countdownTicks: 120,

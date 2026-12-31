@@ -1,4 +1,4 @@
-import { DataTexture, type InstancedMesh, Mesh } from 'three';
+import { DataTexture, Mesh } from 'three';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { MatchRun } from '../../src/game/MatchRun';
 import type { BubbleId } from '../../src/i18n/bubbles';
@@ -112,8 +112,10 @@ it.each([['redes', true], ['porto', false]] as const)('leaves footprints of pain
 
 it.each([['redes', 'xabaril', 'suitcase'], ['redes', 'cans', 'paw'], ['porto', 'xabaril', 'paw'], ['porto', 'cans', 'paw']] as const)('marks the den in %s of the %s with a %s', (map, chaser, mark) => {
   const { world } = stageOf(map, 'polbo', 'gaze', chaser);
-  const meshes = world.scene.children.filter((child): child is InstancedMesh => child instanceof Mesh && child.geometry.hasAttribute('kind') && child.geometry.hasAttribute('tint'));
-  const kinds = meshes.flatMap(({ geometry, count }) => Array.from({ length: count }, (_, index) => DECALS[geometry.getAttribute('kind').getX(index)]));
+  const decals = world.scene.children.find((child): child is Mesh => child instanceof Mesh && child.geometry.hasAttribute('kind') && child.geometry.hasAttribute('tint'))!;
+  const [spots, painted] = [decals.geometry.getAttribute('uv'), decals.geometry.getAttribute('kind')];
+  const corners = Array.from({ length: spots.count }, (_, index) => index).filter((index) => spots.getX(index) === 0 && spots.getY(index) === 1);
+  const kinds = corners.map((index) => DECALS[painted.getX(index)]);
   expect(kinds.filter((kind) => kind === 'paw' || kind === 'suitcase')).toEqual([mark]);
   world.dispose();
 });

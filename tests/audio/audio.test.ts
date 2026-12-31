@@ -47,6 +47,16 @@ describe('sounds of the neighbours', () => {
     expect(recorder.played).toEqual([]);
   });
 
+  it('tell a fall from a splash and from a landing', () => {
+    const heard = (['fall', 'splash', 'land'] as const).map((type) => {
+      const recorder = new Recorder();
+      playOwn(type, recorder);
+      expect(recorder.played.length, type).toBeGreaterThan(1);
+      return JSON.stringify(recorder.played);
+    });
+    expect(new Set(heard).size).toBe(3);
+  });
+
   it('come from the side of the neighbour', () => {
     const recorder = new Recorder();
     warn('centola', recorder, 1, -0.5);

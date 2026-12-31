@@ -7,7 +7,7 @@ import { shownAs } from '../render/maps';
 import { lengthOf } from '../sim/math';
 import { GULLS, TICK_RATE } from '../sim/tuning';
 import type { Level, MatchState, SimEvent } from '../sim/types';
-import { isHunting, kindOf } from './neighbourhood';
+import { type GroundAhead, isHunting, kindOf } from './neighbourhood';
 
 export type Tone = 'plain' | 'good' | 'alert';
 
@@ -20,6 +20,7 @@ export interface Notice {
 }
 
 const PLAYER = 0;
+const GROUND_HINTS: Record<GroundAhead, keyof Messages> = { drop: 'dropAhead', uphill: 'uphillAhead', leap: 'streamAhead' };
 const ARROWS = ['→', '↓', '←', '↑'];
 
 const secondsLeft = ({ endsAt, tick }: MatchState): number => Math.ceil((endsAt - tick) / TICK_RATE);
@@ -41,6 +42,10 @@ export class Commentary {
   hint(kind: string): Notice | null {
     const text = neighbourText(kind, this.language);
     return text && { text: text.hint, detail: text.name, tone: 'plain' };
+  }
+
+  groundHint(ground: GroundAhead): Notice {
+    return { text: this.messages[GROUND_HINTS[ground]], tone: 'plain' };
   }
 
   gullWarning(): Notice {
@@ -110,6 +115,8 @@ export class Commentary {
           isInBubble: true,
         };
       }
+      case 'splash':
+        return { text: messages.streamAhead, tone: 'alert' };
       case 'splat':
         return { text: messages.gullHit, detail: messages.lambona, tone: 'alert' };
       case 'gullMisses':

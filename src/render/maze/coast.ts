@@ -1,5 +1,6 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Sphere, Vector3 } from 'three';
 import type { ZoneLooks } from '../maps';
+import type { GroundAt } from './ground';
 import { scatter } from './wallLayout';
 import { zoneAt } from './zones';
 
@@ -26,7 +27,7 @@ function outline(half: number, out: number, corner: number, share: number): read
   return [x, z];
 }
 
-export function buildCoast(half: number, seed: number, zones: ZoneLooks): BufferGeometry[] {
+export function buildCoast(half: number, seed: number, zones: ZoneLooks, groundAt: GroundAt = () => 0): BufferGeometry[] {
   const rings = zones[0].shore.length;
   const positions: number[] = [];
   const colors: number[] = [];
@@ -39,7 +40,7 @@ export function buildCoast(half: number, seed: number, zones: ZoneLooks): Buffer
     const wander = isWild ? (scatter(spot, 7, seed) - 0.5) * 1.5 : 0;
     shore.forEach(([out, y, tint], ring) => {
       const [x, z] = outline(half, out + (ring > 2 ? wander : 0), ring === 0 ? 0.01 : Math.min(CORNER, out + 0.5) + Math.max(0, out - CORNER) * 0.5, share);
-      positions.push(x, y - 0.015, z);
+      positions.push(x, y + groundAt(x, z) - 0.015, z);
       color.set(tint).multiplyScalar(0.96 + scatter(spot, ring, seed) * 0.08);
       colors.push(color.r, color.g, color.b);
     });

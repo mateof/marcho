@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { Commentary } from '../../src/shell/Commentary';
-import { hazardsAround } from '../../src/shell/neighbourhood';
+import { groundAhead, hazardsAround } from '../../src/shell/neighbourhood';
 import { createMatch } from '../../src/sim/match';
 import { generateLevel } from '../../src/sim/maze/generate';
+import { neighbour, SIDES } from '../../src/sim/maze/grid';
 import { centreX, centreZ } from '../../src/sim/space';
 import { GULLS, MATCH } from '../../src/sim/tuning';
 import type { ChaserState, Hazard, HazardKind, Level, MapId, PlayerState } from '../../src/sim/types';
@@ -109,5 +110,41 @@ describe('the last call', () => {
   it('also tells it to the player who is out first, unless there is nobody left', () => {
     expect(told(0, 1800, ['out', 'running'])).toBe('Saíches! Os demais teñen 30 segundos');
     expect(told(0, 1800, ['out'])).toBeUndefined();
+  });
+});
+
+describe('what is said about the ground', () => {
+  const redes = generateLevel('normal', 5, 0, 'redes');
+  const from = (cell: number): string | undefined => {
+    const ground = groundAhead(redes, { x: centreX(redes.size, cell), z: centreZ(redes.size, cell) });
+    return ground ? new Commentary('gl', () => '').groundHint(ground).text : undefined;
+  };
+  const openBeside = (cell: number): number[] => SIDES.filter((side) => (redes.passages[cell] >> side) & 1).map((side) => neighbour(redes.size, cell, side));
+
+  it('warns above a drop, not at its foot', () => {
+    for (const { from: above, to } of redes.drops) {
+      expect(from(above)).toBe('Por aquí só se baixa!');
+      expect(from(to)).not.toBe('Por aquí só se baixa!');
+    }
+  });
+
+  it('asks to jump only the stream that has to be jumped', () => {
+    for (const { cell, kind } of redes.streams) {
+      const heard = openBeside(cell).map(from);
+      if (kind === 'leap') expect(heard).toContain('Salta o regato!');
+      else expect(heard).not.toContain('Salta o regato!');
+    }
+  });
+
+  it('announces a slope to whoever has to climb it and says nothing on the level ground of Porto Marchar', () => {
+    const low = Array.from(redes.open.keys()).filter((cell) => openBeside(cell).some((beside) => redes.heights[beside] > redes.heights[cell]));
+    expect(low.map(from)).toContain('Costa arriba!');
+    const porto = generateLevel('normal', 5);
+    for (let cell = 0; cell < porto.open.length; cell++) expect(groundAhead(porto, { x: centreX(porto.size, cell), z: centreZ(porto.size, cell) })).toBeNull();
+  });
+
+  it('tells whoever ends up in the water what to do the next time', () => {
+    const text = new Commentary('gl', () => '').read({ type: 'splash', player: 0, stream: 0 }, createMatch(redes, { players: 1 }), redes)?.text;
+    expect(text).toBe('Salta o regato!');
   });
 });
