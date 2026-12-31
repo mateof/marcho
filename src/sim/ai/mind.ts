@@ -20,6 +20,13 @@ export interface Encounter {
   hasStopped: boolean;
 }
 
+export interface Shelter {
+  hazard: number;
+  facingX: number;
+  facingZ: number;
+  spot: { x: number; z: number } | null;
+}
+
 export interface BotMind extends RandomSource {
   skill: Difficulty;
   briefing: Briefing;
@@ -39,6 +46,7 @@ export interface BotMind extends RandomSource {
   encounter: Encounter | null;
   alarmedAt: number | null;
   isThreatened: boolean;
+  shelter: Shelter | null;
   startledUntil: number;
   repelled: number;
   caughtAt: number[];
@@ -103,6 +111,7 @@ export function createMind(level: Level, skill: Difficulty, seed: number): BotMi
     encounter: null,
     alarmedAt: null,
     isThreatened: false,
+    shelter: null,
     startledUntil: 0,
     repelled: 0,
     caughtAt: [],

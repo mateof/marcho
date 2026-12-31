@@ -1,3 +1,4 @@
+import { wholeRound } from './cast';
 import { shoutAtDogs } from './dogs';
 import { createChaser, createPack, stepChaser } from './chaser';
 import { distancesFrom } from './maze/distances';
@@ -21,7 +22,8 @@ export interface MatchOptions {
 const DROP_AT = -(MATCH.descentTicks + MATCH.countdownTicks);
 
 export function createMatch(level: Level, options: MatchOptions): MatchState {
-  const { players, round = 0 } = options;
+  const { players } = options;
+  const round = wholeRound(options.round ?? 0);
   const tick = DROP_AT - RULES[level.difficulty].overviewTicks;
   return {
     tick,
@@ -60,7 +62,14 @@ export function stepMatch(level: Level, state: MatchState, inputs: readonly Play
   state.events = [];
   if (state.over) return;
   state.tick += 1;
-  if (state.tick < 0) return;
+  if (state.tick < 0) {
+    state.players.forEach((player, index) => {
+      const { jump, act: isActing } = inputs[index] ?? IDLE_INPUT;
+      player.jumpHeld = jump;
+      player.actHeld = isActing;
+    });
+    return;
+  }
   if (state.tick === 0) state.events.push({ type: 'go' });
   stepTruces(level, state);
   state.players.forEach((player, index) => {

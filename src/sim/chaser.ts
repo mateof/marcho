@@ -2,7 +2,7 @@ import { clamp, lengthOf } from './math';
 import { distancesFrom, pathTo } from './maze/distances';
 import { isOpen, neighbour, sideBetween, SIDES, STEP_X } from './maze/grid';
 import { isExposed, reel } from './setbacks';
-import { cellAt, centreX, centreZ } from './space';
+import { cellAt, centreX, centreZ, nearestCell } from './space';
 import { bite, isDog, stepBite } from './dogs';
 import { isInTruce } from './truces';
 import { CHASER, DOGS, PLAYER, RULES } from './tuning';
@@ -81,9 +81,10 @@ function moveStraight(chaser: PackMember, x: number, z: number, speed: number): 
 
 function moveToCell(level: Level, chaser: PackMember, goal: number, speed: number): void {
   const { cells } = level.territory;
-  const here = cellAt(level.size, chaser.x, chaser.z);
-  if (here === goal) {
-    moveStraight(chaser, centreX(level.size, goal), centreZ(level.size, goal), speed);
+  const here = nearestCell(level.size, chaser.x, chaser.z);
+  const isOutside = cellAt(level.size, chaser.x, chaser.z) < 0;
+  if (here === goal || isOutside) {
+    moveStraight(chaser, centreX(level.size, here), centreZ(level.size, here), speed);
     return;
   }
   const isHome = cells.includes(here);
@@ -168,7 +169,7 @@ export function stepChaser(level: Level, state: MatchState): void {
     moveToCell(level, chaser, den, chaserSpeed(level));
     if (chaser.x === centreX(level.size, den) && chaser.z === centreZ(level.size, den)) chaser.mode = 'asleep';
   } else if (chaser.mode === 'biting') {
-    stepBite(state);
+    stepBite(level, state);
   } else if (chaser.mode === 'sitting') {
     chaser.modeTicks -= 1;
     if (chaser.modeTicks === 0) chaser.mode = 'returning';

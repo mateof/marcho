@@ -6,7 +6,7 @@ import { CELLS_SAVED, FEWEST_OWN, LONG_ROUTE_CELLS } from '../../src/sim/maze/ex
 import { LOOKOUT_COUNT } from '../../src/sim/maze/generate';
 import { centreCell, corridorAxis, isJunction, isOpen, isPlaza, sideBetween } from '../../src/sim/maze/grid';
 import { bestSideAt } from '../../src/sim/maze/helpers';
-import { CONTRARY_CELLS, FEWEST_HAZARDS, MOST_SPREAD, spreadOf } from '../../src/sim/maze/placeHazards';
+import { CELLS_FROM_THE_DOGS, CONTRARY_CELLS, FEWEST_HAZARDS, MOST_SPREAD, spreadOf } from '../../src/sim/maze/placeHazards';
 import { canEscapeFrom, cellsTrappedBehind, WEAPON_COUNT } from '../../src/sim/maze/territory';
 import { MAZE, PLAYER } from '../../src/sim/tuning';
 import type { Difficulty, Level, NeighbourKind } from '../../src/sim/types';
@@ -53,12 +53,14 @@ function hazardProblems(level: Level): string[] {
   const problems: string[] = [];
   const zone = new Set(level.territory.cells);
   const standing = level.hazards.filter(({ track }) => track.length === 0);
+  const fromZone = distancesFrom(level, level.territory.cells).steps;
   standing.forEach(({ cell, axis, variant }, index) => {
     const step = axis === 'x' ? 1 : level.size;
     const around = [cell - step, cell, cell + step];
     if (around.some((beside) => corridorAxis(level, beside) !== axis)) problems.push(`${variant} beside a corner or junction`);
     if (around.some((beside) => isJunction(level, beside))) problems.push(`${variant} on a junction`);
     if (zone.has(cell)) problems.push(`${variant} inside the territory`);
+    if (level.chaser === 'cans' && fromZone[cell] < CELLS_FROM_THE_DOGS) problems.push(`${variant} beside the ground of the dogs`);
     if (!HAZARD_VARIANTS[variant].difficulties.includes(level.difficulty)) problems.push(`${variant} is not for ${level.difficulty}`);
     if (level.exits.some(({ path }) => path.indexOf(cell) >= 0 && path.indexOf(cell) <= FIRST_FREE_CELLS + 1)) {
       problems.push(`${variant} too close to the centre`);

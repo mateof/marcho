@@ -1,4 +1,5 @@
 import { lengthOf } from './math';
+import { cellAt, keepInCell } from './space';
 import { DOGS, PENALTY } from './tuning';
 import type { Level, MatchState } from './types';
 
@@ -28,17 +29,19 @@ export function bite(state: MatchState, index: number): void {
   state.events.push({ type: 'bite', player: index });
 }
 
-function letGo(state: MatchState, index: number): void {
+export function letGo(state: MatchState, index: number): void {
   const player = state.players[index];
   player.bittenTicks = 0;
   player.isPatched = true;
   player.shieldTicks = PENALTY.shieldTicks;
-  state.chaser.mode = 'returning';
-  state.chaser.target = null;
+  if (state.chaser.mode === 'biting' && state.chaser.target === index) {
+    state.chaser.mode = 'returning';
+    state.chaser.target = null;
+  }
   state.events.push({ type: 'letGo', player: index });
 }
 
-export function stepBite(state: MatchState): void {
+export function stepBite(level: Level, state: MatchState): void {
   const { chaser } = state;
   const index = chaser.target!;
   const player = state.players[index];
@@ -48,6 +51,7 @@ export function stepBite(state: MatchState): void {
   }
   chaser.x = player.x - player.facingX * DRAGGED_BEHIND;
   chaser.z = player.z - player.facingZ * DRAGGED_BEHIND;
+  keepInCell(level.size, chaser, cellAt(level.size, player.x, player.z));
   chaser.facingX = player.facingX;
   chaser.facingZ = player.facingZ;
   player.bittenTicks -= 1;

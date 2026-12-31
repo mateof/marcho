@@ -1,3 +1,4 @@
+import { letGo } from './dogs';
 import { lengthOf } from './math';
 import { centreX, centreZ } from './space';
 import { CHASER, WEAPON } from './tuning';
@@ -23,6 +24,7 @@ export function useWeapon(state: MatchState, index: number): void {
     state.events.push({ type: 'gesture', player: index });
     return;
   }
+  if (chaser.mode === 'biting' && chaser.target !== null) letGo(state, chaser.target);
   player.armed = false;
   player.carries = null;
   chaser.mode = 'defeated';

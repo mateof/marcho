@@ -1,4 +1,4 @@
-import { castFor, chaserOf, helperOf } from '../cast';
+import { castFor, chaserOf, helperOf, wholeRound } from '../cast';
 import { sideCellsOf } from '../hazards';
 import { nextRandom, type RandomSource } from '../random';
 import { RULES } from '../tuning';
@@ -13,7 +13,7 @@ import { openLoops } from './loops';
 import { type PlacedHazards, placeHazards } from './placeHazards';
 import { findTerritory, placeWeapons } from './territory';
 
-export const GENERATOR_VERSION = 2;
+export const GENERATOR_VERSION = 3;
 const MOST_ATTEMPTS = 1024;
 const PLACEMENT_TRIES = 8;
 export const LOOKOUT_COUNT = 3;
@@ -123,7 +123,7 @@ function tryLevel(difficulty: Difficulty, seed: number, attempt: number, round: 
 
 export function generateLevel(difficulty: Difficulty, seed: number, round = 0): Level {
   for (let attempt = 0; attempt < MOST_ATTEMPTS; attempt++) {
-    const level = tryLevel(difficulty, seed, attempt, round);
+    const level = tryLevel(difficulty, seed, attempt, wholeRound(round));
     if (level) return level;
   }
   throw new Error(`No ${difficulty} maze for seed ${seed} in ${MOST_ATTEMPTS} attempts`);
