@@ -3,16 +3,18 @@ import { sideCellsOf } from '../hazards';
 import { rulesOf } from '../maps';
 import { nextRandom, type RandomSource } from '../random';
 import { RULES } from '../tuning';
-import type { Difficulty, Exit, Level, MapId, RouteKind } from '../types';
+import type { Difficulty, Exit, Hazard, Level, MapId, RouteKind, Stream, Territory } from '../types';
 import { fillDeadEnds } from './blocks';
 import { carve } from './carve';
-import { placeConvoys } from './convoys';
+import { cellsUnder, placeConvoys } from './convoys';
 import { distancesFrom } from './distances';
 import { openRoutes, type Route, shuffled } from './exits';
-import { centreCell, type Grid, isJunction, isPlaza, neighbour, SIDES } from './grid';
+import { centreCell, type Grid, isJunction, isPlaza, neighbour, type Side, SIDES } from './grid';
 import { adviceFor, placeHelpers } from './helpers';
 import { openLoops } from './loops';
 import { type PlacedHazards, placeHazards } from './placeHazards';
+import { placeStreams } from './placeStreams';
+import { type Ground, raise, withDrops } from './relief';
 import { findTerritory, placeWeapons } from './territory';
 
 export const GENERATOR_VERSION = 4;
@@ -20,6 +22,7 @@ const MOST_ATTEMPTS = 1024;
 const PLACEMENT_TRIES = 8;
 export const LOOKOUT_COUNT = 3;
 const LOOKOUT_FROM_CENTRE = 6;
+export const FLAT_CELLS_AT_AN_EXIT = 3;
 
 const KNOTS: Record<RouteKind, Exit['knots']> = { long: 1, middle: 2, short: 3 };
 
@@ -67,6 +70,36 @@ function hazardsNear(grid: Grid, { hazards }: PlacedHazards): number[][] {
   return near;
 }
 
+function groundOf(
+  grid: Grid,
+  routes: readonly Route[],
+  territory: Territory,
+  hazards: readonly Hazard[],
+  convoys: readonly Hazard[],
+  streams: readonly Stream[],
+  taken: ReadonlySet<number>,
+): Ground {
+  const lineOf = (cell: number, axis: Hazard['axis']): number[] => {
+    const step = axis === 'x' ? 1 : grid.size;
+    return [cell - step, cell, cell + step];
+  };
+  const underHazards = hazards.map((hazard) => cellsUnder(grid, hazard).sort((a, b) => a - b));
+  const byStreams = streams.map(({ cell, axis }) => lineOf(cell, axis));
+  const doorsteps = routes.map(({ path }) => path.slice(-FLAT_CELLS_AT_AN_EXIT));
+  const dangers = new Set([...underHazards, ...byStreams, ...convoys.map(({ track }) => track), territory.cells].flat());
+  const plaza = SIDES.flatMap((side) => {
+    const door = neighbour(grid.size, centreCell(grid.size), side);
+    return [centreCell(grid.size), neighbour(grid.size, door, ((side + 1) % 4) as Side), door];
+  });
+  const { steps, previous } = distancesFrom(grid, [territory.den]);
+  const zone = territory.cells.filter((cell) => steps[cell] > 0).map((cell) => [previous[cell], cell]);
+  return {
+    flats: [plaza, ...zone, ...doorsteps, ...underHazards, ...byStreams],
+    busy: new Set([...taken, ...dangers, ...doorsteps.flat()]),
+    dangers,
+  };
+}
+
 function tryLevel(difficulty: Difficulty, seed: number, attempt: number, round: number, map: MapId): Level | null {
   const random = { seed: (Math.imul(seed, 7919) + Math.imul(attempt, 104729)) | 0 };
   nextRandom(random);
@@ -101,8 +134,27 @@ function tryLevel(difficulty: Difficulty, seed: number, attempt: number, round: 
   if (!convoys) return null;
   const lookouts = placeLookouts(grid, (cell) => taken.has(cell), random);
   if (!lookouts) return null;
+  lookouts.forEach((cell) => taken.add(cell));
+  const dangers = [...placed.hazards, ...convoys].flatMap((hazard) => (hazard.track.length > 0 ? hazard.track : [hazard.cell]));
+  const streams = rules.streams
+    ? placeStreams(grid, routes, rules.streams, difficulty, (cell) => taken.has(cell), [...dangers, ...territory.cells], random)
+    : [];
+  if (!streams) return null;
+  const relief = rules.relief
+    ? raise(
+        grid,
+        routes,
+        rules.relief,
+        difficulty,
+        groundOf(grid, routes, territory, placed.hazards, convoys, streams, taken),
+        placed.maze,
+        random,
+      )
+    : { heights: new Int8Array(grid.open.length), drops: [] };
+  if (!relief) return null;
   const exits = exitsOf(routes, placed);
-  const passages = grid.open.slice();
+  const oneWay = withDrops(grid, relief.drops);
+  const passages = oneWay.open.slice();
   for (const { cell, side } of exits) passages[cell] |= 1 << side;
   return {
     map,
@@ -113,6 +165,9 @@ function tryLevel(difficulty: Difficulty, seed: number, attempt: number, round: 
     size,
     open: grid.open,
     passages,
+    heights: relief.heights,
+    drops: relief.drops,
+    streams,
     exits,
     hazards: [...placed.hazards, ...convoys],
     hazardsNear: hazardsNear(grid, placed),
@@ -123,7 +178,7 @@ function tryLevel(difficulty: Difficulty, seed: number, attempt: number, round: 
     cast,
     chaser: chaserOf(cast),
     helpers,
-    advice: adviceFor(grid, helpers, exits, random),
+    advice: adviceFor(oneWay, helpers, exits, random),
   };
 }
 

@@ -54,6 +54,19 @@ export interface Hazard {
   track: number[];
 }
 
+export interface Drop {
+  from: number;
+  to: number;
+}
+
+export type StreamKind = 'leap' | 'ford' | 'bridge';
+
+export interface Stream {
+  cell: number;
+  axis: 'x' | 'z';
+  kind: StreamKind;
+}
+
 export type RouteKind = 'long' | 'middle' | 'short';
 
 export interface Exit {
@@ -80,6 +93,9 @@ export interface Level {
   size: number;
   open: Uint8Array;
   passages: Uint8Array;
+  heights: Int8Array;
+  drops: Drop[];
+  streams: Stream[];
   exits: Exit[];
   hazards: Hazard[];
   hazardsNear: number[][];
@@ -98,6 +114,13 @@ export interface PlayerInput {
   z: number;
   jump: boolean;
   act: boolean;
+}
+
+export interface Fall {
+  into: 'drop' | 'stream';
+  ticksLeft: number;
+  toX: number;
+  toZ: number;
 }
 
 export type PlayerMode = 'running' | 'stunned' | 'reeled' | 'out';
@@ -149,6 +172,7 @@ export interface PlayerState {
   loafReadyAt: number;
   rideCells: number;
   adviceHeard: number | null;
+  fall: Fall | null;
 }
 
 export type ChaserMode = 'asleep' | 'warning' | 'chasing' | 'returning' | 'defeated' | 'biting' | 'sitting';
@@ -250,6 +274,8 @@ export type SimEvent =
   | { type: 'gullMisses'; player: number }
   | { type: 'gullLeaves'; player: number }
   | { type: 'cleaned'; player: number }
+  | { type: 'fall'; player: number; drop: number }
+  | { type: 'splash'; player: number; stream: number }
   | { type: 'finish'; player: number; exit: number }
   | { type: 'over' };
 

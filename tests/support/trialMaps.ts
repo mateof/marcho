@@ -29,7 +29,14 @@ function trialLook(real: MapLook, map: MapId): MapLook {
 
 export function withTrialRules<Real extends RulesModule>(real: Real, trials: readonly MapId[]): Real {
   const rules = real.rulesOf('porto');
-  const trial: MapRules = { ...rules, loopShare: 0.6, blocks: { longest: 4 }, cast: { ...rules.cast, chasers: ['cans', 'xabaril'] } };
+  const trial: MapRules = {
+    ...rules,
+    loopShare: 0.6,
+    blocks: { longest: 4 },
+    relief: { hills: 5, top: 4, drops: { easy: 1, normal: 2, hard: 3 } },
+    streams: { leaps: { easy: 1, normal: 1, hard: 1 }, fords: 1, bridges: 1 },
+    cast: { ...rules.cast, chasers: ['cans', 'xabaril'] },
+  };
   return {
     ...real,
     PLAYABLE_MAPS: MAP_IDS.filter((id) => real.PLAYABLE_MAPS.includes(id) || trials.includes(id)),
