@@ -242,7 +242,7 @@ Only one blow a tick lands on each victim: the nearest. A tie goes by the start 
 
 **Tables**, in `src/sim/tricks/tables.ts`. `EFFECTS` has how long each effect lasts, its `pace`, its `grip` and whether it takes the controls away (`isHelpless`) or protects (`shields`). Of the `gift` effects, or of the `harm` ones, only one at a time. Hurries never add up: the biggest counts, a greeting included, and none may go above 1.5. Among the slow ones, the heaviest. `TRICKS` says which effect each trick gives and how it is avoided. `ITEMS` has the group and the weights of each item and whether it `isFar`, for everybody and once every twelve seconds. `TRICK_LIMITS` has the caps.
 
-**Where to plug in.** Nothing uses these yet. The shared files (`types.ts`, `player.ts`, `match.ts`, `gulls.ts`, `view.ts`, `driver.ts`, `MatchRun.ts`, `WorldView.ts`, `messages.ts`) already call them:
+**Where to plug in.** The turbos are in; nothing uses the rest yet. The shared files (`types.ts`, `player.ts`, `match.ts`, `gulls.ts`, `view.ts`, `driver.ts`, `MatchRun.ts`, `WorldView.ts`, `messages.ts`) already call them:
 
 | Part | Hook | What it is |
 | --- | --- | --- |
@@ -251,10 +251,12 @@ Only one blow a tick lands on each victim: the nearest. A tie goes by the start 
 | Tricks | `Tricks`, `TrickBody` and `TrickEvent`, in `src/sim/tricks/types.ts` | Their state and events, for example the baskets |
 | Tricks | `TRICK_PLAYS`, in `src/sim/ai/tricks.ts` | How the rivals play. `view.tricks` has the rivals and `bodies` in sight |
 | Tricks | `TrickStage`, in `src/render/tricks/TrickStage.ts` | The drawing. `snapshot.bodies` is already between two steps |
-| Rides | `RIDES`, in `src/sim/slides.ts` | `startsSliding` after each step of a player, `keepSliding` instead of it while `player.slide`, and `meetTurbos` once a tick |
-| Rides | `Slide`, `Turbo`, `Sliding` and `RideEvent`, in the same file | Their data in `level.slides`, `level.turbos` and `player.slide`, and their events |
+| Rides | `RIDES`, in `src/sim/slides.ts` | `startsSliding` after each step of a player and `keepSliding` instead of it while `player.slide` |
+| Rides | `Slide`, `Sliding` and `RideEvent`, in the same file | Their data in `level.slides` and `player.slide`, and their events |
 | Rides | `RIDE_PLAYS`, in `src/sim/ai/rides.ts` | How a rival drives down a slide |
 | Rides | `RideStage`, in `src/render/maze/RideStage.ts` | The drawing |
+
+**Turbos.** A map with `hasTurbos` has two coffee pots on each of the four routes, in `level.turbos`, always the same number so that none gets cheaper than another. They stand `TURBOS.aside` metres from the middle of a straight street, three cells or more from hazards, drops, streams and the territory. Whoever comes within `TURBOS.reach` gets the `rush` effect, 1.35 times the pace for a second and a half: running down the middle is enough, and keeping to the other side avoids it. `player.sips` has the ones each player has drunk and when they may again, twelve seconds later, so nobody takes it from another. The drawing lays the ones you have drunk on their side. The rivals work out their crossings with the pace they have (`src/sim/ai/pace.ts`).
 
 `isCarried(player)` is true while falling or on a slide: nothing hurts them and their hands are busy.
 

@@ -23,6 +23,7 @@ export interface MazeRules {
   blocks: BlockRules | null;
   relief: ReliefRules | null;
   streams: StreamRules | null;
+  hasTurbos: boolean;
 }
 
 export const THIN_WALLS: MazeRules = {
@@ -31,6 +32,7 @@ export const THIN_WALLS: MazeRules = {
   blocks: null,
   relief: null,
   streams: null,
+  hasTurbos: false,
 };
 export const BLOCKS: MazeRules = {
   ...THIN_WALLS,

@@ -10,10 +10,13 @@ import { centreCell, corridorAxis, isJunction, isOpen, isPlaza, neighbour, sideB
 import { bestSideAt } from '../../src/sim/maze/helpers';
 import { CELLS_FROM_THE_DOGS, CONTRARY_CELLS, FEWEST_HAZARDS, MOST_SPREAD, spreadOf } from '../../src/sim/maze/placeHazards';
 import { CELLS_FROM_DANGER } from '../../src/sim/maze/placeStreams';
+import { CELLS_TO_BRAKE, TURBOS_PER_ROUTE } from '../../src/sim/maze/placeTurbos';
 import { CELLS_SAVED_BY_A_DROP } from '../../src/sim/maze/relief';
 import type { MazeRules } from '../../src/sim/maze/rules';
 import { canEscapeFrom, cellsTrappedBehind, WEAPON_COUNT } from '../../src/sim/maze/territory';
+import { centreX, centreZ } from '../../src/sim/space';
 import { MAZE, PLAYER, RELIEF } from '../../src/sim/tuning';
+import { TURBOS } from '../../src/sim/turbos';
 import type { Difficulty, Hazard, Level, NeighbourKind } from '../../src/sim/types';
 
 const FIRST_FREE_CELLS = 3;
@@ -256,6 +259,30 @@ function streamProblems(level: Level, { streams: rules }: MazeRules): string[] {
   return problems;
 }
 
+function turboProblems(level: Level, { hasTurbos }: MazeRules): string[] {
+  const problems: string[] = [];
+  const { turbos, exits, hazards, territory, streams, drops, size, weapons, lookouts, helpers } = level;
+  if (!hasTurbos) return turbos.length > 0 ? ['turbos where there should be none'] : [];
+  const cells = turbos.map(({ cell }) => cell);
+  if (exits.some(({ path }) => cells.filter((cell) => path.includes(cell)).length !== TURBOS_PER_ROUTE)) problems.push('routes with different turbos');
+  const dangers = [
+    ...hazards.flatMap(({ cell, track }) => (track.length > 0 ? track : [cell])),
+    ...territory.cells,
+    ...streams.map(({ cell }) => cell),
+    ...drops.flatMap(({ from, to }) => [from, to]),
+  ];
+  const { steps } = distancesFrom(level, dangers);
+  if (cells.some((cell) => steps[cell] >= 0 && steps[cell] < CELLS_TO_BRAKE)) problems.push('a turbo too close to a danger');
+  const used = new Set([...weapons, ...lookouts, ...helpers.map(({ cell }) => cell)]);
+  if (cells.some((cell) => used.has(cell))) problems.push('a turbo on something else');
+  for (const { cell, x, z } of turbos) {
+    const [offsetX, offsetZ] = [Math.abs(x - centreX(size, cell)), Math.abs(z - centreZ(size, cell))];
+    const [along, aside] = corridorAxis(level, cell) === 'x' ? [offsetX, offsetZ] : [offsetZ, offsetX];
+    if (along > 1e-9 || Math.abs(aside - TURBOS.aside) > 1e-9) problems.push('a turbo in the middle of the street');
+  }
+  return problems;
+}
+
 export function problemsOf(level: Level): string[] {
   const rules = rulesOf(level.map);
   return [
@@ -263,6 +290,7 @@ export function problemsOf(level: Level): string[] {
     ...routeProblems(level, rules),
     ...reliefProblems(level, rules),
     ...streamProblems(level, rules),
+    ...turboProblems(level, rules),
     ...hazardProblems(level),
     ...territoryProblems(level),
     ...castProblems(level),

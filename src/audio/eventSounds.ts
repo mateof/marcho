@@ -65,6 +65,10 @@ const OWN_SOUNDS: Partial<Record<SimEvent['type'], Own>> = {
     instrument.tone({ from: 720, to: 360, length: 0.34, volume: 0.14, type: 'sawtooth', delay: 0.16 });
   },
   cleaned: (instrument) => [0, 0.14].forEach((delay) => instrument.hiss({ from: 700, to: 2400, length: 0.09, volume: 0.16, delay })),
+  turbo: (instrument) => {
+    instrument.hiss({ from: 900, to: 5200, length: 0.32, volume: 0.24 });
+    [392, 523, 698, 932].forEach((from, index) => instrument.tone({ from, to: from * 1.12, length: 0.1, volume: 0.17, delay: index * 0.05 }));
+  },
   lookout: chime([440, 587, 740, 880], 0.12, 0.16, 0.5),
   bite: (instrument) => {
     instrument.tone({ from: 240, to: 110, length: 0.2, volume: 0.36, type: 'sawtooth' });

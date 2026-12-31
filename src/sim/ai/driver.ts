@@ -10,6 +10,7 @@ import { isCarried } from '../setbacks';
 import { isWithinThrow } from '../weapons';
 import { type Approach, bestJump, canRunThrough, isFlungAhead } from './crossing';
 import { type BotMind, type Encounter, recallOverview, remember, skillOf } from './mind';
+import { brakingShare, paceOfRival } from './pace';
 import { planPath } from './plan';
 import { RIDE_PLAYS } from './rides';
 import { playTricks } from './tricks';
@@ -193,7 +194,7 @@ function leapStream(mind: BotMind, view: BotView, run: PlayerInput): PlayerInput
   if (view.self.airTicks > 0) return run;
   if (mind.leap?.cell !== cell || mind.leap.isSpent) mind.leap = { cell, error: misjudge(mind), isSpent: false };
   const fromTheBank = STREAM.reach + PLAYER.radius;
-  const atFullSpeed = PLAYER.speed * (PLAYER.jumpTicks / 2 + mind.leap.error);
+  const atFullSpeed = PLAYER.speed * paceOfRival(view.self).share * (PLAYER.jumpTicks / 2 + mind.leap.error);
   if (view.self.stainTicks > 0 && distance < Math.max(fromTheBank, atFullSpeed) + BRAKING_ROOM) return IDLE_INPUT;
   const isStarting = lengthOf(view.self.vx, view.self.vz) < PLAYER.speed / 2;
   const takeOff = isStarting ? fromTheBank : atFullSpeed;
@@ -219,7 +220,8 @@ function crossHazard(mind: BotMind, view: BotView, run: PlayerInput): PlayerInpu
   const { cell, variant } = hazard;
   const reach = mechanicOf(variant).reach;
   if (mind.crossing?.cell === cell) return { ...run, jump: view.tick === mind.crossing.jumpAt };
-  const stopAt = reach + BRAKING_ROOM;
+  const pace = paceOfRival(view.self);
+  const stopAt = reach + BRAKING_ROOM * brakingShare(pace);
   if (distance > stopAt + DECIDING_ROOM) return strollOrRun(mind, view, run);
   if (distance < reach && !mechanic.isAlwaysThere) return run;
   if (view.self.shieldTicks * PLAYER.speed > distance + reach + MAZE.cell / 4) return run;
@@ -231,7 +233,7 @@ function crossHazard(mind: BotMind, view: BotView, run: PlayerInput): PlayerInpu
   if (view.tick >= encounter.readyAt && view.self.stainTicks === 0) {
     const speed = Math.max(0, (hazard.axis === 'x' ? view.self.vx : view.self.vz) * heading);
     const calmUntil = mind.calmUntil[cell];
-    const approach: Approach = { hazard, tick: view.tick, distance, speed, heading, across, calmUntil };
+    const approach: Approach = { hazard, tick: view.tick, distance, speed, pace, heading, across, calmUntil };
     const { clockError, readsTheSpin } = encounter;
     const getsAPush = readsTheSpin && isFlungAhead(approach, clockError);
     if (getsAPush || canRunThrough(approach, clockError, skillOf(mind).caution)) {

@@ -19,6 +19,7 @@ const EMPTY_BY_DEFAULT: Record<string, (part: unknown) => boolean> = {
   slides: (part) => (part as unknown[]).length === 0,
   turbos: (part) => (part as unknown[]).length === 0,
   slide: (part) => part === null,
+  sips: (part) => (part as unknown[]).length === 0,
   item: (part) => part === null,
   itemHeld: (part) => part === false,
   effects: (part) => Object.values(part as Effects).every((ticks) => ticks === 0),

@@ -20,6 +20,8 @@ const GESTURE_SECONDS = 2.6;
 const SUNK = 0.34;
 const FINISH_STEP = 1.15;
 const SPIN_SPEED = Math.PI * 5;
+const RUSH_LEAN = 0.34;
+const RUSH_STEPS = 2;
 
 export interface Entrant {
   role: RoleId;
@@ -39,6 +41,7 @@ interface Actor {
   animator: Animator<string>;
   trinkets: TrinketModels;
   heading: number;
+  lean: number;
   gesture: number;
   clips: ReturnType<typeof clipsOf>;
 }
@@ -80,11 +83,12 @@ export class Players {
       const holder = new Group();
       holder.add(model.mesh, trinkets.group);
       holder.scale.setScalar(PLAYER_SIZE);
+      holder.rotation.order = 'YXZ';
       model.mesh.receiveShadow = true;
       this.group.add(holder);
       const mess = new Mess(model);
       const animator = new Animator({ show: (pose) => model.show(mess.posed(pose)) }, clips, 'idle');
-      return { role, model, mess, clips, trinkets, animator, heading: 0, gesture: 0 };
+      return { role, model, mess, clips, trinkets, animator, heading: 0, lean: 0, gesture: 0 };
     });
     this.group.add(this.tokens.mesh);
   }
@@ -111,10 +115,13 @@ export class Players {
       const isDancing = heldBy !== null && this.level.hazards[heldBy].kind === 'balbina';
       actor.heading = isDancing ? actor.heading + SPIN_SPEED * delta : turnTowards(actor.heading, wanted, TURN_SPEED * delta);
       holder.position.set(x, height - Math.min(1, sinkTicks / 20) * SUNK, z);
+      const isRushing = clip === 'run' && player.effects.rush > 0;
+      actor.lean += ((isRushing ? RUSH_LEAN : 0) - actor.lean) * Math.min(1, delta * TURN_SPEED);
       holder.rotation.y = actor.heading;
+      holder.rotation.x = actor.lean;
       if (actor.model.isPatched !== isPatched) actor.model.isPatched = isPatched;
       const isSlowed = clip === 'run' && player.stainTicks > 0;
-      actor.animator.update(delta * (isSlowed ? GULLS.stainedPace : (CLIP_PACE[clip] ?? 1)));
+      actor.animator.update(delta * (isSlowed ? GULLS.stainedPace : isRushing ? RUSH_STEPS : (CLIP_PACE[clip] ?? 1)));
       const { loops, seconds } = actor.clips[clip];
       showTrinkets(actor.trinkets, trinketsOf(actor.role, clip, loops ? actor.animator.time % seconds : actor.animator.time));
     });

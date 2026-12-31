@@ -1,14 +1,9 @@
+import { meetTurbos } from './turbos';
 import type { Level, MatchState, PlayerInput } from './types';
 
 export interface Slide {
   kind: 'park' | 'water';
   path: number[];
-}
-
-export interface Turbo {
-  cell: number;
-  x: number;
-  z: number;
 }
 
 export interface Sliding {
@@ -33,5 +28,5 @@ export interface Rides {
 export const RIDES: Rides = {
   startsSliding: () => false,
   keepSliding: () => {},
-  meetTurbos: () => {},
+  meetTurbos,
 };

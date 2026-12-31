@@ -112,6 +112,8 @@ export class Commentary {
         return { text: messages.gullHit, detail: messages.lambona, tone: 'alert' };
       case 'gullMisses':
         return this.isCloseShave(state) ? { text: messages.gullMissed, detail: messages.lambona, tone: 'good', yieldsToAlerts: true } : null;
+      case 'turbo':
+        return { text: messages.turbo, tone: 'good', yieldsToAlerts: true };
       case 'lookout':
         return { text: messages.lookout, tone: 'good' };
       case 'finish':

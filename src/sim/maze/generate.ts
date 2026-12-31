@@ -14,6 +14,7 @@ import { adviceFor, placeHelpers } from './helpers';
 import { openLoops } from './loops';
 import { type PlacedHazards, placeHazards } from './placeHazards';
 import { placeStreams } from './placeStreams';
+import { placeTurbos } from './placeTurbos';
 import { type Ground, raise, withDrops } from './relief';
 import { findTerritory, placeWeapons } from './territory';
 
@@ -152,6 +153,10 @@ function tryLevel(difficulty: Difficulty, seed: number, attempt: number, round: 
       )
     : { heights: new Int8Array(grid.open.length), drops: [] };
   if (!relief) return null;
+  const edges = relief.drops.flatMap(({ from, to }) => [from, to]);
+  const toBrakeFor = [...dangers, ...territory.cells, ...streams.map(({ cell }) => cell), ...edges];
+  const turbos = rules.hasTurbos ? placeTurbos(grid, routes, (cell) => taken.has(cell), toBrakeFor, random) : [];
+  if (!turbos) return null;
   const exits = exitsOf(routes, placed);
   const oneWay = withDrops(grid, relief.drops);
   const passages = oneWay.open.slice();
@@ -169,7 +174,7 @@ function tryLevel(difficulty: Difficulty, seed: number, attempt: number, round: 
     drops: relief.drops,
     streams,
     slides: [],
-    turbos: [],
+    turbos,
     exits,
     hazards: [...placed.hazards, ...convoys],
     hazardsNear: hazardsNear(grid, placed),

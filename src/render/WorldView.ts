@@ -133,7 +133,7 @@ export class WorldView {
   private readonly groundEffects: GroundEffects;
   private readonly paintTracks: PaintTracks | null;
   private readonly tricks = new TrickStage();
-  private readonly rides = new RideStage();
+  private readonly rides: RideStage;
   private readonly edges = new EdgeMarks();
   private readonly vignette = new Vignette();
   private readonly veil: Mesh<PlaneGeometry, ShaderMaterial>;
@@ -190,6 +190,7 @@ export class WorldView {
     this.helpers = new Helpers(level, cloakroom, this.vision);
     this.pickups = new Pickups(level, entrants.length, toy, this.vision);
     this.particles = new Particles(toy);
+    this.rides = new RideStage(level, entrants.length, toy, this.vision, this.particles, groundAt);
     this.chatter = new Chatter(level, entrants[0].role, this.vision, this.helpers, speech);
     this.ownMark = speech && this.showcaseRadius === null ? new OwnMark(speech('you')) : null;
     if (this.ownMark) this.scene.add(this.ownMark.sprite);
@@ -301,7 +302,7 @@ export class WorldView {
     this.tricks.isStill = this.isReduced;
     this.tricks.update(snapshot, this.seconds, delta);
     this.rides.isStill = this.isReduced;
-    this.rides.update(snapshot, this.seconds, delta);
+    this.rides.update(snapshot, this.seconds, delta, isOverview);
     this.particles.update(delta);
     this.chatter.isStill = this.isReduced;
     this.chatter.update(snapshot, this.seconds, delta);

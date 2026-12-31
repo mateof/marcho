@@ -76,6 +76,7 @@ export function createPlayer(size: number, place: number): PlayerState {
     fall: null,
     dryBank: 0,
     slide: null,
+    sips: [],
     item: null,
     effects: noEffects(),
     guardTicks: 0,

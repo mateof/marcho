@@ -1,7 +1,8 @@
 import type { HazardVariantId } from './hazards';
 import type { Side } from './maze/grid';
-import type { RideEvent, Slide, Sliding, Turbo } from './slides';
+import type { RideEvent, Slide, Sliding } from './slides';
 import type { Effects, ItemId, TrickEvent, Tricks } from './tricks/types';
+import type { Sip, Turbo } from './turbos';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
@@ -181,6 +182,7 @@ export interface PlayerState {
   fall: Fall | null;
   dryBank: number;
   slide: Sliding | null;
+  sips: Sip[];
   item: ItemId | null;
   effects: Effects;
   guardTicks: number;

@@ -3,6 +3,7 @@ import type { MapRules } from './index';
 
 export const redes: MapRules = {
   ...BLOCKS,
+  hasTurbos: true,
   longRoute: { ...BLOCKS.longRoute, easy: [60, 76] },
   cast: {
     chasers: ['xabaril', 'cans'],
