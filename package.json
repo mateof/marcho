@@ -1,0 +1,30 @@
+{
+  "name": "marcho",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A race to get out of a maze, in the browser",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "vite build",
+    "preview": "vite preview",
+    "balance": "node tools/balance/run.mjs",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/three": "0.188.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  }
+}

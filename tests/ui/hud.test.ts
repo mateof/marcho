@@ -1,0 +1,47 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createMatch } from '../../src/sim/match';
+import { generateLevel } from '../../src/sim/maze/generate';
+import { Hud } from '../../src/ui/Hud';
+import { installFakePage } from '../support/fakeDom';
+
+const level = generateLevel('easy', 1);
+
+describe('Hud', () => {
+  let hud: Hud;
+  const show = (player: object): void => {
+    const state = createMatch(level, { players: 1, round: 0 });
+    Object.assign(state.players[0], player);
+    hud.update(level, state, [50]);
+  };
+
+  beforeEach(() => {
+    installFakePage();
+    hud = new Hud({ pause: () => {}, skip: () => {}, results: () => {} });
+    hud.begin(['Suso']);
+    hud.translate('gl');
+  });
+
+  it('says how many shouts are left for as long as the dog bites', () => {
+    const bite = hud.root.querySelector<HTMLElement>('.hud-bite')!;
+    show({});
+    expect(bite.hidden).toBe(true);
+    const texts = [0, 1, 2].map((shouts) => {
+      show({ bittenTicks: 90, shouts });
+      return bite.textContent;
+    });
+    expect(texts).toEqual(['Berra 3 veces!', 'Berra 2 veces!', 'Berra outra vez!']);
+    show({ bittenTicks: 0, shouts: 3 });
+    expect(bite.hidden).toBe(true);
+  });
+
+  it('only reads aloud what already has a bubble in the world', () => {
+    hud.say({ text: 'Por aí!', detail: 'Quico →', tone: 'plain', isInBubble: true });
+    expect(hud.isQuiet).toBe(true);
+    expect(hud.root.querySelector('.hud-notice')?.textContent).toBe('');
+    expect(hud.root.querySelector('[role="status"]')?.textContent).toBe('Por aí! Quico →');
+  });
+
+  it('leaves the marks around the circle to the world', () => {
+    expect(hud.root.querySelector('.edge-mark')).toBeNull();
+  });
+});

@@ -1,0 +1,255 @@
+import { fill, formatClock } from '../i18n/format';
+import type { Language } from '../i18n/languages';
+import { MESSAGES } from '../i18n/messages';
+import type { Notice } from '../shell/Commentary';
+import { carriedBy, isBitten, isHunting, shoutsLeft, SHOUTS_NEEDED, type UseMeaning } from '../shell/neighbourhood';
+import { phaseOf } from '../sim/match';
+import { MATCH, RULES, TICK_RATE } from '../sim/tuning';
+import type { Level, MatchState, PlayerState } from '../sim/types';
+import { button, element, icon, type IconName, ICONS, setText } from './dom';
+import { sketch } from './drawings/sketch';
+import { seatMark, seatStyle } from './seats';
+import { ThreadBar } from './ThreadBar';
+import { MEANINGS } from './useMeanings';
+
+export type SeatState = 'running' | 'stunned' | 'dragged' | 'chased' | 'nearExit' | 'out';
+
+const STATE_ICONS: Record<SeatState, IconName | null> = {
+  running: null,
+  stunned: 'stars',
+  dragged: 'back',
+  chased: 'alert',
+  nearExit: 'flag',
+  out: 'check',
+};
+const NOTICE_SECONDS = 2.2;
+const GO_TICKS = 50;
+const COUNTS = 3;
+const PLAYER = 0;
+
+const CARRIED: Record<string, string> = {
+  chestnut: '<path d="M4 17q0-9 12-14 12 5 12 14-2 10-12 10T4 17z" fill="#8a4a24"/><path d="M5 20q11-5 22 0-3 8-11 8T5 20z" fill="#d9a35c"/><path d="M11 11q3-4 6-4" stroke="#fff6e3" fill="none"/>',
+  loaf: '<path d="M3 21q0-14 13-15 13 1 13 15 0 5-5 5H8q-5 0-5-5z" fill="#d98a3d"/><path d="M10 12l3 6M16 10l3 7M22 12l2 5" stroke="#fff6e3" fill="none"/>',
+};
+
+export function seatStateOf(state: MatchState, seat: number, stepsLeft: number): SeatState {
+  const { mode } = state.players[seat];
+  if (mode === 'out') return 'out';
+  if (mode === 'stunned') return 'stunned';
+  if (mode === 'reeled') return 'dragged';
+  if (isHunting(state.chaser, seat)) return 'chased';
+  return stepsLeft <= NEAR_EXIT_CELLS ? 'nearExit' : 'running';
+}
+
+export const NEAR_EXIT_CELLS = 10;
+
+interface Seat {
+  root: HTMLElement;
+  badge: SVGSVGElement;
+  label: HTMLElement;
+  name: string;
+  state: SeatState | null;
+}
+
+export class Hud {
+  readonly root: HTMLElement;
+  readonly pause: HTMLButtonElement;
+  readonly results: HTMLButtonElement;
+  readonly skip: HTMLButtonElement;
+  readonly images: HTMLImageElement[] = [];
+  readonly mapArea = element('div', { class: 'hud-map', 'aria-hidden': 'true' });
+  private readonly clock = element('output', { class: 'hud-clock' });
+  private readonly seatsRow = element('ul', { class: 'hud-seats' });
+  private readonly count = element('strong', { class: 'hud-count', 'aria-hidden': 'true' });
+  private readonly noticeText = element('b');
+  private readonly noticeDetail = element('small');
+  private readonly notice: HTMLElement;
+  private readonly help = element('p', { class: 'hud-help', hidden: true });
+  private readonly polite = element('p', { class: 'unseen', role: 'status' });
+  private readonly urgent = element('p', { class: 'unseen', role: 'alert' });
+  private readonly intro: HTMLElement;
+  private readonly introTitle = element('h2');
+  private readonly introNote = element('p');
+  private readonly introBar = new ThreadBar();
+  private readonly skipText = element('span');
+  private readonly finished: HTMLElement;
+  private readonly finishedTitle = element('strong');
+  private readonly finishedNote = element('p');
+  private readonly resultsText = element('span');
+  private readonly bag: HTMLElement;
+  private readonly bagText = element('span');
+  private readonly bagPicture = element('span', { class: 'hud-bag-picture' });
+  private readonly prompt: HTMLElement;
+  private readonly promptKey = element('span', { class: 'hud-prompt-key' });
+  private readonly promptText = element('b');
+  private readonly bite: HTMLElement;
+  private readonly biteText = element('b');
+  private readonly pips = Array.from({ length: SHOUTS_NEEDED }, () => element('i'));
+  private seats: Seat[] = [];
+  private language: Language = 'gl';
+  private carried: string | null = null;
+  private noticeFor = 0;
+
+  constructor(actions: { pause(): void; skip(): void; results(): void }) {
+    this.pause = button('hud-pause', actions.pause, icon(ICONS.pause));
+    this.skip = button('secondary hud-skip', actions.skip, this.skipText);
+    this.results = button('primary hud-results', actions.results, this.resultsText);
+    this.notice = element('div', { class: 'hud-notice', 'aria-hidden': 'true' }, this.noticeText, this.noticeDetail);
+    this.intro = element('div', { class: 'hud-intro' }, this.introTitle, this.introNote, this.introBar.root, this.skip);
+    this.finished = element('div', { class: 'hud-finished' }, this.finishedTitle, this.finishedNote, this.results);
+    this.bag = element('div', { class: 'hud-bag', hidden: true }, this.bagPicture, this.bagText);
+    this.prompt = element('div', { class: 'hud-prompt', hidden: true }, this.promptKey, this.promptText);
+    this.bite = element('div', { class: 'hud-bite', hidden: true, role: 'alert' }, this.biteText, ...this.pips);
+    this.root = element(
+      'section',
+      { class: 'hud', hidden: true },
+      this.mapArea,
+      element('header', { class: 'hud-top' }, this.pause, this.clock, this.seatsRow),
+      this.count,
+      this.intro,
+      element('div', { class: 'hud-low' }, this.bite, this.help, this.notice, this.prompt),
+      this.bag,
+      this.finished,
+      this.polite,
+      this.urgent,
+    );
+  }
+
+  begin(names: readonly string[]): void {
+    this.images.length = 0;
+    this.seats = names.map((name, seat) => {
+      const image = element('img', { alt: '', class: 'portrait' });
+      const badge = icon(ICONS.check);
+      const label = element('span', { class: 'unseen' });
+      const root = element('li', { class: 'hud-seat' }, image, seatMark(seat), badge, label);
+      root.style.setProperty('--seat', seatStyle(seat).color);
+      this.images.push(image);
+      return { root, badge, label, name, state: null };
+    });
+    this.seatsRow.replaceChildren(...this.seats.map(({ root }) => root));
+    this.carried = null;
+    this.bag.hidden = true;
+    this.prompt.hidden = true;
+    this.finished.hidden = true;
+    this.teach(null);
+    this.noticeFor = 0;
+    this.notice.classList.remove('shown');
+    for (const region of [this.polite, this.urgent]) setText(region, '');
+  }
+
+  translate(language: Language): void {
+    this.language = language;
+    const messages = MESSAGES[language];
+    this.pause.setAttribute('aria-label', messages.pause);
+    setText(this.introTitle, messages.lookWell);
+    setText(this.introNote, messages.lookNote);
+    setText(this.skipText, messages.skip);
+    setText(this.finishedTitle, messages.youOut);
+    setText(this.finishedNote, messages.waitForRest);
+    setText(this.resultsText, messages.seeResults);
+    this.root.setAttribute('aria-label', messages.race);
+    this.carried = null;
+    this.bag.hidden = true;
+    for (const seat of this.seats) seat.state = null;
+  }
+
+  show(visible: boolean): void {
+    this.root.hidden = !visible;
+  }
+
+  say({ text, detail, tone, isInBubble = false }: Notice): void {
+    setText(tone === 'alert' ? this.urgent : this.polite, detail ? `${text} ${detail}` : text);
+    if (isInBubble) return;
+    setText(this.noticeText, text);
+    setText(this.noticeDetail, detail ?? '');
+    this.notice.dataset.tone = tone;
+    this.notice.classList.remove('shown');
+    void this.notice.offsetWidth;
+    this.notice.classList.add('shown');
+    this.noticeFor = NOTICE_SECONDS;
+  }
+
+  teach(controls: string | null): void {
+    this.help.hidden = controls === null;
+    if (controls === null || this.help.textContent === controls) return;
+    setText(this.help, controls);
+    setText(this.polite, controls);
+  }
+
+  get isQuiet(): boolean {
+    return this.noticeFor <= 0 && this.help.hidden === true;
+  }
+
+  pass(seconds: number): void {
+    if (this.noticeFor <= 0) return;
+    this.noticeFor -= seconds;
+    if (this.noticeFor <= 0) this.notice.classList.remove('shown');
+  }
+
+  ask(meaning: UseMeaning, key: HTMLElement | null): void {
+    const wanted = meaning !== 'gesture' && key !== null;
+    this.prompt.hidden = !wanted;
+    if (!wanted) return;
+    this.promptKey.replaceChildren(key);
+    setText(this.promptText, MESSAGES[this.language][MEANINGS[meaning].label]);
+  }
+
+  update(level: Level, state: MatchState, stepsLeft: readonly number[]): void {
+    const phase = phaseOf(state);
+    this.root.dataset.phase = phase;
+    setText(this.clock, formatClock(state.tick / TICK_RATE));
+    const overview = RULES[level.difficulty].overviewTicks;
+    const untilDrop = -(state.tick + MATCH.descentTicks + MATCH.countdownTicks);
+    this.introBar.set(untilDrop / overview);
+    this.showCount(state.tick);
+    state.players.forEach((_, seat) => this.showSeat(seat, seatStateOf(state, seat, stepsLeft[seat])));
+    const player = state.players[PLAYER];
+    this.showBag(carriedBy(player));
+    this.showBite(player);
+    this.finished.hidden = player.mode !== 'out';
+  }
+
+  private showCount(tick: number): void {
+    const isCounting = tick < 0 && tick >= -MATCH.countdownTicks;
+    const isGo = tick >= 0 && tick < GO_TICKS;
+    const text = isCounting ? String(Math.ceil((-tick / MATCH.countdownTicks) * COUNTS)) : isGo ? MESSAGES[this.language].go : '';
+    if (this.count.textContent === text) return;
+    this.count.classList.remove('shown');
+    void this.count.offsetWidth;
+    setText(this.count, text);
+    this.count.classList.toggle('shown', text !== '');
+    this.count.classList.toggle('go', isGo);
+  }
+
+  private showSeat(index: number, state: SeatState): void {
+    const seat = this.seats[index];
+    if (!seat || seat.state === state) return;
+    seat.state = state;
+    seat.root.dataset.state = state;
+    const name = STATE_ICONS[state];
+    seat.badge.classList.toggle('shown', name !== null);
+    if (name) seat.badge.querySelector('path')?.setAttribute('d', ICONS[name]);
+    setText(seat.label, `${index === PLAYER ? MESSAGES[this.language].you : seat.name}: ${MESSAGES[this.language][state]}`);
+  }
+
+  private showBag(carried: string | null): void {
+    if (carried === this.carried) return;
+    this.carried = carried;
+    this.bag.hidden = carried === null;
+    if (carried === null) return;
+    const messages = MESSAGES[this.language];
+    setText(this.bagText, carried === 'loaf' ? messages.loaf : carried === 'chestnut' ? messages.chestnut : '');
+    this.bagPicture.replaceChildren(sketch(CARRIED[carried] ?? CARRIED.chestnut, 32, 30));
+  }
+
+  private showBite(player: PlayerState): void {
+    const bitten = isBitten(player);
+    this.bite.hidden = !bitten;
+    if (!bitten) return;
+    const left = shoutsLeft(player);
+    const done = SHOUTS_NEEDED - left;
+    const { shoutNow, shoutOnce } = MESSAGES[this.language];
+    setText(this.biteText, left > 1 ? fill(shoutNow, { left }) : shoutOnce);
+    this.pips.forEach((pip, index) => pip.classList.toggle('done', index < done));
+  }
+}

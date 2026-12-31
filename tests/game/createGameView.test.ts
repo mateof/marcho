@@ -1,0 +1,154 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PEOPLE } from '../../src/characters/people';
+import type { GameView, MatchSetup } from '../../src/game/contract';
+import { createGameView } from '../../src/game/createGameView';
+import { MatchRun } from '../../src/game/MatchRun';
+import { Showroom } from '../../src/render/Showroom';
+import { WorldView } from '../../src/render/WorldView';
+import type { MatchState } from '../../src/sim/types';
+import { stubCanvas } from '../support/blankCanvas';
+
+const { drawn } = vi.hoisted(() => ({ drawn: [] as unknown[] }));
+
+vi.mock('three', async (original) => ({
+  ...(await original<typeof import('three')>()),
+  WebGLRenderer: class {
+    readonly info = { render: { calls: 1, triangles: 1 }, memory: { geometries: 0, textures: 0 } };
+    readonly shadowMap = {};
+    readonly renderLists = { dispose(): void {} };
+    readonly capabilities = { getMaxAnisotropy: () => 1 };
+    render(scene: unknown): void {
+      drawn.push(scene);
+    }
+    async compileAsync(): Promise<void> {}
+    setPixelRatio(): void {}
+    setSize(): void {}
+    setViewport(): void {}
+    setScissor(): void {}
+    setScissorTest(): void {}
+    setClearColor(): void {}
+    clear(): void {}
+    dispose(): void {}
+  },
+}));
+
+const setup = (seed: number): MatchSetup => ({ difficulty: 'easy', seed, round: 0, seats: [{ character: 'maruxa', skill: null }, { character: 'suso', skill: 'easy' }] });
+const place = { left: 0, top: 0, width: 300, height: 400 } as DOMRect;
+
+let view: GameView;
+let frames: ((now: number) => void)[];
+let now = 0;
+
+function pass(seconds: number): void {
+  for (let frame = 0; frame < seconds * 60; frame++) {
+    now += 1000 / 60;
+    for (const run of frames.splice(0)) run(now);
+  }
+}
+
+function ticks(): number[] {
+  const seen: number[] = [];
+  view.onFrame(({ tick }: MatchState) => seen.push(tick));
+  return seen;
+}
+
+describe('createGameView', () => {
+  beforeEach(() => {
+    stubCanvas();
+    drawn.length = 0;
+    frames = [];
+    vi.stubGlobal('requestAnimationFrame', (run: (now: number) => void) => frames.push(run));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    vi.stubGlobal('devicePixelRatio', 1);
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    vi.stubGlobal('window', globalThis);
+    const canvas = Object.assign(new EventTarget(), { clientWidth: 800, clientHeight: 600, getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) });
+    view = createGameView(canvas as unknown as HTMLCanvasElement);
+  });
+
+  afterEach(() => {
+    view.dispose();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('refuses to start before a match is ready', () => {
+    expect(() => view.start()).toThrow('Prepare a match before starting it');
+  });
+
+  it('tells how the loading goes, from nothing to all', async () => {
+    const shares: number[] = [];
+    await view.prepare(setup(1), (share) => shares.push(share));
+    expect([shares[0], shares.at(-1)]).toEqual([0, 1]);
+    expect(shares).toEqual([...shares].sort((a, b) => a - b));
+  });
+
+  it('keeps the match still until it starts, and while it is paused', async () => {
+    const seen = ticks();
+    await view.prepare(setup(1), () => {});
+    pass(0.5);
+    expect(seen).toEqual([]);
+    view.start();
+    pass(0.5);
+    const { length } = seen;
+    expect(seen.at(-1)).toBeGreaterThan(seen[0]);
+    view.setPaused(true);
+    pass(1);
+    expect(seen).toHaveLength(length);
+    view.setPaused(false);
+    pass(0.1);
+    expect(seen[length] - seen[length - 1]).toBeLessThan(5);
+  });
+
+  it('abandons a loading when another match takes its place, and gives back what it had built', async () => {
+    const started = vi.spyOn(MatchRun.prototype, 'advance');
+    const first = view.prepare(setup(1), () => {});
+    const second = view.prepare(setup(2), () => {});
+    await expect(first).rejects.toMatchObject({ name: 'AbortError' });
+    await second;
+    view.start();
+    pass(0.1);
+    expect(started.mock.contexts.every((run) => (run as MatchRun).level.seed === 2)).toBe(true);
+  });
+
+  it.each([
+    ['the character', () => view.showCharacter('maruxa', PEOPLE.maruxa.outfit, place)],
+    ['the menu', () => view.showBackdrop()],
+  ])('gives back a half built world when %s takes its place', async (_, leave) => {
+    let clock = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => (clock += 20));
+    const dispose = vi.spyOn(WorldView.prototype, 'dispose');
+    const seen = ticks();
+    let hasLeft = false;
+    const loading = view.prepare(setup(1), (share) => {
+      if (share <= 0.4 || hasLeft) return;
+      hasLeft = true;
+      leave();
+    });
+    await expect(loading).rejects.toMatchObject({ name: 'AbortError' });
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(() => view.start()).toThrow('Prepare a match before starting it');
+    pass(0.2);
+    expect(seen).toEqual([]);
+  });
+
+  it('leaves the match for the character and draws only the showroom', async () => {
+    const dispose = vi.spyOn(WorldView.prototype, 'dispose');
+    const showroom = vi.spyOn(Showroom.prototype, 'show');
+    const seen = ticks();
+    await view.prepare(setup(1), () => {});
+    view.start();
+    view.showCharacter('suso', PEOPLE.suso.outfit, place);
+    drawn.length = 0;
+    pass(0.2);
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(seen).toEqual([]);
+    expect(new Set(drawn)).toEqual(new Set([(showroom.mock.contexts[0] as Showroom).scene]));
+  });
+
+  it('stops everything when it is thrown away in the middle of a loading', async () => {
+    const loading = view.prepare(setup(1), () => {});
+    view.dispose();
+    await expect(loading).rejects.toMatchObject({ name: 'AbortError' });
+  });
+});

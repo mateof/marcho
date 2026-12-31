@@ -1,0 +1,240 @@
+import type { HazardVariantId } from './hazards';
+import type { Side } from './maze/grid';
+
+export type Difficulty = 'easy' | 'normal' | 'hard';
+
+export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'normal', 'hard'];
+
+export type HazardKind =
+  | 'centola'
+  | 'polbo'
+  | 'necoras'
+  | 'berberechos'
+  | 'percebes'
+  | 'navallas'
+  | 'balbina'
+  | 'remedios'
+  | 'fuco'
+  | 'moncho'
+  | 'pementos'
+  | 'lector'
+  | 'herminia'
+  | 'peliqueiro'
+  | 'chelo';
+
+export type ChaserKind = 'xabaril' | 'cans';
+
+export type HelperKind = 'farruco' | 'quico';
+
+export type NeighbourKind = HazardKind | ChaserKind | HelperKind;
+
+export interface Helper {
+  kind: HelperKind;
+  cell: number;
+}
+
+export interface Advice {
+  helper: number;
+  from: Side;
+  points: Side;
+  isSure: boolean;
+}
+
+export interface Hazard {
+  cell: number;
+  axis: 'x' | 'z';
+  variant: HazardVariantId;
+  offset: number;
+  kind: HazardKind;
+  look: number;
+  track: number[];
+}
+
+export type RouteKind = 'long' | 'middle' | 'short';
+
+export interface Exit {
+  side: Side;
+  cell: number;
+  kind: RouteKind;
+  knots: 1 | 2 | 3;
+  path: number[];
+  hazards: number[];
+  costs: Record<Difficulty, number>;
+}
+
+export interface Territory {
+  den: number;
+  cells: number[];
+}
+
+export interface Level {
+  version: number;
+  seed: number;
+  attempt: number;
+  difficulty: Difficulty;
+  size: number;
+  open: Uint8Array;
+  passages: Uint8Array;
+  exits: Exit[];
+  hazards: Hazard[];
+  hazardsNear: number[][];
+  territory: Territory;
+  weapons: number[];
+  lookouts: number[];
+  round: number;
+  cast: NeighbourKind[];
+  chaser: ChaserKind;
+  helpers: Helper[];
+  advice: Advice[];
+}
+
+export interface PlayerInput {
+  x: number;
+  z: number;
+  jump: boolean;
+  act: boolean;
+}
+
+export type PlayerMode = 'running' | 'stunned' | 'reeled' | 'out';
+
+export type Carried = 'chestnut' | 'loaf';
+
+export interface PlayerState {
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  facingX: number;
+  facingZ: number;
+  place: number;
+  mode: PlayerMode;
+  modeTicks: number;
+  shieldTicks: number;
+  airTicks: number;
+  jumpMemory: number;
+  jumpHeld: boolean;
+  actHeld: boolean;
+  armed: boolean;
+  stillTicks: number;
+  lookoutTicks: number;
+  knot: number;
+  thread: number[];
+  reelPath: number[];
+  reelTicks: number;
+  reelFromX: number;
+  reelFromZ: number;
+  exit: number | null;
+  finishedAt: number | null;
+  heldBy: number | null;
+  greeted: number[];
+  hasteTicks: number;
+  sinkTicks: number;
+  bittenTicks: number;
+  shouts: number;
+  isPatched: boolean;
+  carries: Carried | null;
+  holdToX: number;
+  holdToZ: number;
+  greetTicks: number;
+  greetSide: number;
+  danceTicks: number;
+  shoutTicks: number;
+  throwTicks: number;
+  loafReadyAt: number;
+  rideCells: number;
+  adviceHeard: number | null;
+}
+
+export type ChaserMode = 'asleep' | 'warning' | 'chasing' | 'returning' | 'defeated' | 'biting' | 'sitting';
+
+export interface ChaserState {
+  x: number;
+  z: number;
+  facingX: number;
+  facingZ: number;
+  mode: ChaserMode;
+  modeTicks: number;
+  target: number | null;
+  goal: number;
+  unseenTicks: number;
+}
+
+export interface WeaponState {
+  readyAt: number;
+}
+
+export interface Mover {
+  hazard: number;
+  x: number;
+  z: number;
+  facingX: number;
+  facingZ: number;
+  isActive: boolean;
+}
+
+export interface PackMember {
+  x: number;
+  z: number;
+  facingX: number;
+  facingZ: number;
+}
+
+export interface HazardClockState {
+  delay: number;
+  calmUntil: number;
+}
+
+export interface Truce {
+  helper: number | null;
+  x: number;
+  z: number;
+  radius: number;
+  endsAt: number;
+}
+
+export type SimEvent =
+  | { type: 'go' }
+  | { type: 'jump'; player: number }
+  | { type: 'land'; player: number }
+  | { type: 'stun'; player: number; hazard: number }
+  | { type: 'reel'; player: number; to: 'knot' | 'centre'; hazard: number | null }
+  | { type: 'reelEnd'; player: number }
+  | { type: 'pickup'; player: number; weapon: number }
+  | { type: 'gesture'; player: number }
+  | { type: 'chaserWakes'; player: number }
+  | { type: 'chaserGivesUp' }
+  | { type: 'chaserDefeated'; player: number }
+  | { type: 'chaserReturns' }
+  | { type: 'lookout'; player: number; lookout: number }
+  | { type: 'caught'; player: number; hazard: number }
+  | { type: 'released'; player: number; hazard: number }
+  | { type: 'greet'; player: number; hazard: number }
+  | { type: 'shove'; player: number; hazard: number }
+  | { type: 'moverWarns'; hazard: number }
+  | { type: 'bite'; player: number }
+  | { type: 'shout'; player: number; count: number }
+  | { type: 'letGo'; player: number }
+  | { type: 'dogSits'; player: number }
+  | { type: 'loaf'; player: number; hazard: number }
+  | { type: 'truceStarts'; player: number; helper: number }
+  | { type: 'truceEnds'; helper: number }
+  | { type: 'advice'; player: number; advice: number }
+  | { type: 'finish'; player: number; exit: number }
+  | { type: 'over' };
+
+export type MatchPhase = 'overview' | 'descent' | 'countdown' | 'race' | 'over';
+
+export interface MatchState {
+  tick: number;
+  endsAt: number;
+  over: boolean;
+  players: PlayerState[];
+  chaser: ChaserState;
+  weapons: WeaponState[];
+  movers: Mover[];
+  pack: PackMember[];
+  truces: Truce[];
+  hazardClocks: HazardClockState[];
+  helpersReadyAt: number[];
+  events: SimEvent[];
+}

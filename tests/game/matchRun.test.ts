@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import { levelFor, MatchRun } from '../../src/game/MatchRun';
+import type { MatchSetup } from '../../src/game/contract';
+import { fingerprint } from '../../src/sim/fingerprint';
+import { MATCH } from '../../src/sim/tuning';
+
+const setup: MatchSetup = {
+  difficulty: 'easy',
+  seed: 9,
+  round: 1,
+  seats: [null, 'easy', 'normal', 'hard'].map((skill) => ({ character: 'suso', skill: skill as 'easy' | null })),
+};
+const newRun = (): MatchRun => new MatchRun(levelFor(setup), setup);
+
+describe('a match in motion', () => {
+  it('brings the neighbours of its round', () => {
+    const chasers = [0, 1].map((round) => levelFor({ ...setup, round }).chaser);
+    expect(chasers).toEqual(['xabaril', 'cans']);
+  });
+
+  it('plays the same race whatever the frame rate', () => {
+    const [smooth, rough] = [newRun(), newRun()];
+    for (const run of [smooth, rough]) {
+      run.skipOverview();
+      run.input = { x: 127, z: 0, jump: false, act: false };
+    }
+    for (let frame = 0; frame < 144 * 10; frame++) smooth.advance(1 / 144);
+    while (rough.state.tick < smooth.state.tick) rough.advance(1 / 30);
+    while (smooth.state.tick < rough.state.tick) smooth.advance(1 / 144);
+    expect(fingerprint(rough.state)).toBe(fingerprint(smooth.state));
+  });
+
+  it('draws each player between the last two steps', () => {
+    const run = newRun();
+    run.skipOverview();
+    run.input = { x: 127, z: 0, jump: false, act: false };
+    while (run.state.tick < 30) run.advance(1 / 60);
+    const [from] = run.snapshot().places;
+    run.advance(0.5 / 60);
+    const [middle] = run.snapshot().places;
+    expect(middle.x).toBeGreaterThan(from.x);
+    expect(middle.x).toBeLessThanOrEqual(run.state.players[0].x);
+  });
+
+  it('does not try to catch up after a long stop', () => {
+    const run = newRun();
+    const { tick } = run.state;
+    run.advance(30);
+    expect(run.state.tick - tick).toBeLessThanOrEqual(6);
+  });
+
+  it('hands over every event once', () => {
+    const run = newRun();
+    run.skipOverview();
+    const heard: string[] = [];
+    for (let frame = 0; frame < (MATCH.descentTicks + MATCH.countdownTicks) / 2 + 30; frame++) heard.push(...run.advance(1 / 30).map(({ type }) => type));
+    expect(heard.filter((type) => type === 'go')).toHaveLength(1);
+  });
+
+  it('leaves the first seat to the person', () => {
+    const run = newRun();
+    run.skipOverview();
+    for (let frame = 0; frame < 900; frame++) run.advance(1 / 60);
+    const [me, ...rivals] = run.state.players;
+    expect(me.thread).toHaveLength(1);
+    expect(rivals.every(({ thread }) => thread.length > 1)).toBe(true);
+    expect(run.isShowcase).toBe(false);
+  });
+});
