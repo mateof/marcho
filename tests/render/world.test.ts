@@ -7,6 +7,7 @@ import { Vignette } from '../../src/render/effects/Vignette';
 import { lookOf } from '../../src/render/maps';
 import { Sea } from '../../src/render/maze/Sea';
 import { groundInRace, WorldView } from '../../src/render/WorldView';
+import { placeOnSlide, seatOn } from '../../src/sim/slides';
 import { centreX, centreZ } from '../../src/sim/space';
 import { NO_TRICKS } from '../../src/sim/tricks';
 import { MATCH, RELIEF } from '../../src/sim/tuning';
@@ -275,4 +276,28 @@ it('follows whoever falls down a drop without a jerk of the camera, and gives th
   for (const item of resources) (item as Mesh['geometry']).addEventListener('dispose', () => freed.add(item));
   world.dispose();
   expect([...resources].filter((item) => !freed.has(item))).toEqual([]);
+});
+
+it('looks further ahead for whoever slides, and not at all with reduced motion', () => {
+  const level = generateLevel('normal', 5, 0, 'redes');
+  const steps = WorldView.assemble({ level, entrants, atlas: new DataTexture(), speech: null });
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  const world = step.value;
+  const run = new MatchRun(level, { map: 'redes', difficulty: 'normal', seed: 5, round: 0, rules: NO_TRICKS, seats });
+  run.state.tick = 600;
+  const along = 1.4;
+  const at = placeOnSlide(level, level.slides[0], along, 0);
+  Object.assign(run.state.players[0], at, { facingX: 1, facingZ: 0 });
+  const still = run.snapshot();
+  const places = still.places.map((place, index) => (index === 0 ? { ...place, ...at } : place));
+  const leadWhen = (isReduced: boolean, isSliding: boolean): number => {
+    world.isReduced = isReduced;
+    run.state.players[0].slide = isSliding ? { ...seatOn(0), along } : null;
+    for (let frame = 0; frame < 200; frame++) world.update({ ...still, places }, 1 / 30);
+    return world.rig.focus.x - at.x;
+  };
+  expect([leadWhen(false, false), leadWhen(false, true)]).toEqual([expect.closeTo(1.1), expect.closeTo(2.2)]);
+  expect([leadWhen(true, false), leadWhen(true, true)]).toEqual([expect.closeTo(0), expect.closeTo(0)]);
+  world.dispose();
 });

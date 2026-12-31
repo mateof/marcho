@@ -167,7 +167,7 @@ describe('Shell', () => {
     expect(view.paused).toBe(true);
   });
 
-  it('offers to try again when the maze cannot be prepared', async () => {
+  it('offers to try again when the maze cannot be prepared, with another seed so that it does not fail again', async () => {
     const complaint = vi.spyOn(console, 'error').mockImplementation(() => {});
     view.failing = new Error('no maze');
     press('.home .primary');
@@ -178,7 +178,8 @@ describe('Shell', () => {
     press('.loading .primary');
     await vi.advanceTimersByTimeAsync(5000);
     expect(screen()).toBe('playing');
-    expect(view.setups[1]).toEqual(view.setups[0]);
+    expect(view.setups[1]).toEqual({ ...view.setups[0], seed: expect.any(Number) });
+    expect(view.setups[1].seed).not.toBe(view.setups[0].seed);
     expect(complaint).toHaveBeenCalledOnce();
     complaint.mockRestore();
   });
@@ -514,6 +515,30 @@ describe('Shell', () => {
     await vi.advanceTimersByTimeAsync(5000);
     getOut(0, 1800);
     expect(store.profile.records.easy).toBe(30);
+    complaint.mockRestore();
+  });
+
+  it('counts the time when a known maze fails and another takes its place, and not when that one is repeated', async () => {
+    store.profile.settings.items = false;
+    const complaint = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const repeat = async (): Promise<void> => {
+      press('.hud-results');
+      press('.trio button', 0);
+      await vi.advanceTimersByTimeAsync(5000);
+    };
+    await race();
+    getOut(0, 1800);
+    view.failing = new Error('no maze');
+    await repeat();
+    view.failing = null;
+    press('.loading .primary');
+    await vi.advanceTimersByTimeAsync(5000);
+    getOut(0, 1200);
+    expect(store.profile.records.easy).toBe(20);
+    await repeat();
+    getOut(0, 600);
+    expect(view.setups[3]).toEqual(view.setups[2]);
+    expect(store.profile.records.easy).toBe(20);
     complaint.mockRestore();
   });
 

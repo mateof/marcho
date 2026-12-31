@@ -146,7 +146,7 @@ export class Shell {
       back: () => this.goBack(),
     });
     this.gamepad = new GamepadScreen({ save: (bindings) => this.saveBindings(bindings), close: () => this.goBack() });
-    this.loading = new LoadingScreen({ retry: () => this.playAgain(), menu: () => this.goHome() });
+    this.loading = new LoadingScreen({ retry: () => this.playAnotherMaze(), menu: () => this.goHome() });
     this.pauseScreen = new PauseScreen({
       resume: () => this.resume(),
       restart: () => this.playAgain(),
@@ -384,6 +384,10 @@ export class Shell {
 
   private playAgain(): void {
     if (this.setup) void this.play(this.setup);
+  }
+
+  private playAnotherMaze(): void {
+    if (this.setup) void this.play({ ...this.setup, seed: freshSeed() });
   }
 
   private async play(setup: MatchSetup): Promise<void> {

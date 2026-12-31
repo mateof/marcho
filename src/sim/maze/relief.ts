@@ -108,7 +108,7 @@ function dropsWorthTaking(grid: Grid, routes: readonly Route[], { busy, dangers 
   return shuffled(drops, random).sort((a, b) => Number(walked.has(b.from)) - Number(walked.has(a.from)));
 }
 
-export function raise(
+export function* raise(
   grid: Grid,
   routes: readonly Route[],
   rules: ReliefRules,
@@ -116,7 +116,7 @@ export function raise(
   ground: Ground,
   maze: CostlyMaze,
   random: RandomSource,
-): Relief | null {
+): Generator<void, Relief | null> {
   const wanted = hillsOver(grid, rules, random);
   const ends = routes.map(({ path }) => path[path.length - 1]);
   const costsOver = (drops: readonly Drop[]): number[] => {
@@ -126,13 +126,16 @@ export function raise(
       return ends.map((end) => cost[end]);
     });
   };
+  yield;
   const usual = costsOver([]);
+  yield;
   let drops: Drop[] = [];
   let heights = settle(grid.size, wanted, ground.flats, drops);
   if (!heights) return null;
   for (const drop of dropsWorthTaking(grid, routes, ground, random)) {
     if (drops.length === rules.drops[difficulty]) break;
     if (drops.some(({ from }) => cellsApart(grid.size, from, drop.from) < CELLS_BETWEEN_DROPS)) continue;
+    yield;
     const together = [...drops, drop];
     const fromCentre = distancesFrom(withDrops(grid, together), [centreCell(grid.size)]).steps;
     if (routes.some(({ path }, index) => fromCentre[ends[index]] < path.length - 1)) continue;

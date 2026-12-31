@@ -99,6 +99,8 @@ for (const event of state.events) react(event);
 draw(level, state);
 ```
 
+A maze may need hundreds of attempts, so `generateLevel` can take half a second or more on a phone. `levelSteps` takes the same arguments, makes the same maze and stops every few milliseconds: `createGameView` goes through it in slices, so the loading screen keeps answering and can be left. What takes long inside an attempt has to `yield` too.
+
 Call `stepMatch` 60 times per second (`TICK_RATE`). The drawing reads `level` and `state` and never writes to them. `level` does not change during the race; `state` is plain JSON.
 
 **Time.** `state.tick` is negative before the race and 0 at the start. `phaseOf(state)` gives `overview`, `descent`, `countdown`, `race` or `over`. `skipOverview(state)` jumps to the descent.
