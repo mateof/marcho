@@ -375,6 +375,22 @@ describe('Shell', () => {
     expect(store.profile.hintsSeen).toContain('peliqueiro');
   });
 
+  it('warns of the winged shadow the first time, and then only tells how each drop ended', async () => {
+    await race();
+    const notice = (): string => overlay.querySelector('.hud-notice b')?.textContent ?? '';
+    const tell = (type: 'gullWarns' | 'splat' | 'gullMisses', player: number): string => {
+      view.hear([{ type, player }], view.state, view.level);
+      return notice();
+    };
+    const before = notice();
+    expect(tell('gullWarns', 1)).toBe(before);
+    expect(store.profile.hintsSeen).not.toContain('lambona');
+    expect(tell('gullWarns', 0)).toBe('Sombra con ás? Frea!');
+    expect(tell('splat', 0)).toBe('Premio!');
+    expect(tell('gullWarns', 0)).toBe('Premio!');
+    expect(tell('gullMisses', 0)).toBe('Por un pelo!');
+  });
+
   it('starts again in the same maze from the pause', async () => {
     await race();
     key('Escape');

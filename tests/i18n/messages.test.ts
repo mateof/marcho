@@ -95,6 +95,11 @@ describe('bubbles', () => {
     expect(Object.keys(BUBBLES.gl).filter((id) => !code.includes(`'${id}'`))).toEqual([]);
   });
 
+  it('wish luck to the stained player in the right gender', () => {
+    expect(LANGUAGES.map((language) => bubbleText('luckyDaughter', {}, language))).toEqual(['Iso dá sorte, filliña!', '¡Eso da suerte, hija!', "That's good luck, my dear!"]);
+    expect(LANGUAGES.map((language) => bubbleText('luckySon', {}, language))).toEqual(['Iso dá sorte, filliño!', '¡Eso da suerte, hijo!', "That's good luck, my dear!"]);
+  });
+
   it('stay empty for a line that is not written', () => {
     expect(bubbleText('nothing', {}, 'gl')).toBe('');
   });

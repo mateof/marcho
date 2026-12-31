@@ -56,6 +56,7 @@ const HINT_REACH = 6.5;
 const PREVIEW_PIXELS = 640;
 const PREVIEW_SEED = 11;
 const MENU_KEYS: Readonly<Record<string, MenuCommand>> = { ArrowUp: 'up', ArrowDown: 'down' };
+const GULL_HINT = 'lambona';
 const SPEAKERS = ['quico', 'herminia'];
 const BLOWS: Readonly<Partial<Record<SimEvent['type'], number>>> = { stun: 60, caught: 40, shove: 60, reel: 110, bite: 110, chaserWakes: 30 };
 
@@ -569,6 +570,7 @@ export class Shell {
       if (event.type === 'finish' && event.player === PLAYER) this.noteTime(state);
       const notice = this.commentary.read(event, state, level);
       if (notice && this.isRacing) this.hud.say(notice);
+      if (event.type === 'gullWarns' && event.player === PLAYER && this.isRacing && this.store.noteHint(GULL_HINT)) this.hud.say(this.commentary.gullWarning());
       const blow = BLOWS[event.type];
       if (blow && 'player' in event && event.player === PLAYER) this.shake(blow);
     }

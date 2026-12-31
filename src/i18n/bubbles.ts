@@ -26,6 +26,13 @@ const gl = {
   frozen: 'Conxelado',
   price: '2,95 €',
   noTouching: 'Ao peliqueiro non se lle toca.',
+  luckySon: 'Iso dá sorte, filliño!',
+  luckyDaughter: 'Iso dá sorte, filliña!',
+  betterAim: 'No meu tempo apuntaban peor.',
+  notMyFish: 'Iso non cho vendín eu!',
+  notSugar: 'Iso non é azucre, non.',
+  isPaint: 'É pintura! Seguro!',
+  offKey: 'Tamén ela desafina!',
 };
 
 export type BubbleId = keyof typeof gl;
@@ -55,6 +62,13 @@ const es: Record<BubbleId, string> = {
   frozen: 'Congelado',
   price: gl.price,
   noTouching: 'Al peliqueiro no se le toca.',
+  luckySon: '¡Eso da suerte, hijo!',
+  luckyDaughter: '¡Eso da suerte, hija!',
+  betterAim: 'En mis tiempos apuntaban peor.',
+  notMyFish: '¡Eso no te lo he vendido yo!',
+  notSugar: 'Eso no es azúcar, no.',
+  isPaint: '¡Es pintura! ¡Seguro!',
+  offKey: '¡Ella también desafina!',
 };
 
 const en: Record<BubbleId, string> = {
@@ -82,6 +96,13 @@ const en: Record<BubbleId, string> = {
   frozen: 'Frozen',
   price: gl.price,
   noTouching: 'Nobody touches the peliqueiro.',
+  luckySon: "That's good luck, my dear!",
+  luckyDaughter: "That's good luck, my dear!",
+  betterAim: 'Their aim was worse in my day.',
+  notMyFish: "You didn't buy that from me!",
+  notSugar: "That's not icing sugar.",
+  isPaint: "It's paint! Definitely!",
+  offKey: "She's off-key too!",
 };
 
 export type Place = 'corredoira' | 'praia' | 'peirao' | 'praza';

@@ -42,6 +42,28 @@ describe('a match in motion', () => {
     expect(middle.x).toBeLessThanOrEqual(run.state.players[0].x);
   });
 
+  it('slides the shadow of the gull between two steps and starts it where the player is', () => {
+    const run = newRun();
+    run.skipOverview();
+    run.input = { x: 127, z: 0, jump: false, act: false };
+    const { state } = run;
+    while (state.tick < 30) run.advance(1 / 60);
+    Object.assign(state.gulls[0], { x: 40, z: 40 });
+    for (let tick = 0; tick < 600 && state.gulls[0].phase !== 'following'; tick++) {
+      Object.assign(state.sky, { passesLeft: 1, nextAt: state.tick + 1 });
+      run.advance(1 / 60);
+    }
+    expect(state.gulls[0].phase).toBe('following');
+    expect(Math.abs(run.snapshot().gulls[0].x - state.players[0].x)).toBeLessThan(0.5);
+    const seen: number[] = [];
+    for (let frame = 0; frame < 40; frame++) {
+      run.advance(1 / 240);
+      seen.push(run.snapshot().gulls[0].ticksLeft);
+    }
+    const drops = seen.slice(1).map((left, index) => seen[index] - left);
+    for (const drop of drops) expect(drop).toBeCloseTo(0.25);
+  });
+
   it('does not try to catch up after a long stop', () => {
     const run = newRun();
     const { tick } = run.state;

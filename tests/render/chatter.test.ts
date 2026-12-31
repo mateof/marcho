@@ -167,6 +167,29 @@ describe('Chatter', () => {
     expect(scene.said).toEqual([['noTouching', undefined]]);
   });
 
+  it.each([['maruxa', 0, 'luckyDaughter'], ['suso', 0, 'luckySon'], ['suso', 1, 'betterAim']] as const)('says one thing about the stain of %s in the whole race, look %i', (own, look, line) => {
+    const scene = street([{ kind: 'herminia', variant: 'greeting', look }], own);
+    scene.state.players[1].stainTicks = 90;
+    scene.wait(1);
+    expect(lines(scene)).not.toContain(line);
+    scene.state.players[0].stainTicks = 90;
+    scene.wait(4);
+    scene.state.players[0].stainTicks = 0;
+    scene.wait(1);
+    scene.state.players[0].stainTicks = 90;
+    scene.wait(4);
+    expect(scene.said.filter(([id]) => id === line)).toHaveLength(1);
+  });
+
+  it('lets the peliqueiro see a stain without a word', () => {
+    const scene = street([{ kind: 'peliqueiro', variant: 'parade', track: base.exits[0].path.slice(0, 5) }]);
+    const { x, z } = scene.state.players[0];
+    scene.state.movers = [{ hazard: 0, x: x + 1, z, facingX: 1, facingZ: 0, isActive: true }];
+    scene.state.players[0].stainTicks = 90;
+    scene.wait(2);
+    expect(scene.said).toEqual([]);
+  });
+
   it('keeps quiet about what the player cannot see', () => {
     const scene = street([{ kind: 'remedios', variant: 'bakerPeel', cell: base.exits[0].cell }]);
     scene.state.tick = HAZARD_VARIANTS.bakerPeel.period * 2 - 10;

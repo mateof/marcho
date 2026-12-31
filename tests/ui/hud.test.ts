@@ -34,6 +34,17 @@ describe('Hud', () => {
     expect(bite.hidden).toBe(true);
   });
 
+  it('puts a drop on the face of whoever is stained, for as long as it lasts', () => {
+    const isStained = (): boolean => hud.root.querySelector('.hud-seat.stained') !== null;
+    show({ stainTicks: 1 });
+    expect(isStained()).toBe(true);
+    expect(hud.root.querySelector('.hud-seat .unseen')?.textContent).toBe('Ti: Manchado');
+    show({ stainTicks: 1, mode: 'stunned' });
+    expect(isStained()).toBe(true);
+    show({ stainTicks: 0 });
+    expect(isStained()).toBe(false);
+  });
+
   it('only reads aloud what already has a bubble in the world', () => {
     hud.say({ text: 'Por aí!', detail: 'Quico →', tone: 'plain', isInBubble: true });
     expect(hud.isQuiet).toBe(true);

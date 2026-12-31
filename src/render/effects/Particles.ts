@@ -41,6 +41,8 @@ export const WOOL: Omit<Burst, 'x' | 'y' | 'z'> = { count: 26, speed: 3.6, rise:
 export const CONFETTI: Omit<Burst, 'x' | 'y' | 'z'> = { count: 70, speed: 3.4, rise: 8.5, size: 0.17, lasts: 2.6, weight: 0.42, colours: [...PLAYER_COLOURS, 0xfff6e3], isFlat: true };
 export const SPLASH: Omit<Burst, 'x' | 'y' | 'z'> = { count: 8, speed: 1.6, rise: 2.4, size: 0.13, lasts: 0.5, weight: 1, colours: [0xeafcff, 0x8fd4e6] };
 
+export const CREAM: Omit<Burst, 'x' | 'y' | 'z'> = { count: 9, speed: 2, rise: 2.6, size: 0.15, lasts: 0.55, weight: 1, colours: [0xfff6e3, 0xffffff] };
+
 export class Particles {
   readonly mesh: InstancedMesh;
   share = 1;

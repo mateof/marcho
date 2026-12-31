@@ -1448,6 +1448,18 @@ kbd svg {
   margin: 0;
 }
 
+.hud-splat {
+  position: absolute;
+  top: -9px;
+  left: -7px;
+  display: none;
+  width: 100%;
+}
+
+.hud-seat.stained .hud-splat {
+  display: block;
+}
+
 .hud-seat > svg:not(.seat-mark) {
   position: absolute;
   top: 100%;

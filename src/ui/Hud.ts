@@ -12,13 +12,14 @@ import { seatMark, seatStyle } from './seats';
 import { ThreadBar } from './ThreadBar';
 import { MEANINGS } from './useMeanings';
 
-export type SeatState = 'running' | 'stunned' | 'dragged' | 'chased' | 'nearExit' | 'out';
+export type SeatState = 'running' | 'stunned' | 'dragged' | 'chased' | 'stained' | 'nearExit' | 'out';
 
 const STATE_ICONS: Record<SeatState, IconName | null> = {
   running: null,
   stunned: 'stars',
   dragged: 'back',
   chased: 'alert',
+  stained: null,
   nearExit: 'flag',
   out: 'check',
 };
@@ -32,12 +33,15 @@ const CARRIED: Record<string, string> = {
   loaf: '<path d="M3 21q0-14 13-15 13 1 13 15 0 5-5 5H8q-5 0-5-5z" fill="#d98a3d"/><path d="M10 12l3 6M16 10l3 7M22 12l2 5" stroke="#fff6e3" fill="none"/>',
 };
 
+const SPLAT = '<g stroke="#1b1230" stroke-width="2.6" fill="#fff6e3"><path d="M10 5q4-4 8 0 5-2 6 3 5 3 1 7 1 6-5 5-4 5-8 1-6 1-6-5-4-4 1-6 0-4 3-5z"/><circle cx="27" cy="23" r="2.6"/></g>';
+
 export function seatStateOf(state: MatchState, seat: number, stepsLeft: number): SeatState {
   const { mode } = state.players[seat];
   if (mode === 'out') return 'out';
   if (mode === 'stunned') return 'stunned';
   if (mode === 'reeled') return 'dragged';
   if (isHunting(state.chaser, seat)) return 'chased';
+  if (state.players[seat].stainTicks > 0) return 'stained';
   return stepsLeft <= NEAR_EXIT_CELLS ? 'nearExit' : 'running';
 }
 
@@ -127,7 +131,7 @@ export class Hud {
       const image = element('img', { alt: '', class: 'portrait' });
       const badge = icon(ICONS.check);
       const label = element('span', { class: 'unseen' });
-      const root = element('li', { class: 'hud-seat' }, image, seatMark(seat), badge, label);
+      const root = element('li', { class: 'hud-seat' }, image, element('span', { class: 'hud-splat' }, sketch(SPLAT, 32, 30)), seatMark(seat), badge, label);
       root.style.setProperty('--seat', seatStyle(seat).color);
       this.images.push(image);
       return { root, badge, label, name, state: null };
@@ -208,7 +212,10 @@ export class Hud {
     const untilDrop = -(state.tick + MATCH.descentTicks + MATCH.countdownTicks);
     this.introBar.set(untilDrop / overview);
     this.showCount(state.tick);
-    state.players.forEach((_, seat) => this.showSeat(seat, seatStateOf(state, seat, stepsLeft[seat])));
+    state.players.forEach(({ stainTicks }, seat) => {
+      this.showSeat(seat, seatStateOf(state, seat, stepsLeft[seat]));
+      this.seats[seat]?.root.classList.toggle('stained', stainTicks > 0);
+    });
     const player = state.players[PLAYER];
     this.showBag(carriedBy(player));
     this.showBite(player);

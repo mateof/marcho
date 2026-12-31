@@ -38,6 +38,10 @@ export class Commentary {
     return text && { text: text.hint, detail: text.name, tone: 'plain' };
   }
 
+  gullWarning(): Notice {
+    return { text: this.messages.gullWarning, detail: this.messages.lambona, tone: 'alert' };
+  }
+
   rivalNear({ hazards }: Level): Notice {
     const isCheloAround = hazards.some(({ kind }) => kind === 'chelo');
     if (!isCheloAround) return { text: this.messages.rivalNear, tone: 'plain' };
@@ -101,6 +105,10 @@ export class Commentary {
           isInBubble: true,
         };
       }
+      case 'splat':
+        return { text: messages.gullHit, detail: messages.lambona, tone: 'alert' };
+      case 'gullMisses':
+        return state.players[PLAYER].mode === 'running' ? { text: messages.gullMissed, detail: messages.lambona, tone: 'good' } : null;
       case 'lookout':
         return { text: messages.lookout, tone: 'good' };
       case 'finish':
