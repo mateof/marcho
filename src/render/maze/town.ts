@@ -2,8 +2,7 @@ import { isSolid } from '../../sim/maze/blocks';
 import { isPlaza } from '../../sim/maze/grid';
 import { MAZE } from '../../sim/tuning';
 import type { Level } from '../../sim/types';
-import { hasPassage } from '../../sim/walls';
-import { scatter, WALL } from './wallLayout';
+import { isWalled, scatter, WALL } from './wallLayout';
 import { zoneAt } from './zones';
 
 export const HOUSE_SHAPES = ['corner', 'narrow', 'wide', 'side', 'yard', 'deep', 'manor'] as const;
@@ -58,7 +57,7 @@ export function layTown(level: Level, coats: readonly (readonly number[])[]): Bu
     const [before, after] = [cellAt(first[0], first[1]), cellAt(second[0], second[1])];
     if (along === 'x' ? column < 0 || column >= size : row < 0 || row >= size) return false;
     if (isBuilt(first[0], first[1]) || isBuilt(second[0], second[1])) return false;
-    return before >= 0 ? !hasPassage(level, before, along === 'x' ? 1 : 0) : !hasPassage(level, after, along === 'x' ? 3 : 2);
+    return before >= 0 ? isWalled(level, before, along === 'x' ? 1 : 0) : isWalled(level, after, along === 'x' ? 3 : 2);
   };
   const isCovered = (row: number, column: number): boolean => [0, 1].some((up) => [0, 1].some((left) => isBuilt(row - up, column - left)));
   const isStraight = (row: number, column: number, along: 'x' | 'z'): boolean => {

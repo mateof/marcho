@@ -1,6 +1,7 @@
 import { BoxGeometry, type BufferGeometry, Color, Frustum, Group, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, MeshBasicMaterial, Sphere, Vector3 } from 'three';
 import { Owned } from '../core/Owned';
 import { createToyMaterial } from '../core/toyMaterial';
+import { type Footing, footingOf } from './footings';
 import type { GroundAt } from './ground';
 import { type Building, HOUSE_SHAPES, type HouseShape } from './town';
 import { type Standing, WallLowering } from './WallLowering';
@@ -65,13 +66,13 @@ class HousePile {
     this.mesh.count = 0;
   }
 
-  lay(members: readonly number[], buildings: readonly Building[], paints: readonly Painted[], dips: Float32Array, groundAt: GroundAt): void {
+  lay(members: readonly number[], buildings: readonly Building[], paints: readonly Painted[], dips: Float32Array, footings: readonly Footing[]): void {
     const { size, lid } = this.model;
     const place = new Matrix4();
     members.forEach((member, index) => {
       const { x, z, width, depth, height } = buildings[member];
       const tall = height / size.height;
-      this.mesh.setMatrixAt(index, place.makeScale(width / size.width, tall, depth / size.depth).setPosition(x, groundAt(x, z), z));
+      this.mesh.setMatrixAt(index, place.makeScale(width / size.width, tall, depth / size.depth).setPosition(x, footings[member].top, z));
       paints[member].coat.toArray(this.coats.array, index * 3);
       paints[member].tiles.toArray(this.tiles.array, index * 3);
       this.folds.setXY(index, dips[member], lid / tall);
@@ -94,7 +95,7 @@ class TownShadows {
   constructor(
     private readonly buildings: readonly Building[],
     private readonly models: TownLook['models'],
-    private readonly groundAt: GroundAt,
+    private readonly footings: readonly Footing[],
   ) {
     const box = this.owned.keep(new BoxGeometry(1, 1, 1).translate(0, 0.5, 0));
     const mesh = this.owned.keep(new InstancedMesh(box, this.owned.keep(new MeshBasicMaterial()), buildings.length));
@@ -117,7 +118,7 @@ class TownShadows {
       const { size, back, lid } = this.models[shape];
       const eaves = ((back + size.height) / 2) * (height / size.height) * SHADED_SHARE;
       const tall = eaves + (Math.min(eaves, lid) - eaves) * dips[member];
-      this.mesh.setMatrixAt(index, place.makeScale(width * SHADED_SHARE, tall, depth * SHADED_SHARE).setPosition(x, this.groundAt(x, z), z));
+      this.mesh.setMatrixAt(index, place.makeScale(width * SHADED_SHARE, tall, depth * SHADED_SHARE).setPosition(x, this.footings[member].top, z));
     });
     this.count = members.length;
     this.mesh.instanceMatrix.needsUpdate = true;
@@ -130,6 +131,7 @@ class TownShadows {
 
 export class TownView {
   readonly group = new Group();
+  readonly footings: readonly Footing[];
   private readonly owned = new Owned();
   private readonly near = new Map<HouseShape, HousePile>();
   private readonly far = new Map<PlainShape, HousePile>();
@@ -144,14 +146,16 @@ export class TownView {
   constructor(
     private readonly buildings: readonly Building[],
     { roofs, models }: TownLook,
-    private readonly groundAt: GroundAt,
+    groundAt: GroundAt,
   ) {
+    this.footings = buildings.map((building) => footingOf(building, groundAt));
     const material = this.owned.keep(createToyMaterial({ isTown: true }));
     this.lowering = new WallLowering(
-      buildings.map(({ x, z, width, depth, height, shape }) => ({ x, z, width, depth, back: (models[shape].back * height) / models[shape].size.height })),
+      buildings.map(({ x, z, width, depth, height, shape }, index) => ({ x, z, width, depth, back: (models[shape].back * height) / models[shape].size.height, base: this.footings[index].top })),
+      groundAt,
     );
     this.paints = buildings.map(({ coat, zone, shade }) => ({ coat: new Color(coat), tiles: new Color(roofs[zone]).multiplyScalar(shade) }));
-    this.shadows = this.owned.keep(new TownShadows(buildings, models, groundAt));
+    this.shadows = this.owned.keep(new TownShadows(buildings, models, this.footings));
     this.group.add(this.shadows.mesh);
     for (const shape of HOUSE_SHAPES) {
       const room = buildings.filter((building) => building.shape === shape).length;
@@ -183,7 +187,7 @@ export class TownView {
     const shading: number[] = [];
     const seen: { member: number; away: number }[] = [];
     this.buildings.forEach((building, member) => {
-      ball.center.set(building.x, this.groundAt(building.x, building.z) + building.height / 2, building.z);
+      ball.center.set(building.x, this.footings[member].top + building.height / 2, building.z);
       const reachOut = Math.hypot(building.width, building.depth, building.height) / 2 + EAVES + STEP * 2;
       ball.radius = reachOut + SHADOW_REACH;
       if (!this.frustum.intersectsSphere(ball)) return;
@@ -207,8 +211,8 @@ export class TownView {
       else piles.set(key, [member]);
     }
     const { dips } = this.lowering;
-    for (const [shape, pile] of this.near) pile.lay(close.get(shape) ?? [], this.buildings, this.paints, dips, this.groundAt);
-    for (const [shape, pile] of this.far) pile.lay(distant.get(shape) ?? [], this.buildings, this.paints, dips, this.groundAt);
+    for (const [shape, pile] of this.near) pile.lay(close.get(shape) ?? [], this.buildings, this.paints, dips, this.footings);
+    for (const [shape, pile] of this.far) pile.lay(distant.get(shape) ?? [], this.buildings, this.paints, dips, this.footings);
     this.shadows.lay(shading, dips);
   }
 

@@ -5,6 +5,7 @@ import { BODY_ROOM, type Vision } from '../core/Vision';
 import { Owned } from '../core/Owned';
 import { ShapeBuilder } from '../core/ShapeBuilder';
 import type { Place } from '../actors/Players';
+import { type GroundAt, groundOf } from '../maze/ground';
 
 const FLIGHT = 0.28;
 
@@ -21,6 +22,7 @@ export class Pickups {
   private readonly carried: InstancedMesh;
   private readonly loaves: InstancedMesh;
   private readonly thrown: Mesh;
+  private readonly groundAt: GroundAt;
   private readonly lastCarried: Carried[];
   private flight: { from: Vector3; to: Vector3; seconds: number; land: () => void } | null = null;
 
@@ -30,6 +32,7 @@ export class Pickups {
     material: Material,
     private readonly vision: Vision,
   ) {
+    this.groundAt = groundOf(level);
     const basket = new ShapeBuilder()
       .cylinder(0.62, 0.46, 0.42, 10, 0xc98f4e, { at: [0, 0.21, 0] })
       .ring(0.62, 0.08, 0x8a5a33, { at: [0, 0.43, 0], turn: [Math.PI / 2, 0, 0] }, 12, 5);
@@ -53,7 +56,7 @@ export class Pickups {
 
   throwFrom(player: number, from: Place, to: { x: number; z: number }, land: () => void): void {
     this.thrown.geometry = this.lastCarried[player] === 'loaf' ? this.loaves.geometry : this.carried.geometry;
-    this.flight = { from: new Vector3(from.x, 1.8, from.z), to: new Vector3(to.x, 0.9, to.z), seconds: 0, land };
+    this.flight = { from: new Vector3(from.x, this.groundAt(from.x, from.z) + 1.8, from.z), to: new Vector3(to.x, this.groundAt(to.x, to.z) + 0.9, to.z), seconds: 0, land };
   }
 
   update(state: MatchState, places: readonly Place[], seconds: number, delta: number, isOverview: boolean): void {
@@ -64,14 +67,14 @@ export class Pickups {
       const [x, z] = [centreX(size, cell), centreZ(size, cell)];
       const isThere = !isOverview && state.weapons[index].readyAt <= state.tick && this.vision.sees(x, z, BODY_ROOM);
       const grown = isThere ? 1.15 : 0;
-      this.baskets.setMatrixAt(index, matrix.compose(new Vector3(x, Math.sin(seconds * 2.4) * 0.06 + 0.06, z), upright, new Vector3(grown, grown, grown)));
+      this.baskets.setMatrixAt(index, matrix.compose(new Vector3(x, this.groundAt(x, z) + Math.sin(seconds * 2.4) * 0.06 + 0.06, z), upright, new Vector3(grown, grown, grown)));
     });
     this.baskets.instanceMatrix.needsUpdate = true;
     places.forEach(({ x, z, height }, index) => {
       const item = state.players[index].carries;
       if (item) this.lastCarried[index] = item;
       const isSeen = index === 0 || this.vision.sees(x, z, BODY_ROOM);
-      const at = new Vector3(x + 0.62, height + 2.55 + Math.sin(seconds * 3 + index) * 0.06, z);
+      const at = new Vector3(x + 0.62, this.groundAt(x, z) + height + 2.55 + Math.sin(seconds * 3 + index) * 0.06, z);
       const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), seconds * 1.6);
       const shown = (kind: typeof item): Vector3 => new Vector3().setScalar(isSeen && item === kind ? 1.1 : 0);
       this.carried.setMatrixAt(index, matrix.compose(at, turn, shown('chestnut')));

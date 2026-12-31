@@ -3,6 +3,8 @@ import { Owned } from '../core/Owned';
 import { createToyMaterial, LOWEST_SHARE } from '../core/toyMaterial';
 import type { WalledZones, WallShapes } from '../maps';
 import { screenOf, type Standing, WallLowering } from './WallLowering';
+import { type Footing, footingOf } from './footings';
+import type { GroundAt } from './ground';
 import { WALL, type WallPiece } from './wallLayout';
 
 const UP = new Vector3(0, 1, 0);
@@ -37,7 +39,7 @@ class WallShadows {
   private count = 0;
   private readonly owned = new Owned();
 
-  constructor(pieces: readonly WallPiece[]) {
+  constructor(pieces: readonly WallPiece[], footings: readonly Footing[]) {
     const height = WALL.height * 0.9;
     const box = this.owned.keep(new BoxGeometry(1, height, WALL.thickness * 0.7).translate(0, height / 2, 0));
     this.dips = new InstancedBufferAttribute(new Float32Array(pieces.length), 1);
@@ -49,10 +51,10 @@ class WallShadows {
         .replace('#include <common>', '#include <common>\nattribute float dip;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed.y *= mix(1.0, ${LOWEST_SHARE.toFixed(2)}, dip);`);
     };
-    this.places = pieces.map(({ x, z, along, shape }) => {
+    this.places = pieces.map(({ x, z, along, shape }, index) => {
       const turn = new Quaternion().setFromAxisAngle(UP, along === 'z' ? Math.PI / 2 : 0);
       const length = shape === 'post' ? WALL.thickness * 0.7 : WALL.length + 0.1;
-      return new Matrix4().compose(new Vector3(x, 0, z), turn, new Vector3(length, 1, 1));
+      return new Matrix4().compose(new Vector3(x, footings[index].top, z), turn, new Vector3(length, 1, 1));
     });
     mesh.customDepthMaterial = depth;
     mesh.castShadow = true;
@@ -121,6 +123,7 @@ interface Batch {
 
 export class WallView {
   readonly group = new Group();
+  readonly footings: readonly Footing[];
   private readonly batches: Batch[] = [];
   private readonly owned = new Owned();
   private readonly lowering: WallLowering;
@@ -134,12 +137,17 @@ export class WallView {
   constructor(
     private readonly pieces: readonly WallPiece[],
     zones: WalledZones,
+    groundAt: GroundAt = () => 0,
   ) {
-    this.lowering = new WallLowering(pieces.map(screenOf));
-    this.shadows = this.owned.keep(new WallShadows(pieces));
+    this.footings = pieces.map((piece) => footingOf(screenOf(piece), groundAt));
+    this.lowering = new WallLowering(
+      pieces.map((piece, index) => ({ ...screenOf(piece), base: this.footings[index].top })),
+      groundAt,
+    );
+    this.shadows = this.owned.keep(new WallShadows(pieces, this.footings));
     this.group.add(this.shadows.mesh);
     const material = this.owned.keep(createToyMaterial({ dips: true }));
-    this.places = pieces.map(({ x, z, along }) => new Matrix4().makeRotationY(along === 'z' ? Math.PI / 2 : 0).setPosition(x, 0, z));
+    this.places = pieces.map(({ x, z, along }, index) => new Matrix4().makeRotationY(along === 'z' ? Math.PI / 2 : 0).setPosition(x, this.footings[index].top, z));
     const shapeOf = (shapes: WallShapes, { shape, variant }: WallPiece): BufferGeometry => (shape === 'post' ? shapes.post() : shapes.run(variant));
     for (const members of batchWalls(pieces)) {
       const [first] = members;
@@ -172,7 +180,7 @@ export class WallView {
       const distant: number[] = [];
       for (const piece of members) {
         const place = this.pieces[piece];
-        ball.center.set(place.x, 0, place.z);
+        ball.center.set(place.x, this.footings[piece].top, place.z);
         ball.radius = PIECE_REACH + SHADOW_REACH;
         if (!this.frustum.intersectsSphere(ball)) continue;
         shading.push(piece);

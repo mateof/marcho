@@ -4,6 +4,7 @@ import { generateLevel } from '../sim/maze/generate';
 import { TICK_RATE } from '../sim/tuning';
 import type { ChaserState, Gull, Level, MatchState, Mover, PackMember, PlayerInput, SimEvent } from '../sim/types';
 import { type Place, placeOf } from '../render/actors/Players';
+import { CLIFF, type GroundAt, groundOf } from '../render/maze/ground';
 import type { Snapshot } from '../render/WorldView';
 import type { MatchSetup } from './contract';
 
@@ -38,6 +39,13 @@ function gullOnTheWay(from: Gull, to: Gull, share: number): Gull {
   return { ...(isAppearing ? to : onTheWay(from, to, share)), ticksLeft: to.ticksLeft + 1 - share };
 }
 
+function placeOnTheWay(from: Place, to: Place, share: number, groundAt: GroundAt): Place {
+  const [x, z] = [between(from.x, to.x, share), between(from.z, to.z, share)];
+  const [start, end] = [groundAt(from.x, from.z), groundAt(to.x, to.z)];
+  if (Math.abs(end - start) < CLIFF) return { x, z, height: between(from.height, to.height, share) };
+  return { x, z, height: between(start + from.height, end + to.height, share) - groundAt(x, z) };
+}
+
 export function levelFor({ map, difficulty, seed, round }: MatchSetup): Level {
   return generateLevel(difficulty, seed, round, map);
 }
@@ -50,11 +58,13 @@ export class MatchRun {
   private before: Moment;
   private after: Moment;
   private pending = 0;
+  private readonly groundAt: GroundAt;
 
   constructor(
     readonly level: Level,
     { seats, round }: MatchSetup,
   ) {
+    this.groundAt = groundOf(level);
     this.state = createMatch(level, { players: seats.length, round });
     this.seats = seats.map(({ skill }, seat) => (skill === null ? null : createBot(level, skill, seat)));
     this.isShowcase = seats.every(({ skill }) => skill !== null);
@@ -84,10 +94,7 @@ export class MatchRun {
     return {
       state: this.state,
       tick: this.state.tick + share - 1,
-      places: this.after.places.map((place, index) => {
-        const from = this.before.places[index];
-        return { x: between(from.x, place.x, share), z: between(from.z, place.z, share), height: between(from.height, place.height, share) };
-      }),
+      places: this.after.places.map((place, index) => placeOnTheWay(this.before.places[index], place, share, this.groundAt)),
       chaser: onTheWay(this.before.chaser, this.after.chaser, share),
       pack: this.after.pack.map((dog, index) => onTheWay(this.before.pack[index], dog, share)),
       movers: this.after.movers.map((mover, index) => onTheWay(this.before.movers[index], mover, share)),

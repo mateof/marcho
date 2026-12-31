@@ -36,6 +36,16 @@ const OWN_SOUNDS: Partial<Record<SimEvent['type'], Own>> = {
     instrument.tone({ from: 150, to: 70, length: 0.1, volume: 0.28, type: 'sine' });
     instrument.hiss({ from: 900, to: 350, length: 0.08, volume: 0.12 });
   },
+  fall: (instrument) => {
+    instrument.tone({ from: 760, to: 240, length: 0.28, volume: 0.18, type: 'triangle' });
+    instrument.tone({ from: 130, to: 52, length: 0.16, volume: 0.42, type: 'sine', delay: 0.29 });
+    instrument.hiss({ from: 700, to: 240, length: 0.18, volume: 0.22, delay: 0.29 });
+  },
+  splash: (instrument) => {
+    instrument.tone({ from: 300, to: 90, length: 0.14, volume: 0.3, type: 'sine' });
+    instrument.hiss({ from: 2600, to: 500, length: 0.34, volume: 0.32 });
+    [620, 880, 740].forEach((from, index) => instrument.tone({ from, to: from * 1.4, length: 0.06, volume: 0.1, delay: 0.24 + index * 0.09, type: 'sine' }));
+  },
   stun: (instrument) => {
     instrument.tone({ from: 190, to: 60, length: 0.22, volume: 0.45, type: 'square' });
     [880, 740, 930].forEach((from, index) => instrument.tone({ from, to: from * 0.85, length: 0.2, volume: 0.1, delay: 0.2 + index * 0.16, type: 'sine' }));

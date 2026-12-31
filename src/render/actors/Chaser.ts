@@ -8,6 +8,7 @@ import { BODY_ROOM, type Vision } from '../core/Vision';
 import type { Cloakroom } from '../hazards/Cloakroom';
 import { StagedClip } from '../hazards/StagedClip';
 import { guiseOf } from '../maps';
+import { CLIFF, type GroundAt, groundOf } from '../maze/ground';
 import { showTrinkets } from '../shadelessTrinkets';
 
 export const CHASER_SIZE = 1.35;
@@ -53,6 +54,7 @@ export class Chaser {
   private readonly beasts: Beast[];
   private readonly isDog: boolean;
   private readonly enjoysBuns: boolean;
+  private readonly groundAt: GroundAt;
   private seconds = 0;
   private mode: ChaserMode = 'asleep';
   private hasTrophy = false;
@@ -62,6 +64,7 @@ export class Chaser {
     cloakroom: Cloakroom,
     private readonly vision: Vision,
   ) {
+    this.groundAt = groundOf(level);
     const guise = guiseOf(level.map, level.chaser);
     const leader = guise?.role ?? level.chaser;
     this.isDog = level.chaser === 'cans';
@@ -103,7 +106,8 @@ export class Chaser {
       const isGone = this.mode === 'defeated' && !this.enjoysBuns && this.seconds > 1.3;
       holder.visible = !isGone && this.vision.sees(x, z, BODY_ROOM);
       if (!holder.visible) return;
-      holder.position.set(x + aside.x, 0, z + aside.z);
+      const [under, middle] = [this.groundAt(x + aside.x, z + aside.z), this.groundAt(x, z)];
+      holder.position.set(x + aside.x, Math.abs(under - middle) > CLIFF ? middle : under, z + aside.z);
       holder.rotation.y = isBiting ? Math.atan2(facingX * BITE_REACH - aside.x, facingZ * BITE_REACH - aside.z) : Math.atan2(facingX, facingZ);
       const mood = clipOfBeast({ mode: this.mode, isMoving: beast.still < STILL_AFTER, isDog: this.isDog, isLeader: index === 0, hasTrophy: this.hasTrophy });
       const name = this.mode === 'defeated' && this.enjoysBuns ? 'eat' : mood;

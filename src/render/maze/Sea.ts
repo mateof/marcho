@@ -28,6 +28,7 @@ float noise(vec2 p) {
 void main() {
   vec2 p = vPlace.xz;
   vec2 past = abs(p) - (mazeHalf - 7.0);
+  if (max(past.x, past.y) < 9.0) discard;
   float away = length(max(past, 0.0)) + min(max(past.x, past.y), 0.0) - 7.0 - shore;
   float swell = noise(p * 0.07 + vec2(seconds * 0.09, seconds * 0.05));
   float ripple = noise(p * vec2(0.34, 0.62) + vec2(seconds * 0.22, -seconds * 0.13));

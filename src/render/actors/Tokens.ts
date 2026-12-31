@@ -2,11 +2,13 @@ import { Color, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGe
 import { INK_HEAD, inkUniform } from '../core/ink';
 import { Owned } from '../core/Owned';
 import { PLAYER_COLOURS } from '../core/palette';
+import type { Lie } from '../maze/ground';
 
 const VERTEX = `
 attribute vec4 place;
 attribute vec3 tint;
 attribute vec2 look;
+attribute vec3 lie;
 varying vec2 vSpot;
 varying vec3 vTint;
 flat varying vec2 vLook;
@@ -16,7 +18,8 @@ void main() {
   vTint = tint;
   vLook = look;
   vHeight = place.w;
-  vec3 spot = vec3(place.x + vSpot.x * place.z, 0.055, place.y - vSpot.y * place.z);
+  vec3 spot = vec3(place.x + vSpot.x * place.z, 0.055 + lie.x, place.y - vSpot.y * place.z);
+  spot.y += dot(lie.yz, spot.xz - place.xy);
   gl_Position = projectionMatrix * viewMatrix * vec4(spot, 1.0);
 }`;
 
@@ -59,6 +62,7 @@ export interface Token {
   x: number;
   z: number;
   height: number;
+  lie: Lie;
   isShielded: boolean;
   isVisible: boolean;
 }
@@ -67,6 +71,7 @@ export class Tokens {
   readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>;
   private readonly owned = new Owned();
   private readonly places: InstancedBufferAttribute;
+  private readonly lies: InstancedBufferAttribute;
   private readonly looks: InstancedBufferAttribute;
 
   constructor(players: number) {
@@ -77,10 +82,12 @@ export class Tokens {
     geometry.instanceCount = players;
     this.places = new InstancedBufferAttribute(new Float32Array(players * 4), 4);
     this.looks = new InstancedBufferAttribute(new Float32Array(players * 2), 2);
+    this.lies = new InstancedBufferAttribute(new Float32Array(players * 3), 3);
     const tints = new Float32Array(players * 3);
     for (let player = 0; player < players; player++) new Color(PLAYER_COLOURS[player % 4]).toArray(tints, (players - 1 - player) * 3);
     geometry.setAttribute('place', this.places);
     geometry.setAttribute('look', this.looks);
+    geometry.setAttribute('lie', this.lies);
     geometry.setAttribute('tint', new InstancedBufferAttribute(tints, 3));
     const material = this.owned.keep(new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false }));
     Object.assign(material.uniforms, inkUniform());
@@ -90,12 +97,14 @@ export class Tokens {
   }
 
   update(tokens: readonly Token[], size: number): void {
-    tokens.forEach(({ x, z, height, isShielded, isVisible }, player) => {
+    tokens.forEach(({ x, z, height, lie, isShielded, isVisible }, player) => {
       const index = tokens.length - 1 - player;
       this.places.setXYZW(index, x, z, isVisible ? size : 0, height);
+      this.lies.setXYZ(index, lie.y, lie.alongX, lie.alongZ);
       this.looks.setXY(index, player % 4, isShielded ? 1 : 0);
     });
     this.places.needsUpdate = true;
+    this.lies.needsUpdate = true;
     this.looks.needsUpdate = true;
   }
 
