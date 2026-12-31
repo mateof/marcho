@@ -14,6 +14,7 @@ const EMPTY_IN_PORTO: Record<string, (part: unknown) => boolean> = {
   drops: (part) => (part as unknown[]).length === 0,
   streams: (part) => (part as unknown[]).length === 0,
   fall: (part) => part === null,
+  dryBank: (part) => part === 0,
 };
 
 function partsOf(value: object): unknown[] {

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { stepMatch } from '../../src/sim/match';
 import { neighbour, openSides, STEP_X, STEP_Z } from '../../src/sim/maze/grid';
 import { cellAt, centreX, centreZ } from '../../src/sim/space';
-import { CHASER, DOGS, PLAYER } from '../../src/sim/tuning';
-import { STILL } from '../support/arena';
+import { CHASER, DOGS, PLAYER, RELIEF } from '../../src/sim/tuning';
+import { corridorWithDrop, EASTWARDS, STILL } from '../support/arena';
 import { type Scene, sceneIn, standOn, towardsSide } from '../support/scene';
 
 const DOGS_ROUND = 1;
@@ -182,6 +182,24 @@ describe('the dogs of the village', () => {
         expect(state.chaser.mode).toBe('returning');
       }
     }
+  });
+
+  it('let go of whoever jumps down a drop and stay above', () => {
+    const { level, state, player, run, high, low } = corridorWithDrop();
+    level.chaser = 'cans';
+    level.territory = { den: high, cells: [high] };
+    player.x = centreX(level.size, high);
+    player.bittenTicks = DOGS.bittenTicks;
+    state.chaser.mode = 'biting';
+    state.chaser.target = 0;
+    for (let tick = 0; tick < 120 && !player.fall; tick++) run(EASTWARDS, 1);
+    expect(state.events.map(({ type }) => type)).toEqual(['fall', 'letGo']);
+    for (let tick = 0; tick < RELIEF.fallTicks * 2; tick++) {
+      run(STILL, 1);
+      expect(cellAt(level.size, state.chaser.x, state.chaser.z)).toBe(high);
+    }
+    expect(cellAt(level.size, player.x, player.z)).toBe(low);
+    expect(player).toMatchObject({ bittenTicks: 0, mode: 'running' });
   });
 
   it('come back in from outside the maze', () => {

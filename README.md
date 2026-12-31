@@ -116,7 +116,9 @@ Call `stepMatch` 60 times per second (`TICK_RATE`). The drawing reads `level` an
 | `ford` | Slower on foot within `STREAM.fordReach` of the middle. It never sends anybody back |
 | `bridge` | Nothing. It is only to be drawn |
 
-`player.fall` is `null` or the brief moment in which the ground moves the body: `into` is `drop` (`RELIEF.fallTicks`, down to the foot) or `stream` (`STREAM.outTicks`, back to the bank they came from), with `ticksLeft` and the place `toX`, `toZ` where it ends. `x` and `z` already move; the height is up to the drawing, from the level above to the one below as `ticksLeft` runs out. `mode` stays the same and nothing else hurts them meanwhile. `airTicks` is 0.
+Streams come after the four routes are evened out, so their cost is left out of that: about 11 ticks each for an average player, less than 1 % of a route. The 12 % that the routes may differ by when they are walked is an average over many mazes of the same difficulty, not a promise for each maze, with streams or without them.
+
+`player.fall` is `null` or the brief moment in which the ground moves the body: `into` is `drop` (`RELIEF.fallTicks`, down to the foot) or `stream` (`STREAM.outTicks`, back to the last dry bank they stood on), with `ticksLeft` and the place `toX`, `toZ` where it ends. `x` and `z` already move; the height is up to the drawing, from the level above to the one below as `ticksLeft` runs out. `mode` stays the same and nothing else hurts them meanwhile. `airTicks` is 0.
 
 **Exits.** `level.exits` has the four: `kind` (`long`, `middle` or `short`), `knots` (1 to 3, the danger to show on the map), `path` from the centre and the indexes of its `hazards`.
 

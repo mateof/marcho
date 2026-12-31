@@ -173,6 +173,7 @@ export interface PlayerState {
   rideCells: number;
   adviceHeard: number | null;
   fall: Fall | null;
+  dryBank: number;
 }
 
 export type ChaserMode = 'asleep' | 'warning' | 'chasing' | 'returning' | 'defeated' | 'biting' | 'sitting';
