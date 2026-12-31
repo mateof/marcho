@@ -59,6 +59,7 @@ export class Hud {
   readonly images: HTMLImageElement[] = [];
   readonly mapArea = element('div', { class: 'hud-map', 'aria-hidden': 'true' });
   readonly safeArea = element('div', { class: 'hud-safe', 'aria-hidden': 'true' });
+  onNotice: () => void = () => {};
   private readonly clock = element('output', { class: 'hud-clock' });
   private readonly seatsRow = element('ul', { class: 'hud-seats' });
   private readonly count = element('strong', { class: 'hud-count', 'aria-hidden': 'true' });
@@ -118,7 +119,7 @@ export class Hud {
   }
 
   get covers(): readonly HTMLElement[] {
-    return [this.pause, this.clock, this.seatsRow, this.bite, this.help, this.notice, this.prompt, this.bag, this.finished];
+    return [this.pause, this.clock, this.seatsRow, this.bite, this.help, ...(this.noticeFor > 0 ? [this.notice] : []), this.prompt, this.bag, this.finished];
   }
 
   begin(names: readonly string[]): void {
@@ -173,6 +174,7 @@ export class Hud {
     void this.notice.offsetWidth;
     this.notice.classList.add('shown');
     this.noticeFor = NOTICE_SECONDS;
+    this.onNotice();
   }
 
   teach(controls: string | null): void {
@@ -189,7 +191,9 @@ export class Hud {
   pass(seconds: number): void {
     if (this.noticeFor <= 0) return;
     this.noticeFor -= seconds;
-    if (this.noticeFor <= 0) this.notice.classList.remove('shown');
+    if (this.noticeFor > 0) return;
+    this.notice.classList.remove('shown');
+    this.onNotice();
   }
 
   ask(meaning: UseMeaning, key: HTMLElement | null): void {

@@ -248,6 +248,7 @@ export class Shell {
     this.watchFreeArea('overview', this.hud.mapArea);
     this.watchFreeArea('race', this.hud.safeArea);
     this.touch.onStick = () => this.showCovered();
+    this.hud.onNotice = () => this.showCovered();
     const covers = new ResizeObserver(() => this.showCovered());
     for (const node of [this.hud.root, ...this.hud.covers, ...this.touch.covers]) covers.observe(node);
   }
