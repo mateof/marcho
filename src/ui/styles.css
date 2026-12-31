@@ -343,6 +343,7 @@ button {
 
 .sheet {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: var(--gap);
   background: #1b1230f2;
@@ -371,6 +372,7 @@ button {
 
 .sheet-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--gap);
   min-height: 0;
 }
@@ -2156,6 +2158,9 @@ kbd svg {
 .touch-use {
   width: 76px;
   height: 76px;
+  padding-inline: 8px;
+  font-size: min(0.75rem, 12px);
+  text-align: center;
 }
 
 .touch[data-hands='one'] .touch-jump,
@@ -2186,8 +2191,8 @@ kbd svg {
 }
 
 .use-picture .sketch {
-  width: 34px;
-  height: 32px;
+  width: 30px;
+  height: 28px;
 }
 
 @keyframes throb {
@@ -2196,7 +2201,7 @@ kbd svg {
   }
 }
 
-@container overlay (width < 380px) {
+@container overlay (width < 480px) {
   .guide .tabs {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

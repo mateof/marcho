@@ -224,6 +224,7 @@ All the players get their gull at the same tick, chosen by the seed: the first f
 | `trickWarns` | A trick is on its way to `player` |
 | `trick`, `trickMisses` | It hits, or it is dodged with a jump (`jumped`) or stays in a fright (`spared`). `player` is the victim and `by` who did it |
 | `umbrellaFlips` | An umbrella stops a trick, or a `gull`, and is spent |
+| `flameGuards` | A trick reaches a `player` with the blue flame of the queimada, and does nothing |
 | `effectEnds` | An effect wears off |
 | `slideStarts`, `slideBumps`, `slideEnds`, `turbo` | The ride of a player |
 | `finish` | A player gets out |

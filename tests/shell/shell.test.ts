@@ -1,12 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../../src/shell/Shell';
+import { mapText } from '../../src/i18n/maps';
 import { MESSAGES } from '../../src/i18n/messages';
 import { stepMatch } from '../../src/sim/match';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { centreX, centreZ } from '../../src/sim/space';
+import { PLAYABLE_MAPS, rulesOf } from '../../src/sim/maps';
 import { fairOf } from '../../src/sim/tricks/fair';
+import { ITEM_IDS } from '../../src/sim/tricks/types';
 import { GULLS, TICK_RATE } from '../../src/sim/tuning';
-import { DIFFICULTIES, type SimEvent } from '../../src/sim/types';
+import { TURBOS } from '../../src/sim/turbos';
+import { DIFFICULTIES, MAP_IDS, type SimEvent } from '../../src/sim/types';
 import { type KeyValueStore, ProfileStore } from '../../src/storage/profile';
 import { arenaWith, EASTWARDS, STILL } from '../support/arena';
 import { FakeAudioContext, installFakeAudio } from '../support/fakeAudio';
@@ -680,6 +684,51 @@ describe('Shell', () => {
     toggle('items');
     key('Escape');
     expect(card()).toContain('0:20.0');
+  });
+
+  it('keeps the slap, which is no item, under a heading of its own in the guide', () => {
+    const [items, slap] = overlay.querySelectorAll('.guide .fair-help-list');
+    expect([items, slap].map((list) => list.querySelector('h3')?.textContent)).toEqual(['Obxectos no camiño', MESSAGES.gl.slapsOption]);
+    const names = (list: FakeElement): string[] => list.querySelectorAll('li b').map(({ textContent }) => textContent);
+    expect(names(items)).toEqual(ITEM_IDS.map((id) => MESSAGES.gl[id]));
+    expect(names(slap)).toEqual(['Lapote']);
+  });
+
+  it('teaches the coffee and the slides in the guide, and only claims them for the maps that have them', () => {
+    const steps = overlay.querySelectorAll('.guide .step').map(({ textContent }) => textContent);
+    const stepOf = (title: string): string | undefined => steps.find((text) => text.includes(title));
+    for (const [title, has] of [[MESSAGES.gl.stepCoffee, 'hasTurbos'], [MESSAGES.gl.stepSlide, 'slides']] as const)
+      for (const map of MAP_IDS) expect(stepOf(title)?.includes(mapText(map, 'gl').name), `${title} ${map}`).toBe(PLAYABLE_MAPS.includes(map) && Boolean(rulesOf(map)[has]));
+    expect(stepOf(MESSAGES.gl.stepCoffee)).toContain('doce segundos');
+    expect(TURBOS.againTicks).toBe(12 * TICK_RATE);
+  });
+
+  it('says which record is missing, so nobody believes that the usual one is lost, and explains it in the settings', () => {
+    store.addTime('easy', 20);
+    const home = (): string => overlay.querySelectorAll('.card')[1].textContent;
+    const card = (): string | undefined => overlay.querySelector('.race .map-words')?.textContent;
+    const choose = (rules: { slaps: boolean; items: boolean }): void => {
+      Object.assign(store.profile.settings, rules);
+      press('.home .pair button', 1);
+      key('Escape');
+    };
+    for (const rules of [{ slaps: false, items: true }, { slaps: true, items: false }]) {
+      choose(rules);
+      expect(home()).toContain('Aínda sen marca con falcatruadas');
+      press('.home .card', 1);
+      expect(card()).toContain('Aínda sen marca con falcatruadas');
+      key('Escape');
+    }
+    choose({ slaps: false, items: false });
+    expect(home()).toContain('0:20.0');
+    press('.home .card', 1);
+    expect(card()).toContain('Mellor marca en Paseo: 0:20.0');
+    key('Escape');
+    store.addTime('easy', 25, 'porto', true);
+    choose({ slaps: false, items: true });
+    press('.home .card', 1);
+    expect(card()).toContain('Mellor marca con falcatruadas en Paseo: 0:25.0');
+    expect(overlay.querySelector('.settings')?.textContent).toContain('Con falcatruadas, a marca gárdase á parte. A de sempre non se perde.');
   });
 
   it('keeps apart also the times of a race with slaps and no items', async () => {

@@ -62,20 +62,22 @@ export class RaceScreen {
     setText(this.withSlaps, messages.withSlaps);
   }
 
-  show({ map, difficulty, rivals, language, slaps }: Settings, bestTime: (map: MapId) => number | null): void {
+  show({ map, difficulty, rivals, language, slaps, items }: Settings, bestTime: (map: MapId) => number | null): void {
     const messages = MESSAGES[language];
     const { name, nickname, line } = mapText(map, language);
+    const hasTricks = slaps || items;
+    const noBest = hasTricks ? messages.noBestWithTricks : messages.noBest;
     const bestOf = (id: MapId): string | null => {
       const time = bestTime(id);
-      return time === null ? null : fill(messages.bestOn, { difficulty: messages[difficulty], time: formatTime(time) });
+      return time === null ? null : fill(hasTricks ? messages.bestWithTricks : messages.bestOn, { difficulty: messages[difficulty], time: formatTime(time) });
     };
     this.postcard.show(map);
     setText(this.name, name);
     setText(this.nickname, nickname);
     this.nickname.hidden = nickname === '';
     setText(this.line, line);
-    setText(this.best, map === 'random' ? messages.bestPerPlace : (bestOf(map) ?? messages.noBest));
-    this.strip?.show(map, language, bestOf);
+    setText(this.best, map === 'random' ? messages.bestPerPlace : (bestOf(map) ?? noBest));
+    this.strip?.show(map, language, bestOf, noBest);
     this.difficulty.set(difficulty);
     setText(this.difficultyNote, messages[`${difficulty}Note`]);
     this.rivals.set(rivals);

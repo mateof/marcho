@@ -6,7 +6,7 @@ import { NEIGHBOUR_IDS, type NeighbourId, neighbourText } from '../../i18n/neigh
 import type { Bindings, PadAction } from '../../input/bindings';
 import { type GamepadFamily, labelsInUse } from '../../input/gamepadNames';
 import type { InputDevice } from '../../input/InputHub';
-import { homesOf, mapsWithSlopes, NEIGHBOUR_GROUPS, VERBS, verbsFor } from '../../shell/neighbours';
+import { homesOf, mapsWithCoffee, mapsWithSlides, mapsWithSlopes, NEIGHBOUR_GROUPS, VERBS, verbsFor } from '../../shell/neighbours';
 import type { MapId } from '../../sim/types';
 import { element, icon, ICONS, setText } from '../dom';
 import { STEP_IDS, stepDrawing, type StepId } from '../drawings/steps';
@@ -27,8 +27,12 @@ const STEP_TEXTS: Record<StepId, readonly [title: keyof Messages, text: keyof Me
   jump: ['stepJump', 'stepJumpText'],
   ground: ['stepGround', 'stepGroundText'],
   gull: ['stepGull', 'stepGullText'],
+  coffee: ['stepCoffee', 'stepCoffeeText'],
+  slide: ['stepSlide', 'stepSlideText'],
   escape: ['stepEscape', 'stepEscapeText'],
 };
+
+const STEP_HOMES: Partial<Record<StepId, () => MapId[]>> = { ground: mapsWithSlopes, coffee: mapsWithCoffee, slide: mapsWithSlides };
 
 export interface PadInHand {
   family: GamepadFamily;
@@ -41,12 +45,12 @@ export class GuideScreen {
   onNeighbours: () => void = () => {};
   private readonly sheet: Sheet;
   private readonly tabs: Tabs<Tab>;
-  private readonly steps = STEP_IDS.map((id) => ({ id, title: element('h3'), text: element('p') }));
-  private readonly slopes = element('p', { class: 'homes' });
+  private readonly steps = STEP_IDS.map((id) => ({ id, title: element('h3'), text: element('p'), homes: STEP_HOMES[id] ? element('p', { class: 'homes' }) : null }));
   private readonly devices = element('div', { class: 'devices' });
   private readonly note = element('p', { class: 'note' });
   private readonly basketHow = element('p');
   private readonly fair = new FairList('fair-help-list', 'itemsOption');
+  private readonly slap = new FairList('fair-help-list', 'slapsOption');
   private readonly neighbours: HTMLElement;
   private readonly done: TextButton;
   private device: InputDevice = 'keyboard';
@@ -63,10 +67,10 @@ export class GuideScreen {
     const panels: Record<Tab, HTMLElement> = {
       goal: createScrollArea(
         'panel',
-        element('ol', { class: 'steps' }, ...this.steps.map(({ id, title, text }) => element('li', { class: 'step', 'data-row': true }, stepDrawing(id), element('div', {}, title, ...(id === 'ground' ? [this.slopes] : []), text)))),
+        element('ol', { class: 'steps' }, ...this.steps.map(({ id, title, text, homes }) => element('li', { class: 'step', 'data-row': true }, stepDrawing(id), element('div', {}, title, ...(homes ? [homes] : []), text)))),
       ),
       controls: createScrollArea('panel', element('div', { class: 'controls-page' }, this.devices, this.note)),
-      fair: createScrollArea('panel', element('div', { class: 'fair-page' }, this.basketHow, this.fair.root)),
+      fair: createScrollArea('panel', element('div', { class: 'fair-page' }, this.basketHow, this.fair.root, this.slap.root)),
       neighbours: createScrollArea('panel', this.neighbours),
     };
     for (const panel of Object.values(panels)) panel.querySelector('.scrolls')?.setAttribute('data-reads', '');
@@ -76,7 +80,8 @@ export class GuideScreen {
     this.done = textButton('primary', onBack);
     this.sheet.body.append(this.tabs.root, ...Object.values(panels));
     this.sheet.foot.append(this.done.root);
-    this.fair.show([...ITEM_IDS, 'slap']);
+    this.fair.show(ITEM_IDS);
+    this.slap.show(['slap']);
     this.tabs.open('goal');
   }
 
@@ -92,14 +97,15 @@ export class GuideScreen {
     const messages = MESSAGES[language];
     this.sheet.translate(messages.howToPlay, messages.back);
     this.tabs.translate(messages.howToPlay, { goal: messages.guideGoal, controls: messages.guideControls, fair: messages.mischief, neighbours: messages.guideNeighbours });
-    for (const { id, title, text } of this.steps) {
+    for (const { id, title, text, homes } of this.steps) {
       const [heading, words] = STEP_TEXTS[id];
       setText(title, messages[heading]);
       setText(text, messages[words]);
+      if (homes) setText(homes, fill(messages.neighbourHomes, { homes: this.namesOf(STEP_HOMES[id]!()) }));
     }
     setText(this.basketHow, messages.basketHow);
     this.fair.translate(language);
-    setText(this.slopes, fill(messages.neighbourHomes, { homes: this.namesOf(mapsWithSlopes()) }));
+    this.slap.translate(language);
     setText(this.note, messages.visualNote);
     this.done.say(messages.done);
     this.refreshControls();

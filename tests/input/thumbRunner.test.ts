@@ -94,7 +94,7 @@ describe('ThumbRunner', () => {
 });
 
 describe.each(['park', 'water'] as const)('one thumb on a %s slide', (kind) => {
-  function sliding(): { swipe: (side: Side) => void; go: (ticks: number) => void; player: MatchState['players'][number]; level: Level } {
+  function sliding(): { thumb: ThumbRunner; swipe: (side: Side) => void; go: (ticks: number) => void; player: MatchState['players'][number]; level: Level } {
     const arena = arenaWithSlide(kind);
     const thumb = new ThumbRunner();
     const go = (ticks: number): void => {
@@ -107,7 +107,7 @@ describe.each(['park', 'water'] as const)('one thumb on a %s slide', (kind) => {
     thumb.swipe(EAST);
     while (!arena.player.slide) go(1);
     go(SLIDE.seatTicks + 1);
-    return { swipe: (side) => thumb.swipe(side), go, player: arena.player, level: arena.level };
+    return { thumb, swipe: (side) => thumb.swipe(side), go, player: arena.player, level: arena.level };
   }
 
   it('changes one lane with each swipe and stays on it', () => {
@@ -130,6 +130,32 @@ describe.each(['park', 'water'] as const)('one thumb on a %s slide', (kind) => {
     swipe(SOUTH);
     go(2);
     expect(player.slide!.isTucked).toBe(false);
+  });
+
+  it('brakes for as long as the thumb stays still, if the slide has a brake, and no longer', () => {
+    const { thumb, go, player } = sliding();
+    const free = kind === 'park' ? 1.4 : 1.6;
+    const held = kind === 'park' ? 0.98 : 1.6;
+    go(40);
+    expect(player.slide!.speed).toBeCloseTo(free);
+    thumb.hold();
+    go(8);
+    expect(player.slide!.speed).toBeCloseTo(held);
+    thumb.letGo();
+    go(8);
+    expect(player.slide!.speed).toBeCloseTo(free);
+  });
+
+  it('still changes lane with another thumb while one holds the brake, and stands at the foot until it is lifted', () => {
+    const { thumb, swipe, go, player } = sliding();
+    thumb.hold();
+    go(2);
+    swipe(SOUTH);
+    go(26);
+    expect(player.slide!.lane).toBeCloseTo(1, 0);
+    while (player.slide) go(1);
+    go(1);
+    expect(thumb.lean).toEqual({ x: 0, z: 0 });
   });
 
   it('runs on in the same direction at the foot', () => {

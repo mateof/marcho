@@ -4,6 +4,8 @@ import { InputHub } from '../../src/input/InputHub';
 import { TouchControls } from '../../src/ui/TouchControls';
 import { MEANINGS } from '../../src/ui/useMeanings';
 import { type FakeElement, type FakePage, installFakePage, send } from '../support/fakeDom';
+import { centreX } from '../../src/sim/space';
+import { arenaWithSlide } from '../support/slideArena';
 
 let page: FakePage;
 let hub: InputHub;
@@ -46,6 +48,37 @@ describe('TouchControls', () => {
     expect(hub.playInput().x).toBe(0);
     finger('pointerup', 100, 500);
     expect(hub.playInput().jump).toBe(false);
+  });
+
+  it.each(['one', 'two'] as const)('brakes on the slide of the park with a still thumb, in %s hand mode, until it lifts or moves', (hands) => {
+    controls.arrange(hands, false);
+    const { level, player, state, mouth, run } = arenaWithSlide('park');
+    const go = (ticks: number): void => {
+      for (let tick = 0; tick < ticks; tick++) {
+        hub.follow(level, state);
+        run(hub.playInput(), 1);
+      }
+    };
+    player.x = centreX(level.size, mouth) + 1;
+    finger('pointerdown', 100, 500);
+    finger('pointermove', 160, 500);
+    while (!player.slide) go(1);
+    finger('pointerup', 160, 500);
+    go(30);
+    expect(player.slide!.speed).toBeCloseTo(1.4);
+    finger('pointerdown', 100, 500);
+    vi.advanceTimersByTime(200);
+    go(6);
+    expect(player.slide!.speed).toBeCloseTo(0.98);
+    finger('pointerup', 100, 500);
+    go(6);
+    expect(player.slide!.speed).toBeCloseTo(1.4);
+    finger('pointerdown', 100, 500);
+    vi.advanceTimersByTime(200);
+    finger('pointermove', 100, 560);
+    go(3);
+    expect(player.slide!.lane).toBeGreaterThan(0);
+    expect(hub.playInput().x).toBe(0);
   });
 
   it('turns twice with the same finger', () => {

@@ -111,6 +111,8 @@ describe('what the race says about the tricks', () => {
     ['tinta', 'Vén a tinta!'],
     ['polbo', 'Vén un raxo: salta!'],
     ['orballo', 'Orballo'],
+    ['chestnut', 'Vén unha castaña: aparta!'],
+    ['loaf', 'Vén un bolo: aparta!'],
   ] as const)('warns of what is coming and from whom: %s', (trick, text) => {
     expect(read({ type: 'trickWarns', player: 0, trick, by: 1 })).toEqual({ text, detail: 'Suso', tone: 'alert' });
   });
@@ -123,6 +125,22 @@ describe('what the race says about the tricks', () => {
     ['orballo', 'Tes unha nube enriba!', 'Pásalla a outro!'],
   ] as const)('says what has happened and what to do: %s', (trick, text, detail) => {
     expect(read({ type: 'trick', player: 0, trick, by: 1 })).toEqual({ text, detail, tone: 'alert' });
+  });
+
+  it.each([
+    ['vieira', 'Suso · Cuncha de vieira'],
+    ['tinta', 'Tinta de lura'],
+    ['polbo', 'Suso · Polbo á feira'],
+    ['chestnut', 'Suso · Castaña quente'],
+    ['loaf', 'Suso · Bolo quente'],
+  ] as const)('tells whoever throws it that it has hit, without covering a danger: %s', (trick, detail) => {
+    expect(read({ type: 'trick', player: 1, trick, by: 0 })).toEqual({ text: 'Acertaches!', detail, tone: 'good', yieldsToAlerts: true });
+    expect(read({ type: 'trick', player: 1, trick, by: 2 })).toBeNull();
+  });
+
+  it('tells what the blue flame has stopped, in the place of the warning of that same trick', () => {
+    expect(read({ type: 'flameGuards', player: 0, trick: 'tinta', by: 1 })).toEqual({ text: 'A queimada protexeute!', detail: 'Tinta de lura', tone: 'good', yieldsToAlerts: true, settles: 'Vén a tinta!' });
+    expect(read({ type: 'flameGuards', player: 1, trick: 'tinta', by: 0 })).toBeNull();
   });
 
   it('blames nobody for the skin that the player dropped', () => {

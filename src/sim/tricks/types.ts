@@ -154,4 +154,5 @@ export type TrickEvent =
   | { type: 'trick'; player: number; trick: TrickId; by: number }
   | { type: 'trickMisses'; player: number; trick: TrickId; by: number; why: 'jumped' | 'spared' | 'short' }
   | { type: 'umbrellaFlips'; player: number; trick: TrickId | 'gull' }
+  | { type: 'flameGuards'; player: number; trick: TrickId; by: number }
   | { type: 'effectEnds'; player: number; effect: EffectId };

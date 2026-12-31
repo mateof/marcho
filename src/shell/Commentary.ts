@@ -20,10 +20,12 @@ export interface Notice {
   tone: Tone;
   isInBubble?: boolean;
   yieldsToAlerts?: boolean;
+  settles?: string;
 }
 
 const PLAYER = 0;
-const TRICK_NAMES: Record<Exclude<TrickId, 'slap'>, keyof Messages> = {
+const TRICK_NAMES: Record<TrickId, keyof Messages> = {
+  slap: 'slap',
   chestnut: 'chestnut',
   loaf: 'loaf',
   fire: 'pementoHot',
@@ -34,8 +36,9 @@ const TRICK_NAMES: Record<Exclude<TrickId, 'slap'>, keyof Messages> = {
   polbo: 'polbo',
 };
 const USED: Partial<Record<ItemId, keyof Messages>> = { queimada: 'queimadaOn', allo: 'alloOn', herbas: 'herbasOn' };
-const WARNED: Partial<Record<TrickId, keyof Messages>> = { vieira: 'vieiraWarns', tinta: 'tintaWarns', polbo: 'polboWarns', orballo: 'orballo' };
+const WARNED: Partial<Record<TrickId, keyof Messages>> = { vieira: 'vieiraWarns', tinta: 'tintaWarns', polbo: 'polboWarns', orballo: 'orballo', chestnut: 'chestnutWarns', loaf: 'loafWarns' };
 const LANDED: Partial<Record<TrickId, keyof Messages>> = { chestnut: 'scalded', loaf: 'scalded', fire: 'scalded', platano: 'platanoHit', polbo: 'polboHit' };
+const TOLD_TO_THE_THROWER: readonly TrickId[] = ['vieira', 'tinta', 'polbo', 'chestnut', 'loaf'];
 const FIRE_SEEN = 6;
 const GROUND_HINTS: Record<GroundAhead, keyof Messages> = { drop: 'dropAhead', uphill: 'uphillAhead', leap: 'streamAhead' };
 const ARROWS = ['→', '↓', '←', '↑'];
@@ -159,6 +162,10 @@ export class Commentary {
         return { text: messages.pementoHot, tone: 'good' };
       case 'umbrellaFlips':
         return { text: messages.paraugasFlips, tone: 'good' };
+      case 'flameGuards': {
+        const warning = WARNED[event.trick];
+        return { text: messages.queimadaGuards, detail: messages[TRICK_NAMES[event.trick]], tone: 'good', yieldsToAlerts: true, settles: warning && messages[warning] };
+      }
       case 'cloudPasses':
         return { text: messages.orballoHit, detail: messages.orballoPass, tone: 'alert' };
       case 'trickWarns':
@@ -204,6 +211,10 @@ export class Commentary {
   private readRival(event: Extract<SimEvent, { player: number }>, state: MatchState): Notice | null {
     if (event.type === 'truceStarts') return { text: this.messages.truce, tone: 'good' };
     if (event.type === 'cloudPasses' && event.from === PLAYER) return { text: this.messages.gullMissed, detail: this.messages.orballo, tone: 'good', yieldsToAlerts: true };
+    if (event.type === 'trick' && event.by === PLAYER && TOLD_TO_THE_THROWER.includes(event.trick)) {
+      const name = this.messages[TRICK_NAMES[event.trick]];
+      return { text: this.messages.youHit, detail: event.trick === 'tinta' ? name : `${this.nameOf(event.player)} · ${name}`, tone: 'good', yieldsToAlerts: true };
+    }
     if (event.type === 'pepperBurns') {
       const [me, rival] = [state.players[PLAYER], state.players[event.player]];
       const isNear = me.mode === 'running' && lengthOf(me.x - rival.x, me.z - rival.z) < FIRE_SEEN;

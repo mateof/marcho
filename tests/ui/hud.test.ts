@@ -36,6 +36,18 @@ describe('Hud', () => {
     expect(bite.hidden).toBe(true);
   });
 
+  it('leaves a danger in sight when a lesser notice comes, unless that danger is the one that is over', () => {
+    const told = (): string | null => hud.root.querySelector('.hud-notice b')!.textContent;
+    hud.say({ text: 'Vén a tinta!', tone: 'alert' });
+    hud.say({ text: 'Acertaches!', tone: 'good', yieldsToAlerts: true });
+    hud.say({ text: 'A queimada protexeute!', tone: 'good', yieldsToAlerts: true, settles: 'Vén un raxo: salta!' });
+    expect(told()).toBe('Vén a tinta!');
+    hud.say({ text: 'A queimada protexeute!', tone: 'good', yieldsToAlerts: true, settles: 'Vén a tinta!' });
+    expect(told()).toBe('A queimada protexeute!');
+    hud.say({ text: 'Acertaches!', tone: 'good', yieldsToAlerts: true });
+    expect(told()).toBe('Acertaches!');
+  });
+
   it('puts a drop on the face of whoever is stained, for as long as it lasts', () => {
     const isStained = (): boolean => hud.root.querySelector('.hud-seat.stained') !== null;
     show({ stainTicks: 1 });
