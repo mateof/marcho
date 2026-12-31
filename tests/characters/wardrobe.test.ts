@@ -19,11 +19,18 @@ const built = (shape: (sculpt: Sculpt) => void): Sculpt => {
   return sculpt;
 };
 
-const moments = (['idle', 'run', 'jump'] as const).flatMap((name) => [0, 0.2, 0.4, 0.6, 0.8].map((share) => ({ name, share })));
+const SHARED = ['idle', 'run', 'jump', 'dizzy'] as const;
+const OWN = ['cheer', 'gesture'] as const;
+const INSTANTS = [0, 0.2, 0.4, 0.6, 0.8];
+const LONG_CLIP_INSTANTS = Array.from({ length: 12 }, (_, index) => index / 12);
+const moments = [
+  ...SHARED.flatMap((name) => INSTANTS.map((share) => ({ who: PERSON_IDS[0], name, share }))),
+  ...PERSON_IDS.flatMap((who) => OWN.flatMap((name) => LONG_CLIP_INSTANTS.map((share) => ({ who, name, share })))),
+];
 const everyFit = BODIES.flatMap((body) => EXTRAS.map((extra) => ({ body, extra })));
 
-function matricesFor(body: (typeof BODIES)[number], { name, share }: (typeof moments)[number]): ReturnType<typeof boneMatrices> {
-  const clip = playerClips('maruxa', body)[name];
+function matricesFor(body: (typeof BODIES)[number], { who, name, share }: (typeof moments)[number]): ReturnType<typeof boneMatrices> {
+  const clip = playerClips(who, body)[name];
   return boneMatrices(BODY_BONES, poseAt(clip, clip.seconds * share));
 }
 
@@ -46,7 +53,7 @@ describe('interchangeable wardrobe', () => {
       const carried = posed(carriedOnly(body, extra), matrices);
       for (const head of HEADS) {
         const hat = posed(built(HEAD_PIECES[head]), matrices);
-        expect(crossings(carried, hat), `${head} ${moment.name} ${moment.share}`).toBe(0);
+        expect(crossings(carried, hat), `${head} ${moment.who} ${moment.name} ${moment.share}`).toBe(0);
       }
     }
   });
@@ -58,7 +65,7 @@ describe('interchangeable wardrobe', () => {
       const carried = only(piece, posed(piece, matrices), (bone) => bone !== 'chest' && bone !== 'hips');
       for (const id of PERSON_IDS) {
         const head = posed(built((sculpt) => PEOPLE[id].head(sculpt)), matrices);
-        expect(crossings(carried, head), `${id} ${moment.name} ${moment.share}`).toBe(0);
+        expect(crossings(carried, head), `${id} ${moment.who} ${moment.name} ${moment.share}`).toBe(0);
       }
     }
   });
@@ -68,8 +75,8 @@ describe('interchangeable wardrobe', () => {
       const matrices = matricesFor(body, moment);
       const clothes = built((sculpt) => BODY_PIECES[body].build(sculpt, 0));
       const trunk = only(clothes, posed(clothes, matrices), (bone) => !bone.includes('Arm'));
-      for (const side of SIDES) expect(crossings(posed(built((sculpt) => hand(sculpt, side, 0)), matrices), trunk), `hand ${moment.name} ${moment.share}`).toBe(0);
-      expect(crossings(posed(carriedOnly(body, 'lantern'), matrices), trunk), `lantern ${moment.name} ${moment.share}`).toBe(0);
+      for (const side of SIDES) expect(crossings(posed(built((sculpt) => hand(sculpt, side, 0)), matrices), trunk), `hand ${moment.who} ${moment.name} ${moment.share}`).toBe(0);
+      expect(crossings(posed(carriedOnly(body, 'lantern'), matrices), trunk), `lantern ${moment.who} ${moment.name} ${moment.share}`).toBe(0);
     }
   });
 
@@ -79,7 +86,7 @@ describe('interchangeable wardrobe', () => {
       const piece = carriedOnly(body, extra);
       const load = only(piece, posed(piece, matrices), (bone) => bone === 'back');
       const clothes = posed(built((sculpt) => BODY_PIECES[body].build(sculpt, 0)), matrices);
-      expect(crossings(load, clothes), `${moment.name} ${moment.share}`).toBe(0);
+      expect(crossings(load, clothes), `${moment.who} ${moment.name} ${moment.share}`).toBe(0);
     }
   });
 });

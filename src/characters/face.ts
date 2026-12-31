@@ -1,4 +1,5 @@
 import { Color, Vector3 } from 'three';
+import { smooth } from './math';
 import { HEAD } from './rig';
 import { type Finish, loftSurface, type Sculpt, type Station, type Surface } from './Sculpt';
 import type { Mouth } from './morphs';
@@ -19,6 +20,7 @@ export interface FaceSpec {
   nose: { width: number; height: number; depth: number; y: number };
   smile: { width: number; curve: number; skew: number; y: number; color: number };
   freckles?: number;
+  stubble?: number;
   ears?: boolean;
   lips?: number;
 }
@@ -86,7 +88,8 @@ export class FaceSculptor {
   }
 
   head(): this {
-    const { skin, blush, eye } = this.face;
+    const { skin, blush, eye, stubble = skin } = this.face;
+    const beard = new Color(stubble);
     const base = new Color(skin);
     const rosy = new Color(blush);
     this.sculpt.grid({
@@ -97,7 +100,7 @@ export class FaceSculptor {
       color: ({ x, y, z }) => {
         const local = [Math.abs(x - HEAD.x), y - HEAD.y, z - HEAD.z];
         const cheek = Math.exp(-(((local[0] - 0.19) / 0.085) ** 2) - ((local[1] + 0.085) / 0.075) ** 2);
-        return base.clone().lerp(rosy, local[2] > 0 ? cheek * 0.75 : 0);
+        return base.clone().lerp(rosy, local[2] > 0 ? cheek * 0.75 : 0).lerp(beard, smooth(-0.05, -0.13, local[1]) * smooth(-0.14, 0.02, local[2]));
       },
       at: (u, v) => {
         const turn = u * Math.PI * 2;
@@ -182,7 +185,7 @@ export class FaceSculptor {
       return [across, up, lift(across, up)];
     });
     const flipped: Surface = (u, v) => ribbon(u, side > 0 ? v : 1 - v);
-    this.sculpt.grid({ columns: 16, rows: 1, bone: 'head', color: 0x5b3a8c, shade: 0, at: this.inside(side * x, y), morphs: { spiral: flipped } });
+    this.sculpt.grid({ columns: 16, rows: 1, relief: 'flat', bone: 'head', color: 0x5b3a8c, shade: 0, at: this.inside(side * x, y), morphs: { spiral: flipped } });
   }
 
   private brow(side: number): void {
@@ -196,7 +199,7 @@ export class FaceSculptor {
         const thick = thickness * [0.72, 1.05, 0.95, 0.3][Math.round(share * 3)];
         return { at: [px, py, pz], x: thick, z: thick * 0.75 };
       });
-      return loftSurface(stations, [0, 0.3, 1]);
+      return loftSurface(stations, [0, 0.3, 1], 0, this.sculpt.curved);
     };
     this.sculpt.grid({
       columns: 4,
@@ -243,7 +246,7 @@ export class FaceSculptor {
         const thick = 0.0095 * (1 - Math.abs(side) ** 4 * 0.45);
         return { at: [x, up, z], x: thick, z: thick };
       });
-      return loftSurface(stations, [0, 0, 1])(u, v);
+      return loftSurface(stations, [0, 0, 1], 0, this.sculpt.curved)(u, v);
     };
     const gone = this.inside(0, y);
     this.sculpt.grid({

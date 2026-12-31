@@ -4,7 +4,7 @@ import { hand, SIDES } from './limbs';
 import { MORPHS } from './morphs';
 import { PEOPLE, type PersonId } from './people';
 import { BODY_BONES, type BoneSpec } from './rig';
-import { Sculpt } from './Sculpt';
+import { type Detail, Sculpt } from './Sculpt';
 import { BODY_PIECES } from './wardrobe/bodies';
 import { EXTRA_PIECES, THREAD_PIECES } from './wardrobe/extras';
 import { HEAD_PIECES } from './wardrobe/heads';
@@ -17,10 +17,10 @@ const DRAWN_BY: Partial<Record<Outfit['extra'], PersonId>> = { barnacles: 'suso'
 
 const NEGATIVE_FACES = new Set(['lookX', 'lookY', 'browSkew']);
 
-export function sculptPerson(id: PersonId, outfit: Outfit = PEOPLE[id].outfit): Sculpt {
+export function sculptPerson(id: PersonId, outfit: Outfit = PEOPLE[id].outfit, detail?: Detail): Sculpt {
   const person = PEOPLE[id];
   const body = BODY_PIECES[outfit.body];
-  const sculpt = new Sculpt();
+  const sculpt = new Sculpt(detail);
   person.head(sculpt);
   HEAD_PIECES[outfit.head](sculpt);
   body.build(sculpt, person.skin);

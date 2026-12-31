@@ -2,23 +2,30 @@ import { Color, Vector3 } from 'three';
 import type { Point } from '../rig';
 import { point, type Sculpt } from '../Sculpt';
 
-const IRON = new Color(0x7f8c9c);
-const SHARP = new Color(0xdbe6ee);
+const IRON = new Color(0x333a47);
+const EDGE = new Color(0xc9d6df);
+const BLADE_LENGTH = 0.125;
+const FLAT = Math.PI / 4;
 
 export function scraper(sculpt: Sculpt, bone: string, from: Point, to: Point, front: Point = [0, 0, 1]): void {
   const start = point(from);
   const along = point(to).sub(start);
-  const at = (share: number): Point => {
-    const { x, y, z } = new Vector3().copy(start).addScaledVector(along, share);
+  const length = along.length();
+  along.divideScalar(length);
+  const at = (reach: number): Point => {
+    const { x, y, z } = new Vector3().copy(start).addScaledVector(along, reach);
     return [x, y, z];
   };
-  sculpt.loft({ sides: 4, front, bone, color: 0xc98a4a, stations: [{ at: at(0.01), x: 0.017, z: 0.017 }, { at: at(0.78), x: 0.015, z: 0.015 }] });
-  sculpt.loft({ sides: 4, front, bone, color: 0xff8a1f, stations: [{ at: at(0.05), x: 0.022, z: 0.022 }, { at: at(0.16), x: 0.022, z: 0.022 }] });
+  const neck = length - BLADE_LENGTH;
+  sculpt.loft({ sides: 4, front, bone, color: 0xc98a4a, stations: [{ at: at(0), x: 0.016, z: 0.016 }, { at: at(neck), x: 0.014, z: 0.014 }] });
+  sculpt.loft({ sides: 4, front, bone, color: 0xff8a1f, stations: [{ at: at(0.03), x: 0.021, z: 0.021 }, { at: at(0.12), x: 0.021, z: 0.021 }] });
   sculpt.loft({
     sides: 4,
     front,
+    turn: FLAT,
     bone,
-    color: ({ v }) => (v > 0.7 ? SHARP : IRON).clone(),
-    stations: [{ at: at(0.72), x: 0.021, z: 0.021 }, { at: at(0.8), x: 0.023, z: 0.02 }, { at: at(0.84), x: 0.05, z: 0.012 }, { at: at(0.97), x: 0.066, z: 0.009 }, { at: at(1), x: 0.062, z: 0.002 }],
+    shade: 0.5,
+    color: ({ v }) => (v > 0.9 ? EDGE : IRON).clone(),
+    stations: [{ at: at(neck - 0.05), x: 0.024, z: 0.024 }, { at: at(neck), x: 0.026, z: 0.018 }, { at: at(neck + 0.014), x: 0.082, z: 0.012 }, { at: at(length - 0.022), x: 0.092, z: 0.01 }, { at: at(length), x: 0.094, z: 0.001 }],
   });
 }

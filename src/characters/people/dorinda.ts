@@ -11,6 +11,7 @@ const FACE: FaceSpec = {
   skin: 0xe9b08c,
   blush: 0xd96a7c,
   jaw: 0.94,
+  ears: false,
   chin: 0.02,
   eye: { x: 0.36, y: 0.01, width: 0.26, height: 0.28, iris: 0x8a5be0, lid: 0.5, lash: 2, shadow: 0xa678c4 },
   brow: { color: 0x9a8fc4, y: 0.38, length: 0.36, thickness: 0.017, arch: 0.12, tilt: 0 },

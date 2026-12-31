@@ -1,5 +1,6 @@
 import { CanvasTexture, SRGBColorSpace } from 'three';
 import { drawText } from '../lettering/drawText';
+import { SHIRT_WORDS } from './neighbours/shirtWords';
 import { PRINT_SIZE, type PrintName, PRINTS } from './prints';
 
 type Draw = (pen: CanvasRenderingContext2D) => void;
@@ -132,130 +133,214 @@ const moths: Draw = (pen) => {
   }
 };
 
-const GOLD = '#d9a632';
+const GOLD = '#e3ae2c';
 const DEEP_GOLD = '#8f6114';
-const NAVY = '#1c2f63';
+const NAVY = '#1f2f7d';
+const SKY = '#8fb4ea';
 
-const badge: Draw = (pen) => {
-  pen.fillStyle = GOLD;
-  pen.beginPath();
-  pen.arc(0, 0, 46, 0, 7);
-  pen.fill();
-  pen.fillStyle = '#fff2c4';
-  pen.beginPath();
-  pen.arc(0, 0, 38, 0, 7);
-  pen.fill();
-  pen.strokeStyle = DEEP_GOLD;
-  pen.fillStyle = '#c8763a';
-  pen.lineWidth = 3;
-  pen.beginPath();
-  pen.moveTo(-22, 0);
-  pen.lineTo(22, 0);
-  pen.lineTo(16, 25);
-  pen.lineTo(-16, 25);
-  pen.closePath();
-  pen.fill();
-  pen.stroke();
-  pen.lineWidth = 3.5;
+const crab: Draw = (pen) => {
+  pen.lineCap = 'round';
+  pen.strokeStyle = '#b8251c';
+  pen.lineWidth = 5;
   for (const side of [-1, 1]) {
-    line(pen, [[side * 9, -10], [side * 26, -20], [side * 31, -8]]);
-    line(pen, [[side * 9, -14], [side * 20, -30], [side * 12, -34]]);
+    for (const [out, down] of [[34, -2], [35, 9], [30, 19]]) line(pen, [[side * 14, 0], [side * (out - 8), down - 9], [side * out, down]]);
+    line(pen, [[side * 14, -8], [side * 25, -20], [side * 19, -29]]);
+    pen.fillStyle = '#d9342a';
+    pen.beginPath();
+    pen.ellipse(side * 17, -31, 9, 6.5, side * -0.7, 0, 7);
+    pen.fill();
   }
-  pen.strokeStyle = '#a02c22';
-  pen.fillStyle = '#e0523a';
+  pen.fillStyle = '#d9342a';
   pen.beginPath();
-  pen.arc(0, -8, 14, Math.PI, 0);
-  pen.closePath();
+  pen.ellipse(0, 1, 22, 16, 0, 0, 7);
   pen.fill();
   pen.stroke();
   for (const side of [-1, 1]) {
     pen.fillStyle = '#ffffff';
     pen.beginPath();
-    pen.arc(side * 5, -24, 4.4, 0, 7);
+    pen.arc(side * 7, -16, 6, 0, 7);
     pen.fill();
     pen.fillStyle = NAVY;
     pen.beginPath();
-    pen.arc(side * 5, -24, 2, 0, 7);
+    pen.arc(side * 7, -16, 2.8, 0, 7);
     pen.fill();
   }
-  pen.fillStyle = NAVY;
-  pen.beginPath();
-  pen.moveTo(-62, 24);
-  pen.quadraticCurveTo(0, 42, 62, 24);
-  pen.lineTo(56, 48);
-  pen.quadraticCurveTo(0, 64, -56, 48);
-  pen.closePath();
-  pen.fill();
-  drawText(pen, 'REAL MARDID', { x: 0, y: 43, height: 13, color: '#fff2c4', weight: 2.6, center: true, bow: 7 });
 };
 
-const admiralBoat: Draw = (pen) => {
-  pen.lineJoin = 'round';
-  pen.strokeStyle = NAVY;
+const badge: Draw = (pen) => {
+  pen.save();
+  pen.translate(0, -54);
+  pen.scale(0.86, 0.86);
+  crab(pen);
+  pen.restore();
   pen.fillStyle = '#ffffff';
-  pen.lineWidth = 5;
-  for (const side of [-1, 1]) {
-    pen.beginPath();
-    pen.moveTo(side * 26, 12);
-    pen.bezierCurveTo(side * 44, -26, side * 78, -30, side * 92, -24);
-    pen.bezierCurveTo(side * 84, -12, side * 80, -8, side * 74, -6);
-    pen.bezierCurveTo(side * 70, 4, side * 62, 6, side * 58, 6);
-    pen.bezierCurveTo(side * 50, 16, side * 40, 18, side * 28, 20);
-    pen.closePath();
-    pen.fill();
-    pen.stroke();
-  }
-  pen.fillStyle = '#f2c79c';
+  pen.strokeStyle = GOLD;
+  pen.lineWidth = 9;
   pen.beginPath();
-  pen.arc(0, -10, 17, 0, 7);
+  pen.arc(0, 0, 41, 0, 7);
+  pen.fill();
+  pen.stroke();
+  pen.save();
+  pen.beginPath();
+  pen.arc(0, 0, 36, 0, 7);
+  pen.clip();
+  pen.fillStyle = NAVY;
+  pen.beginPath();
+  pen.moveTo(-40, 6);
+  for (let x = -40; x < 40; x += 20) pen.quadraticCurveTo(x + 10, -6, x + 20, 6);
+  pen.lineTo(40, 40);
+  pen.lineTo(-40, 40);
+  pen.fill();
+  pen.restore();
+  pen.strokeStyle = DEEP_GOLD;
+  pen.lineWidth = 3.5;
+  pen.beginPath();
+  pen.arc(0, -9, 19, Math.PI, 0);
+  pen.stroke();
+  pen.fillStyle = GOLD;
+  pen.beginPath();
+  pen.moveTo(-25, -9);
+  pen.lineTo(25, -9);
+  pen.lineTo(18, 21);
+  pen.lineTo(-18, 21);
+  pen.closePath();
   pen.fill();
   pen.stroke();
   pen.fillStyle = NAVY;
   pen.beginPath();
-  pen.moveTo(-32, -18);
-  pen.quadraticCurveTo(0, -58, 32, -18);
-  pen.quadraticCurveTo(0, -30, -32, -18);
-  pen.fill();
-  pen.fillStyle = GOLD;
-  pen.beginPath();
-  pen.arc(0, -34, 5, 0, 7);
-  pen.fill();
-  pen.lineCap = 'round';
-  pen.lineWidth = 6;
-  pen.beginPath();
-  pen.moveTo(-20, -8);
-  pen.quadraticCurveTo(-8, 4, 0, -5);
-  pen.quadraticCurveTo(8, 4, 20, -8);
-  pen.stroke();
-  pen.fillStyle = '#4aa3d8';
-  pen.lineWidth = 5;
-  pen.beginPath();
-  pen.moveTo(-52, 8);
-  pen.quadraticCurveTo(0, 22, 58, 4);
-  pen.quadraticCurveTo(46, 42, 16, 42);
-  pen.lineTo(-24, 42);
-  pen.quadraticCurveTo(-46, 36, -52, 8);
+  pen.moveTo(-60, 27);
+  pen.quadraticCurveTo(0, 45, 60, 27);
+  pen.lineTo(55, 50);
+  pen.quadraticCurveTo(0, 67, -55, 50);
   pen.closePath();
   pen.fill();
-  pen.stroke();
+  drawText(pen, SHIRT_WORDS.club, { x: 0, y: 45.5, height: 13, color: '#ffe9a8', weight: 2.7, center: true, bow: 7.5, fit: 104 });
+};
+
+const gullPrint = (pen: CanvasRenderingContext2D, x: number, y: number, size: number, turn: number, color: string): void => {
+  pen.save();
+  pen.translate(x, y);
+  pen.rotate(turn);
+  pen.scale(size, size);
+  pen.strokeStyle = color;
+  pen.fillStyle = color;
+  pen.lineCap = 'round';
+  pen.lineJoin = 'round';
+  pen.lineWidth = 0.2;
+  line(pen, [[0, 0.5], [-0.66, -0.42]]);
+  line(pen, [[0, 0.5], [0, -0.72]]);
+  line(pen, [[0, 0.5], [0.66, -0.42]]);
+  line(pen, [[0, 0.5], [0.1, 0.82]]);
+  pen.beginPath();
+  pen.moveTo(0, 0.55);
+  pen.lineTo(-0.5, -0.2);
+  pen.quadraticCurveTo(-0.2, -0.16, 0, -0.42);
+  pen.quadraticCurveTo(0.2, -0.16, 0.5, -0.2);
+  pen.closePath();
+  pen.fill();
+  pen.restore();
+};
+
+const sleeve: Draw = (pen) => {
+  const width = 400;
+  wash(pen, '#ffffff');
+  pen.save();
+  pen.scale(UNIT / width, 1);
+  for (const x of [52, width - 52]) {
+    for (let y = -8; y < UNIT; y += 26) {
+      pen.fillStyle = Math.round((y + 8) / 26) % 2 ? NAVY : '#5f7fc8';
+      pen.beginPath();
+      pen.moveTo(x - 9, y + 8);
+      pen.lineTo(x + 9, y);
+      pen.lineTo(x + 9, y + 16);
+      pen.lineTo(x - 9, y + 24);
+      pen.fill();
+    }
+  }
+  const dash = (x: number, y: number, flip: boolean): void => {
+    const length = 38;
+    const fade = pen.createLinearGradient(0, y, 0, y + length);
+    fade.addColorStop(flip ? 1 : 0, NAVY);
+    fade.addColorStop(flip ? 0 : 1, SKY);
+    pen.strokeStyle = fade;
+    pen.lineWidth = 27;
+    pen.lineCap = 'round';
+    line(pen, [[x, y], [x, y + length]]);
+  };
+  [112, 170, 230, 288].forEach((x, column) => {
+    for (const row of [0, 1]) {
+      const y = row * 128 + (column % 2) * 64;
+      dash(x, y + 12, column % 2 === 1);
+      gullPrint(pen, x, y + 95, 30, 0, NAVY);
+      if (column % 2 && row) gullPrint(pen, x, y - 161, 30, 0, NAVY);
+    }
+  });
+  pen.restore();
+};
+
+const collar: Draw = (pen) => {
+  wash(pen, '#ffffff');
+  pen.fillStyle = NAVY;
+  pen.fillRect(-20, 186, UNIT + 40, 24);
+};
+
+const cabbage: Draw = (pen) => {
+  wash(pen, NAVY);
+  pen.fillStyle = '#ffffff';
+  pen.beginPath();
+  pen.arc(128, 128, 112, 0, 7);
+  pen.fill();
+  pen.lineJoin = 'round';
+  pen.lineWidth = 7;
+  pen.strokeStyle = '#1f6a3a';
+  const leaf = (x: number, y: number, size: number, turn: number, color: string): void => {
+    pen.save();
+    pen.translate(x, y);
+    pen.rotate(turn);
+    pen.fillStyle = color;
+    pen.beginPath();
+    pen.moveTo(0, size);
+    pen.bezierCurveTo(-size * 1.2, size * 0.5, -size, -size, 0, -size);
+    pen.bezierCurveTo(size, -size, size * 1.2, size * 0.5, 0, size);
+    pen.fill();
+    pen.stroke();
+    line(pen, [[0, size * 0.8], [0, -size * 0.5]]);
+    pen.restore();
+  };
+  leaf(74, 132, 52, -0.7, '#3f9a4c');
+  leaf(182, 132, 52, 0.7, '#3f9a4c');
+  leaf(128, 104, 56, 0, '#66b957');
+  leaf(98, 150, 44, -0.35, '#8fd06a');
+  leaf(158, 150, 44, 0.35, '#8fd06a');
+  leaf(128, 162, 38, 0, '#c4ea90');
 };
 
 const chest: Draw = (pen) => {
   wash(pen, '#ffffff');
+  pen.lineJoin = 'round';
+  const triangle = (half: number, top: number, tip: number, color: string): void => {
+    pen.fillStyle = color;
+    pen.beginPath();
+    pen.moveTo(128 - half, top);
+    pen.lineTo(128 + half, top);
+    pen.lineTo(128, tip);
+    pen.closePath();
+    pen.fill();
+  };
+  triangle(46, 14, 88, NAVY);
+  triangle(38, 18, 80, '#ffffff');
+  triangle(33, 20, 74, NAVY);
+  gullPrint(pen, 128, 38, 13, 0, '#ffffff');
   pen.save();
-  pen.translate(188, 58);
-  pen.scale(0.6, 0.6);
+  pen.translate(202, 108);
+  pen.scale(0.58, 0.58);
   badge(pen);
   pen.restore();
-  pen.save();
-  pen.translate(78, 62);
-  pen.scale(0.5, 0.5);
-  admiralBoat(pen);
-  pen.restore();
-  drawText(pen, 'FLY ALMIRANTES', { x: 128, y: 144, height: 28, color: NAVY, weight: 5, gap: 2.7, center: true, fit: 236 });
+  drawText(pen, SHIRT_WORDS.maker, { x: 26, y: 118, height: 14, color: NAVY, weight: 5, wide: 1.2, gap: 2 });
+  drawText(pen, SHIRT_WORDS.sponsor, { x: 128, y: 200, height: 42, color: NAVY, weight: 14, wide: 1.15, gap: 3, round: 9, center: true, fit: 172 });
 };
 
-const DRAWN: Partial<Record<PrintName, Draw>> = { chest, plaid, flowers, burlap, net, knit, straw, moths };
+const DRAWN: Partial<Record<PrintName, Draw>> = { chest, sleeve, collar, cabbage, plaid, flowers, burlap, net, knit, straw, moths };
 
 export function paintAtlas(): CanvasTexture {
   const canvas = document.createElement('canvas');

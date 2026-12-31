@@ -38,6 +38,7 @@ export const suso: Person = {
     sculpt.grid({
       columns,
       rows: 4,
+      relief: 'knots',
       bone: 'head',
       color: ({ u, v }) => base.clone().lerp(streak, ((Math.round(u * columns) + Math.round(v * 4)) % 2) * 0.7),
       at: (u, v) => {
@@ -67,6 +68,6 @@ export const suso: Person = {
     }
   },
   prop(sculpt) {
-    sculpt.hidden('prop', [-0.376, 0.44, 0.03], (piece) => scraper(piece, 'foreArmR', [-0.33, 0.57, -0.06], [-0.46, 0.02, 0.22], [1, 0, 0]));
+    sculpt.hidden('prop', [-0.376, 0.44, 0.03], (piece) => scraper(piece, 'foreArmR', [-0.318, 0.63, -0.09], [-0.468, -0.01, 0.235], [1, 0, 0]));
   },
 };

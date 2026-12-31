@@ -9,7 +9,7 @@ import { sculptHerminia } from './neighbours/herminia';
 import { BENCH_HEIGHT, sculptQuico } from './neighbours/quico';
 import { PEOPLE, type PersonId } from './people';
 import { BODY_BONES, type BoneSpec, NEIGHBOUR_BONES } from './rig';
-import type { Sculpt } from './Sculpt';
+import type { Detail, Sculpt } from './Sculpt';
 import type { Outfit } from './wardrobe/pieces';
 
 export interface Role {
@@ -17,7 +17,7 @@ export interface Role {
   bones: readonly BoneSpec[];
   clips: Record<string, Clip>;
   height: number;
-  sculpt(outfit?: Outfit): Sculpt;
+  sculpt(outfit?: Outfit, detail?: Detail): Sculpt;
 }
 
 const player = (id: PersonId): Role => ({
@@ -25,16 +25,16 @@ const player = (id: PersonId): Role => ({
   bones: BODY_BONES,
   clips: playerClips(id, PEOPLE[id].outfit.body),
   height: 0,
-  sculpt: (outfit) => sculptPerson(id, outfit),
+  sculpt: (outfit, detail) => sculptPerson(id, outfit, detail),
 });
 
 export const CAST = {
   maruxa: player('maruxa'),
   dorinda: player('dorinda'),
   suso: player('suso'),
-  herminia: { name: 'Herminia', bones: NEIGHBOUR_BONES, clips: herminiaClips, height: 0, sculpt: sculptHerminia },
-  quico: { name: 'Quico o Sabido', bones: NEIGHBOUR_BONES, clips: quicoClips, height: BENCH_HEIGHT, sculpt: sculptQuico },
-  polbo: { name: 'O polbo', bones: POLBO_BONES, clips: polboClips, height: 0, sculpt: sculptPolbo },
+  herminia: { name: 'Herminia', bones: NEIGHBOUR_BONES, clips: herminiaClips, height: 0, sculpt: (_, detail) => sculptHerminia(detail) },
+  quico: { name: 'Quico o Sabido', bones: NEIGHBOUR_BONES, clips: quicoClips, height: BENCH_HEIGHT, sculpt: (_, detail) => sculptQuico(detail) },
+  polbo: { name: 'O polbo', bones: POLBO_BONES, clips: polboClips, height: 0, sculpt: (_, detail) => sculptPolbo(detail) },
 } satisfies Record<string, Role>;
 
 export type RoleId = keyof typeof CAST;
@@ -45,9 +45,9 @@ export function clipsOf(id: RoleId, outfit?: Outfit): Record<string, Clip> {
   return isPlayer(id) && outfit ? playerClips(id, outfit.body) : CAST[id].clips;
 }
 
-export function createCharacter(id: RoleId, material: Material, outfit?: Outfit): CharacterModel {
+export function createCharacter(id: RoleId, material: Material, outfit?: Outfit, detail?: Detail): CharacterModel {
   const role: Role = CAST[id];
-  const model = new CharacterModel(role.sculpt(outfit), material, role.bones);
+  const model = new CharacterModel(role.sculpt(outfit, detail), material, role.bones);
   model.mesh.position.y = role.height;
   return model;
 }

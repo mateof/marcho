@@ -1,15 +1,18 @@
-export type PrintName = 'chest' | 'plaid' | 'flowers' | 'burlap' | 'net' | 'knit' | 'straw' | 'moths';
+export type PrintName = 'chest' | 'sleeve' | 'collar' | 'cabbage' | 'plaid' | 'flowers' | 'burlap' | 'net' | 'knit' | 'straw' | 'moths';
 export type Area = readonly [left: number, bottom: number, right: number, top: number];
 
 export const PRINT_SIZE = 1024;
 
-const cell = (column: number, row: number, size = 1): Area => {
+const cell = (column: number, row: number, across = 1, up = across): Area => {
   const inset = 0.004;
-  return [column / 4 + inset, row / 4 + inset, (column + size) / 4 - inset, (row + size) / 4 - inset];
+  return [column / 4 + inset, row / 4 + inset, (column + across) / 4 - inset, (row + up) / 4 - inset];
 };
 
 export const PRINTS: Record<PrintName, Area> = {
   chest: cell(0, 2, 2),
+  sleeve: cell(1, 0, 2, 1),
+  collar: cell(0, 1),
+  cabbage: cell(3, 0),
   plaid: cell(2, 3),
   flowers: cell(3, 3),
   burlap: cell(2, 2),

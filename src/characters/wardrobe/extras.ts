@@ -19,15 +19,16 @@ const potatoes: CarriedPiece = (sculpt, { spine }) => {
     color: ({ u }) => new Color(0xe2bd84).lerp(new Color(0xb98a55), (Math.round(u * 8) % 2) * 0.35),
     print: printed('burlap'),
     stations: [
-      { at: [0, 0.415, z], x: 0, z: 0 },
-      { at: [0, 0.422, z], x: 0.125, z: 0.082 },
-      { at: [0, 0.52, z - 0.01], x: 0.168, z: 0.114 },
-      { at: [0, 0.63, z], x: 0.15, z: 0.102 },
+      { at: [0, 0.375, z], x: 0, z: 0 },
+      { at: [0, 0.385, z], x: 0.165, z: 0.085 },
+      { at: [0, 0.49, z - 0.012], x: 0.205, z: 0.124 },
+      { at: [0, 0.62, z], x: 0.165, z: 0.106 },
       { at: [0, 0.69, z], x: 0.112, z: 0.08 },
       { at: [0, 0.73, z], x: 0.138, z: 0.1 },
       { at: [0, 0.71, z], x: 0.09, z: 0.06 },
     ],
   });
+  for (const side of [-1, 1]) sculpt.loft({ sides: 3, bone: 'back', color: 0xc99d66, stations: [{ at: [side * 0.13, 0.425, z], x: 0.045, z: 0.045 }, { at: [side * 0.235, 0.37, z - 0.01], x: 0.03, z: 0.03 }, { at: [side * 0.245, 0.365, z - 0.01], x: 0, z: 0 }] });
   const tuber = (at: Point, size: number, tone: number): void => {
     sculpt.blob([at[0], at[1], z + at[2]], [size * 1.2, size, size * 0.95], 6, 3, { bone: 'back', color: tone });
   };
@@ -86,7 +87,7 @@ const barnacles: CarriedPiece = (sculpt, { spine }, drawn) => {
   stalk(-0.07, -0.005, -1, 0.035);
   stalk(-0.02, -0.035, -0.3, 0.055);
   stalk(0.045, -0.01, 0.6, 0.04);
-  const tool = (piece: Sculpt): void => scraper(piece, 'back', [0.3, 0.44, z - 0.12], [-0.46, 0.72, z - 0.12]);
+  const tool = (piece: Sculpt): void => scraper(piece, 'back', [0.36, 0.42, z - 0.12], [-0.5, 0.735, z - 0.12]);
   if (drawn) sculpt.vanishing('prop', [0, 0.55, z], tool);
   else tool(sculpt);
   crossStrap(sculpt, 0xe9d3a0);
@@ -100,6 +101,7 @@ const ball = (sculpt: Sculpt, belly: number, light: number, dark: number, turns:
   sculpt.grid({
     columns: 7,
     rows: 4,
+    relief: 'knots',
     bone: 'skirt',
     color: ({ u, v }) => new Color(light).lerp(new Color(dark), (Math.round(u * 7 + v * 4 * turns) % 2) * 0.75),
     at: (u, v) => {

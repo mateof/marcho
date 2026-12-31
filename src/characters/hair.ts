@@ -8,13 +8,14 @@ export interface HairCap {
   color: number;
   streak: number;
   lift: number;
+  crown?: number;
   columns?: number;
   rows?: number;
   line(around: number): number;
   flare?(around: number): number;
 }
 
-export function hairCap(sculpt: Sculpt, { color, streak, lift, columns = 18, rows = 3, line, flare = (around) => Math.max(0, Math.abs(around) - 1.4) * 0.035 }: HairCap): void {
+export function hairCap(sculpt: Sculpt, { color, streak, lift, crown = 0, columns = 18, rows = 3, line, flare = (around) => Math.max(0, Math.abs(around) - 1.4) * 0.035 }: HairCap): void {
   const base = new Color(color);
   const other = new Color(streak);
   sculpt.grid({
@@ -24,10 +25,10 @@ export function hairCap(sculpt: Sculpt, { color, streak, lift, columns = 18, row
     color: ({ u, v }) => base.clone().lerp(other, (Math.round(u * columns) % 2) * 0.55 + (v < 0.4 ? 0.2 : 0)),
     at: (u, v): Vector3 => {
       const around = Math.PI - u * Math.PI * 2;
-      const row = Math.round(v * (rows + 1));
+      const row = v * (rows + 1);
       const share = Math.max(0, row - 1) / rows;
       const up = mix(line(around), Math.PI / 2, share);
-      const height = row === 0 ? -0.01 : 0.006 + lift * (1 - share) ** 1.5 + flare(around) * (1 - share) ** 1.5;
+      const height = mix(-0.01, 0.006 + crown + (lift + flare(around)) * (1 - share) ** 1.5, Math.min(1, row));
       return onHead(around, up, height);
     },
   });

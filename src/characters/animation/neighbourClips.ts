@@ -96,7 +96,7 @@ const quicoSure: Clip = {
         chest: turned(-0.05 - 0.13 * point, -0.1 * point, 0),
         head: turned(-0.17 - 0.05 * point + insist * 0.05, -0.3 * point, 0),
         ...reach('R', [mix(0.33, 0.58, point), mix(0.45, 0.86, point) + insist * 0.012, mix(0.08, 0.12, point)]),
-        ...reach('L', [mix(0.33, 0.235, point), mix(0.45, 0.52, point), mix(0.08, 0.06, point)], [1, 0, -0.5]),
+        ...reach('L', [mix(0.33, 0.275, point), mix(0.45, 0.52, point), mix(0.08, 0.06, point)], [1, 0, -0.5]),
       },
       faces: { laugh: point, browUp: point * 0.9, lookX: -0.7 * point, blink: 0 },
       stretch: 1 + 0.03 * point,
@@ -136,16 +136,16 @@ const quicoCheer: Clip = {
     const wave = Math.sin((now / 1.8) * TAU * 3) * joy;
     return over(quicoRest(0), {
       bones: {
-        chest: turned(-0.05 - 0.1 * joy, 0, wave * 0.05),
+        chest: turned(-0.05 - 0.06 * joy, 0, wave * 0.09),
         head: turned(-0.17 - 0.1 * joy, 0, wave * 0.07),
-        ...carried(reach('L', [mix(0.33, 0.45, joy), mix(0.45, 1.02, joy), mix(0.08, 0.1, joy)]), turned(0, 0, wave * 0.12)),
-        ...reach('R', [mix(0.33, 0.47, joy), mix(0.45, 0.98, joy) + wave * 0.03, mix(0.08, 0.1, joy)]),
+        ...reach('L', [mix(0.33, 0.52, joy), mix(0.45, 1.04, joy), mix(0.08, 0.1, joy)]),
+        ...reach('R', [mix(0.33, 0.52, joy), mix(0.45, 1.04, joy), mix(0.08, 0.1, joy)]),
         thighL: turned(-0.55 * leap),
         shinL: turned(0.9 * leap),
         thighR: turned(-0.3 * leap),
         shinR: turned(0.9 * leap),
       },
-      faces: { laugh: joy, blink: joy * 0.12, browUp: joy, prop: smooth(0, 0.16, now) * smooth(1.8, 1.64, now), lookX: 0 },
+      faces: { laugh: joy, blink: joy * 0.12, browUp: joy, prop: smooth(0.12, 0.26, now) * smooth(1.7, 1.56, now), lookX: 0 },
       shift: [0, leap * 0.11, 0],
       stretch: 1 + leap * 0.03 - (1 - leap) * joy * 0.03,
     });

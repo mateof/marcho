@@ -3,7 +3,7 @@ import { Animator } from '../../src/characters/animation/Animator';
 import type { PlayerClip } from '../../src/characters/animation/playerClips';
 import { trinketsAt } from '../../src/characters/animation/trinkets';
 import { paintAtlas } from '../../src/characters/atlas';
-import { TRIANGLE_BUDGET } from '../../src/characters/budget';
+import { CLOSE_TRIANGLE_BUDGET, TRIANGLE_BUDGET } from '../../src/characters/budget';
 import { CAST, clipsOf, createCharacter, isPlayer, ROLE_IDS, type RoleId } from '../../src/characters/cast';
 import type { CharacterModel } from '../../src/characters/CharacterModel';
 import { createCharacterMaterial } from '../../src/characters/characterMaterial';
@@ -47,10 +47,10 @@ let clip = 'idle';
 let view = 'close';
 let outfit: Outfit = { ...PEOPLE.maruxa.outfit };
 let actors: Actor[] = [];
-const switches = { spin: false, black: false, crowd: false };
+const switches = { spin: false, detailed: false, black: false, crowd: false };
 
 function addActor(id: RoleId, name: string, x: number, z: number, wearing?: Outfit): void {
-  const model = createCharacter(id, switches.black ? black : material, wearing);
+  const model = createCharacter(id, switches.black ? black : material, wearing, switches.detailed ? 'close' : 'race');
   const trinkets = new TrinketModels(material);
   model.mesh.position.x = x;
   model.mesh.position.z = z;
@@ -128,7 +128,7 @@ choices('views', Object.entries(VIEWS).map(([id, { label }]) => [id, label]), ()
   view = id;
   stage.show(VIEWS[view]);
 });
-for (const name of ['spin', 'black', 'crowd'] as const) {
+for (const name of ['spin', 'detailed', 'black', 'crowd'] as const) {
   const button = find<HTMLButtonElement>(name);
   button.addEventListener('click', () => {
     switches[name] = !switches[name];
@@ -160,7 +160,7 @@ function frame(now: number): void {
   frames++;
   if (now - since > 500) {
     const triangles = actors.map(({ model }) => (model.mesh.geometry.index?.count ?? 0) / 3);
-    facts.value = `${Math.round((frames * 1000) / (now - since))} fps · ${triangles.join(' + ')} triángulos (máximo ${TRIANGLE_BUDGET} cada un)`;
+    facts.value = `${Math.round((frames * 1000) / (now - since))} fps · ${triangles.join(' + ')} triángulos (máximo ${switches.detailed ? CLOSE_TRIANGLE_BUDGET : TRIANGLE_BUDGET} cada un)`;
     since = now;
     frames = 0;
   }

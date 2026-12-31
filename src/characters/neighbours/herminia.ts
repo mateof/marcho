@@ -5,7 +5,7 @@ import { arm, belt, hand, patch, FRONT, SIDES, torso } from '../limbs';
 import { mix } from '../math';
 import { printed } from '../prints';
 import type { Point } from '../rig';
-import { Sculpt } from '../Sculpt';
+import { type Detail, Sculpt } from '../Sculpt';
 import { foot } from '../wardrobe/shoes';
 
 const SILVER = 0xe9e4ee;
@@ -41,9 +41,9 @@ const scarf = (sculpt: Sculpt): void => {
     print: (u, v) => printed('flowers')(Math.abs(((u * 4) % 2) - 1), v),
     at: (u, v) => {
       const around = Math.PI - u * Math.PI * 2;
-      const row = Math.round(v * 5);
+      const row = v * 5;
       const share = Math.max(0, row - 1) / 4;
-      const lift = row === 0 ? 0 : 0.05 + Math.max(0, Math.abs(around) - 1.6) * (1 - share) * 0.03;
+      const lift = Math.min(1, row) * (0.05 + Math.max(0, Math.abs(around) - 1.6) * (1 - share) * 0.03);
       return onHead(around, mix(edge(around), Math.PI / 2, share), lift);
     },
   });
@@ -80,8 +80,8 @@ const chair = (sculpt: Sculpt): void => {
   for (const y of [0.44, 0.62]) sculpt.box([0, y, -0.225 - (y - 0.44) * 0.12], [0.44, 0.06, 0.022], { bone: 'stand', color: paint });
 };
 
-export function sculptHerminia(): Sculpt {
-  const sculpt = new Sculpt();
+export function sculptHerminia(detail?: Detail): Sculpt {
+  const sculpt = new Sculpt(detail);
   new FaceSculptor(sculpt, { ...FACE, ears: false }).head().nose().mouths('even');
   hairCap(sculpt, { color: SILVER, streak: 0xb9b0c8, lift: 0.03, columns: 16, rows: 1, flare: (around) => (Math.abs(around) > 0.8 ? -0.05 : 0), line: (around) => (Math.abs(around) > 0.95 ? 0 : 0.46 - Math.abs(around + 0.12) * 0.12 - Math.exp(-(((around - 0.42) / 0.2) ** 2)) * 0.07) });
   scarf(sculpt);
@@ -109,14 +109,14 @@ export function sculptHerminia(): Sculpt {
       { at: [0, 0.115, 0.3], x: 0.235, z: 0.11, square: 2.6 },
     ],
   });
-  sculpt.grid({ columns: 5, rows: 4, bone: 'hips', color: ({ u, v }) => new Color(v > 0.9 || u < 0.1 || u > 0.9 ? 0xffc9a8 : 0xf6ecff), at: (u, v) => {
+  sculpt.grid({ columns: 5, rows: 4, relief: 'knots', bone: 'hips', color: ({ u, v }) => new Color(v > 0.9 || u < 0.1 || u > 0.9 ? 0xffc9a8 : 0xf6ecff), at: (u, v) => {
     const side = (1 - u * 2) * -0.15;
     const drop = Math.round(v * 4);
     const [y, z] = [[0.515, 0.155], [0.508, 0.2], [0.452, 0.315], [0.3, 0.402], [0.2, 0.41]][drop];
     return new Vector3(side, y - side * side * 0.7, z - side * side * 0.6);
   } });
   for (const side of SIDES) {
-    const shoe = new Sculpt();
+    const shoe = new Sculpt(detail);
     foot(shoe, side, [[-0.078, 0.045, 0, 0], [-0.065, 0.046, 0.05, 0.044], [0.07, 0.044, 0.064, 0.044], [0.135, 0.042, 0.045, 0.034], [0.155, 0.045, 0, 0]], ({ y }) => new Color(y < 0.026 ? 0xffd9a0 : 0xc8324a));
     shoe.loft({ sides: 6, bone: side > 0 ? 'shinL' : 'shinR', color: 0xf2dcc4, stations: [{ at: [side * 0.105, 0.06, -0.01], x: 0.052, z: 0.052 }, { at: [side * 0.105, 0.2, -0.01], x: 0.056, z: 0.056 }] });
     shoe.scaled(1, [0, 0, 0], [0, 0, 0.3]);

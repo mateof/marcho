@@ -74,7 +74,7 @@ export function belt(sculpt: Sculpt, heights: readonly [number, number], lift: n
   });
 }
 
-const armSkin = (side: Side): Skin => {
+export const armSkin = (side: Side): Skin => {
   const [upper, fore] = side > 0 ? ['upperArmL', 'foreArmL'] : ['upperArmR', 'foreArmR'];
   return ({ x }) => {
     const reach = x * side;

@@ -34,7 +34,7 @@ const straw: Piece = (sculpt) => {
   const dark = new Color(0xd8a548);
   brim(sculpt, place, 0.1, 0.8, (turn) => {
     const front = Math.max(0, Math.sin(turn));
-    return { reach: 1.66 - front * 0.2 + Math.sin(turn * 7) * 0.03, rise: 0.015 + Math.sin(turn * 2 + 0.7) * 0.03 + front * 0.03 + Math.max(0, -Math.sin(turn)) * 0.2 };
+    return { reach: 1.66 - front * 0.2 - Math.max(0, -Math.sin(turn)) * 0.16 + Math.sin(turn * 7) * 0.03, rise: 0.015 + Math.sin(turn * 2 + 0.7) * 0.03 + front * 0.03 + Math.max(0, -Math.sin(turn)) * 0.2 };
   }, 0xffd07a, { color: ({ u, v }) => light.clone().lerp(dark, (Math.round(u * 16) % 2) * 0.22 + (1 - v) * 0.12), print: printed('straw') });
   sculpt.loft({
     sides: 10,
@@ -131,6 +131,7 @@ const beanie: Piece = (sculpt) => {
   sculpt.grid({
     columns: 8,
     rows: 4,
+    relief: 'knots',
     bone: 'head',
     place,
     color: ({ u, v }) => new Color(0xfff1d2).lerp(new Color(0xd9bd8a), ((Math.round(u * 8) + Math.round(v * 4)) % 2) * 0.6),

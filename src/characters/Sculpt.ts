@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, Matrix4, Vector3 } from 'three';
+import { curveThrough, cutsFor, throughKnots } from './curves';
 import type { Point } from './rig';
 
 export type Weights = readonly (readonly [bone: string, weight: number])[];
@@ -13,6 +14,8 @@ export interface Spot {
 }
 
 export type Paint = number | ((spot: Spot) => Color);
+export type Detail = 'race' | 'close';
+export type Relief = 'smooth' | 'knots' | 'flat';
 export type Surface = (u: number, v: number) => Vector3;
 
 export interface Finish {
@@ -29,6 +32,7 @@ export interface GridSpec extends Finish {
   columns: number;
   rows: number;
   at: Surface;
+  relief?: Relief;
 }
 
 export interface Station {
@@ -74,7 +78,7 @@ function crossSection(angle: number, square: number): [number, number] {
   return [Math.sign(cos) * Math.abs(cos) ** power, Math.sign(sin) * Math.abs(sin) ** power];
 }
 
-export function loftSurface(stations: readonly Station[], front: Point = [0, 0, 1], turn = 0): Surface {
+export function loftSurface(stations: readonly Station[], front: Point = [0, 0, 1], turn = 0, curved = false): Surface {
   const centers = stations.map(({ at }) => point(at));
   const frames = centers.map((center, index) => {
     const before = centers[Math.max(index - 1, 0)];
@@ -86,15 +90,16 @@ export function loftSurface(stations: readonly Station[], front: Point = [0, 0, 
     return { center, side, front: side.clone().cross(along).normalize() };
   });
   return (u, v) => {
-    const position = v * (stations.length - 1);
-    const index = Math.min(Math.floor(position), stations.length - 2);
-    const share = position - index;
     const ring = (at: number): Vector3 => {
       const { x, z, square = 2 } = stations[at];
       const { center, side, front: ahead } = frames[at];
       const [cos, sin] = crossSection(u * Math.PI * 2 + turn, square);
       return center.clone().addScaledVector(side, cos * x).addScaledVector(ahead, sin * z);
     };
+    const position = v * (stations.length - 1);
+    if (curved) return curveThrough(stations.map((_, at) => ring(at)), position);
+    const index = Math.min(Math.floor(position), stations.length - 2);
+    const share = position - index;
     return share === 0 ? ring(index) : ring(index).lerp(ring(index + 1), share);
   };
 }
@@ -111,11 +116,28 @@ export class Sculpt {
     morphs: new Map(),
   };
 
+  constructor(readonly detail: Detail = 'race') {}
+
+  get curved(): boolean {
+    return this.detail === 'close';
+  }
+
   get triangles(): number {
     return this.data.indices.length / 3;
   }
 
-  grid(spec: GridSpec): this {
+  private refined(spec: GridSpec): GridSpec {
+    const { columns, rows, relief = 'smooth' } = spec;
+    if (!this.curved || relief === 'flat') return spec;
+    const drawn = (surface: Surface): Surface => (relief === 'knots' ? throughKnots(surface, columns, rows) : surface);
+    const at = drawn(spec.at);
+    const morphs = Object.fromEntries(Object.entries(spec.morphs ?? {}).map(([name, surface]) => [name, surface && drawn(surface)]));
+    const [across, along] = cutsFor([at, ...Object.values(morphs).filter((surface) => surface !== undefined)], columns, rows);
+    return { ...spec, at, morphs, columns: columns * across, rows: rows * along };
+  }
+
+  grid(wanted: GridSpec): this {
+    const spec = this.refined(wanted);
     const { columns, rows, at, place, morphs = {}, print, glow = 0, shade = 1 } = spec;
     const { data } = this;
     const first = data.positions.length / 3;
@@ -194,7 +216,7 @@ export class Sculpt {
   }
 
   loft({ sides, stations, front, turn, ...finish }: LoftSpec): this {
-    return this.grid({ ...finish, columns: sides, rows: stations.length - 1, at: loftSurface(stations, front, turn) });
+    return this.grid({ ...finish, columns: sides, rows: stations.length - 1, at: loftSurface(stations, front, turn, this.curved) });
   }
 
   blob(center: Point, size: Point, columns: number, rows: number, finish: Finish): this {
@@ -229,6 +251,7 @@ export class Sculpt {
       ...finish,
       columns: 4,
       rows: 3,
+      relief: 'flat',
       at: (u, v) => {
         const { at, x, z } = stations[Math.round(v * 3)];
         const angle = u * Math.PI * 2 + corner;
@@ -238,7 +261,7 @@ export class Sculpt {
   }
 
   hidden(morph: string, inside: Point, shape: (piece: Sculpt) => void): this {
-    const piece = new Sculpt();
+    const piece = new Sculpt(this.detail);
     shape(piece);
     const { positions, morphs } = piece.data;
     const deltas = new Map<number, Point>();
@@ -254,7 +277,7 @@ export class Sculpt {
   }
 
   vanishing(morph: string, inside: Point, shape: (piece: Sculpt) => void): this {
-    const piece = new Sculpt();
+    const piece = new Sculpt(this.detail);
     shape(piece);
     const { positions, morphs } = piece.data;
     const deltas = new Map<number, Point>();

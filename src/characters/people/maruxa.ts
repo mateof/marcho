@@ -43,7 +43,8 @@ export const maruxa: Person = {
     hairCap(sculpt, {
       color: HAIR,
       streak: STREAK,
-      lift: 0.032,
+      lift: 0.03,
+      crown: 0.014,
       columns: 17,
       rows: 2,
       line: (around) => {

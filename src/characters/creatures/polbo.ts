@@ -1,7 +1,7 @@
 import { Color, Vector3 } from 'three';
 import { FaceSculptor, type FaceSpec } from '../face';
 import { HEAD, type BoneSpec, type Point } from '../rig';
-import { Sculpt } from '../Sculpt';
+import { type Detail, Sculpt } from '../Sculpt';
 
 const TAU = Math.PI * 2;
 const RIM = 0.4;
@@ -116,9 +116,9 @@ const mantle = (sculpt: Sculpt): void => {
   }
 };
 
-export function sculptPolbo(): Sculpt {
-  const sculpt = new Sculpt();
-  const face = new Sculpt();
+export function sculptPolbo(detail?: Detail): Sculpt {
+  const sculpt = new Sculpt(detail);
+  const face = new Sculpt(detail);
   new FaceSculptor(face, FACE).head().mouths('even');
   sculpt.merge(face.scaled(1.18, [HEAD.x, HEAD.y, HEAD.z], [0, 0.78, 0.04]));
   mantle(sculpt);

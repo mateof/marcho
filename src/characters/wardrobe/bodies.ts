@@ -1,7 +1,7 @@
 import { Color, Vector3 } from 'three';
 import { arm, belt, cloakSkin, FRONT, leg, patch, SIDES, skirtSkin, torso, torsoAt, torsoSkin } from '../limbs';
 import { printed } from '../prints';
-import type { Sculpt } from '../Sculpt';
+import type { Sculpt, Surface } from '../Sculpt';
 import type { BodyId, BodyPiece } from './pieces';
 
 const TAU = Math.PI * 2;
@@ -78,18 +78,35 @@ const witch: BodyPiece = {
       sculpt.loft({ sides: 6, bone, color: ({ v }) => (v > 0.7 ? new Color(0xe0a92e) : plum.clone()), stations: [{ at: [0.288 * side, 0.64, 0.004], x: 0.058, z: 0.058 }, { at: [0.322 * side, 0.575, 0.01], x: 0.07, z: 0.07 }, { at: [0.35 * side, 0.515, 0.018], x: 0.086, z: 0.086 }, { at: [0.345 * side, 0.525, 0.017], x: 0.03, z: 0.03 }] });
       arm(sculpt, side, [0.037, 0.034, 0.02], skin, {}, 4);
     }
-    const cape = (lift: number, outside: boolean) => (u: number, v: number): Vector3 => {
+    const cape = (lift: number, outside: boolean) => (u: number, drop: number): Vector3 => {
       const share = outside ? u : 1 - u;
-      const drop = 1 - v;
       const turn = (0.75 + (share - 0.5) * (0.38 + drop * 0.2)) * TAU;
-      const fold = Math.cos(share * Math.PI * 8) * 0.013 * drop;
-      const x = 0.128 + (drop * 0.72) ** 0.7 * 0.24 + fold + lift;
-      const z = 0.112 + (drop * 0.72) ** 0.7 * 0.21 + fold + lift;
-      return new Vector3(Math.cos(turn) * x, 0.845 - drop * 0.72, Math.sin(turn) * z - 0.012);
+      const wing = Math.abs(share - 0.5) * 2;
+      const tip = Math.exp(-(((wing - 0.55) / 0.3) ** 2));
+      const fallen = drop * (0.4 + tip * 0.34);
+      const fold = Math.cos(share * Math.PI * 8) * 0.008 * drop;
+      const x = 0.128 + fallen ** 0.7 * 0.24 + fold + lift + tip * drop * drop * 0.05;
+      const z = 0.112 + fallen ** 0.7 * 0.21 + fold + lift;
+      return new Vector3(Math.cos(turn) * x, 0.845 - fallen, Math.sin(turn) * z - 0.012);
     };
+    const hang = (surface: Surface): Surface => (u, v) => surface(u, v < 1 / 3 ? 1 - v * 0.24 : 0.92 * (1 - (v - 1 / 3) * 1.5));
     const violet = new Color(0x6a3fa8);
-    sculpt.grid({ columns: 8, rows: 3, bone: cloakSkin, color: ({ v, u }) => (v < 0.05 ? new Color(0x9ff5cf) : violet.clone().lerp(night, (Math.round(u * 8) % 2) * 0.3)), at: cape(0.012, true) });
-    sculpt.grid({ columns: 8, rows: 3, bone: cloakSkin, color: 0x2fa98a, at: cape(0, false) });
+    sculpt.grid({ columns: 8, rows: 3, bone: cloakSkin, color: ({ v, u }) => (v < 0.05 ? new Color(0x9ff5cf) : violet.clone().lerp(night, (Math.round(u * 8) % 2) * 0.3)), at: hang(cape(0.012, true)) });
+    sculpt.grid({ columns: 8, rows: 3, bone: cloakSkin, color: 0x2fa98a, at: hang(cape(0, false)) });
+    for (const side of SIDES) {
+      sculpt.grid({
+        columns: 6,
+        rows: 2,
+        bone: cloakSkin,
+        glow: 0.25,
+        shade: 0.4,
+        color: ({ v }) => new Color(v < 0.3 ? 0x2a1450 : v < 0.8 ? 0xffd257 : 0x9ff5cf),
+        at: (u, v) => {
+          const turn = -side * u * TAU;
+          return cape(0.02, true)(0.5 + side * (0.27 + Math.cos(turn) * v * 0.085), 0.6 - Math.sin(turn) * v * 0.13);
+        },
+      });
+    }
     const collar = (outside: boolean) => (u: number, v: number): Vector3 => {
       const share = outside ? u : 1 - u;
       const turn = Math.PI * 1.5 + (share - 0.5) * 3.5;
@@ -116,7 +133,7 @@ const neoprene: BodyPiece = {
     for (const side of SIDES) {
       leg(sculpt, side, [[0.43, 0.09], [0.3, 0.09], [0.15, 0.076], [0.128, 0.082]], ({ y }) => (y < 0.14 ? new Color(orange) : rubber.clone().lerp(dark, y > 0.3 ? 0.1 : 0.45)));
       const shin = side > 0 ? 'shinL' : 'shinR';
-      sculpt.blob([side * 0.105, 0.228, 0.064], [0.05, 0.056, 0.03], 6, 2, { color: orange, bone: shin });
+      sculpt.blob([side * 0.105, 0.228, 0.072], [0.05, 0.056, 0.032], 6, 2, { color: orange, bone: shin });
       arm(sculpt, side, [0.062, 0.078, 0.073, 0.064, 0.052, 0.058, 0.03], ({ v }) => (v > 0.8 ? new Color(orange) : rubber.clone().lerp(dark, v > 0.55 ? 0.6 : 0)));
       const thigh = side > 0 ? 'thighL' : 'thighR';
       sculpt.loft({ sides: 6, bone: thigh, color: orange, stations: [{ at: [side * 0.1, 0.33, 0], x: 0.096, z: 0.1 }, { at: [side * 0.098, 0.345, 0], x: 0.104, z: 0.108 }, { at: [side * 0.094, 0.362, 0], x: 0.096, z: 0.1 }] });
@@ -124,7 +141,7 @@ const neoprene: BodyPiece = {
     }
     belt(sculpt, [0.495, 0.55], 0.028, orange);
     belt(sculpt, [0.655, 0.695], 0.02, orange);
-    patch(sculpt, [FRONT - 0.022, FRONT + 0.022], [0.555, 0.8], 0.009, 1, 3, { color: 0xc6d3de });
+    patch(sculpt, [FRONT - 0.022, FRONT + 0.022], [0.555, 0.8], 0.014, 1, 3, { color: 0xc6d3de });
     sculpt.blob([0, 0.522, 0.172], [0.036, 0.03, 0.014], 5, 2, { color: 0xd4dde4, bone: 'hips' });
   },
 };
