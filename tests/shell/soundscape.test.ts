@@ -104,6 +104,33 @@ describe('Soundscape', () => {
     expect(length).toBeCloseTo(landsAfter(level) / TICK_RATE);
   });
 
+  it('laughs again in the race that starts with the gull of the last one still coming', () => {
+    const { level, state } = comingFrom(90);
+    const audio = new GameAudio();
+    const tone = vi.spyOn(audio, 'tone');
+    sound = new Soundscape(audio);
+    sound.begin();
+    state.gulls[0].phase = 'following';
+    sound.follow(state, level);
+    tone.mockClear();
+    sound.begin();
+    sound.follow(state, level);
+    expect(tone).toHaveBeenCalled();
+  });
+
+  it('stops whistling when its own gull gives up, and not when that of a rival does', () => {
+    const { level } = comingFrom(90);
+    const audio = new GameAudio();
+    const tone = vi.spyOn(audio, 'tone');
+    sound = new Soundscape(audio);
+    sound.hear({ type: 'gullFixes', player: 0 }, level);
+    const { until } = tone.mock.calls[0][0];
+    sound.hear({ type: 'gullLeaves', player: 1 }, level);
+    expect(until?.aborted).toBe(false);
+    sound.hear({ type: 'gullLeaves', player: 0 }, level);
+    expect(until?.aborted).toBe(true);
+  });
+
   it('plays the bagpipes note by note, so that they stop with the race', () => {
     const { level, state, move } = comingFrom(90);
     move(90, false);

@@ -52,6 +52,17 @@ describe('Hud', () => {
     expect(hud.root.querySelector('[role="status"]')?.textContent).toBe('Por aí! Quico →');
   });
 
+  it('keeps an alert on screen when something less urgent happens, until it is over', () => {
+    const shown = (): string | null | undefined => hud.root.querySelector('.hud-notice b')?.textContent;
+    const relief = { text: 'Por un pelo!', tone: 'good', yieldsToAlerts: true } as const;
+    hud.say({ text: 'Corre!', tone: 'alert' });
+    hud.say(relief);
+    expect(shown()).toBe('Corre!');
+    hud.pass(5);
+    hud.say(relief);
+    expect(shown()).toBe('Por un pelo!');
+  });
+
   it('leaves the marks around the circle to the world', () => {
     expect(hud.root.querySelector('.edge-mark')).toBeNull();
   });

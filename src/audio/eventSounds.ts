@@ -24,8 +24,8 @@ export function playGullLaugh(instrument: Instrument, pan: number, delay = 0): v
   LAUGH.forEach(([from, to], index) => instrument.tone({ from, to, length: 0.13, volume: 0.17, type: 'sawtooth', delay: delay + index * 0.15, pan }));
 }
 
-export function playGullWhistle(instrument: Instrument, seconds: number): void {
-  instrument.tone({ from: 1900, to: 480, length: seconds, volume: 0.15, type: 'sine' });
+export function playGullWhistle(instrument: Instrument, seconds: number, until: AbortSignal): void {
+  instrument.tone({ from: 1900, to: 480, length: seconds, volume: 0.15, type: 'sine', until });
 }
 
 const OWN_SOUNDS: Partial<Record<SimEvent['type'], Own>> = {

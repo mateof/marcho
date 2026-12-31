@@ -26,6 +26,7 @@ export class Soundscape {
   private counted = 0;
   private hasFinish = false;
   private isGullComing = false;
+  private whistle: AbortController | null = null;
 
   constructor(private readonly audio: GameAudio) {}
 
@@ -36,6 +37,12 @@ export class Soundscape {
     this.counted = 0;
     this.hasFinish = false;
     this.isGullComing = false;
+    this.stopWhistle();
+  }
+
+  stopWhistle(): void {
+    this.whistle?.abort();
+    this.whistle = null;
   }
 
   hear(event: SimEvent, level: Level): void {
@@ -48,7 +55,9 @@ export class Soundscape {
     } else if (event.type === 'chaserWakes') {
       if (event.player === PLAYER) call(level.chaser, audio, 1);
     } else if (event.type === 'gullFixes') {
-      if (event.player === PLAYER) playGullWhistle(audio, landsAfter(level) / TICK_RATE);
+      if (event.player === PLAYER) this.whistleDown(level);
+    } else if (event.type === 'gullLeaves') {
+      if (event.player === PLAYER) this.stopWhistle();
     } else if (event.type === 'truceEnds' || ('player' in event && event.player === PLAYER)) playOwn(event.type, audio);
   }
 
@@ -92,6 +101,12 @@ export class Soundscape {
     const isComing = gull.phase === 'following';
     if (isComing && !this.isGullComing) playGullLaugh(this.audio, gullSide(sky, gull.target) * GULL_SIDE);
     this.isGullComing = isComing;
+  }
+
+  private whistleDown(level: Level): void {
+    this.stopWhistle();
+    this.whistle = new AbortController();
+    playGullWhistle(this.audio, landsAfter(level) / TICK_RATE, this.whistle.signal);
   }
 
   private pipe({ truces, tick }: MatchState): void {

@@ -38,7 +38,7 @@ import { type Outcome, ResultsScreen } from '../ui/screens/ResultsScreen';
 import { SettingsScreen } from '../ui/screens/SettingsScreen';
 import { type Hands, TouchControls } from '../ui/TouchControls';
 import { Commentary } from './Commentary';
-import { hazardsAround, helpersAround, meaningOfUse } from './neighbourhood';
+import { hazardsAround, helpersAround, isDodgedByBraking, meaningOfUse } from './neighbourhood';
 import { randomOutfit, type Slot, withPiece } from './outfits';
 import { freshSeed, planMatch } from './plan';
 import { ScreenStack } from './ScreenStack';
@@ -336,6 +336,7 @@ export class Shell {
       return;
     }
     this.hub.playing = false;
+    this.sound.stopWhistle();
     this.touch.show(false);
     this.view.setInput(IDLE_INPUT);
     const entry = this.screens[current].querySelector<HTMLElement>('.primary:not([hidden])');
@@ -571,7 +572,7 @@ export class Shell {
       if (event.type === 'finish' && event.player === PLAYER) this.noteTime(state);
       const notice = this.commentary.read(event, state, level);
       if (notice && this.isRacing) this.hud.say(notice);
-      if (event.type === 'gullWarns' && event.player === PLAYER && this.isRacing && this.store.noteHint(GULL_HINT)) this.hud.say(this.commentary.gullWarning());
+      if (event.type === 'gullFixes' && event.player === PLAYER && this.isRacing && isDodgedByBraking(state) && this.store.noteHint(GULL_HINT)) this.hud.say(this.commentary.gullWarning());
       const blow = BLOWS[event.type];
       if (blow && 'player' in event && event.player === PLAYER) this.shake(blow);
     }

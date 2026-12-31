@@ -6,6 +6,7 @@ export interface ToneOptions {
   type?: OscillatorType;
   delay?: number;
   pan?: number;
+  until?: AbortSignal;
 }
 
 export interface HissOptions {

@@ -3,9 +3,11 @@ import type { GameView, MatchSetup } from '../../src/game/contract';
 import { Shell } from '../../src/shell/Shell';
 import { createMatch, stepMatch } from '../../src/sim/match';
 import { generateLevel } from '../../src/sim/maze/generate';
-import type { Level, MatchState, PlayerInput, SimEvent } from '../../src/sim/types';
+import { GULLS, TICK_RATE } from '../../src/sim/tuning';
+import { DIFFICULTIES, type Level, type MatchState, type PlayerInput, type SimEvent } from '../../src/sim/types';
 import { type KeyValueStore, ProfileStore } from '../../src/storage/profile';
-import { installFakeAudio } from '../support/fakeAudio';
+import { arenaWith, EASTWARDS, STILL } from '../support/arena';
+import { FakeAudioContext, installFakeAudio } from '../support/fakeAudio';
 import { FakeElement, type FakePage, FakeResizeObserver, installFakePage, send } from '../support/fakeDom';
 import { fakePad } from '../support/fakePads';
 
@@ -391,17 +393,70 @@ describe('Shell', () => {
   it('warns of the winged shadow the first time, and then only tells how each drop ended', async () => {
     await race();
     const notice = (): string => overlay.querySelector('.hud-notice b')?.textContent ?? '';
-    const tell = (type: 'gullWarns' | 'splat' | 'gullMisses', player: number): string => {
+    const tell = (type: 'gullWarns' | 'gullFixes' | 'splat' | 'gullMisses', player: number): string => {
       view.hear([{ type, player }], view.state, view.level);
       return notice();
     };
+    const { players: [player], gulls: [gull] } = view.state;
+    Object.assign(gull, { x: player.x + 5, z: player.z });
     const before = notice();
-    expect(tell('gullWarns', 1)).toBe(before);
+    expect(tell('gullFixes', 1)).toBe(before);
+    expect(tell('gullWarns', 0)).toBe(before);
     expect(store.profile.hintsSeen).not.toContain('lambona');
-    expect(tell('gullWarns', 0)).toBe('Sombra con ás? Frea!');
+    expect(tell('gullFixes', 0)).toBe('Sombra con ás? Frea!');
     expect(tell('splat', 0)).toBe('Premio!');
-    expect(tell('gullWarns', 0)).toBe('Premio!');
+    expect(tell('gullFixes', 0)).toBe('Premio!');
+    Object.assign(gull, { x: player.x + GULLS.radius * 1.5 });
+    expect(tell('gullMisses', 0)).toBe('Premio!');
+    pass(3);
     expect(tell('gullMisses', 0)).toBe('Por un pelo!');
+  });
+
+  it.each(DIFFICULTIES)('never says to brake on %s unless braking within a human reaction dodges the gull', async (difficulty) => {
+    await race();
+    const notice = overlay.querySelector('.hud-notice b')!;
+    let warnings = 0;
+    for (const start of [0, 2, 4, 6, 8, 10, 12, 14]) {
+      for (const isRunning of [true, false]) {
+        for (let reaction = 0; reaction <= 0.35 * TICK_RATE; reaction++) {
+          const { level, state, player } = arenaWith(null, 0, difficulty);
+          player.x += start;
+          state.sky.passesLeft = 1;
+          state.sky.nextAt = 1;
+          store.profile.hintsSeen = [];
+          notice.textContent = '';
+          let sinceWarned = -1;
+          const events: SimEvent[] = [];
+          while (!events.some(({ type }) => type === 'splat' || type === 'gullMisses' || type === 'gullLeaves')) {
+            const isBraking = sinceWarned >= reaction || !isRunning;
+            stepMatch(level, state, [isBraking ? STILL : EASTWARDS]);
+            events.push(...state.events);
+            view.hear([...state.events], state, level);
+            if (sinceWarned >= 0 || notice.textContent === 'Sombra con ás? Frea!') sinceWarned += 1;
+          }
+          if (sinceWarned < 0) continue;
+          warnings += 1;
+          expect(events, `from ${start}, ${reaction} ticks later`).toContainEqual({ type: 'gullMisses', player: 0 });
+        }
+      }
+    }
+    expect(warnings).toBeGreaterThan(21);
+  });
+
+  it.each([
+    ['pausing', () => key('Escape')],
+    ['getting to the results', () => {
+      getOut(0, 1800);
+      press('.hud-results');
+    }],
+  ])('cuts the whistle of the gull when %s', async (_, leaveRace) => {
+    await race();
+    key('KeyQ');
+    const [context] = FakeAudioContext.created;
+    happen({ type: 'gullFixes', player: 0 });
+    expect(context.cut).toBe(0);
+    leaveRace();
+    expect(context.cut).toBe(1);
   });
 
   it('starts again in the same maze from the pause', async () => {
