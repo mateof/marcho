@@ -5,8 +5,6 @@ import { MAZE } from '../../sim/tuning';
 import type { Level } from '../../sim/types';
 import { hasPassage } from '../../sim/walls';
 import { Owned } from '../core/Owned';
-import { addVision } from '../core/toyMaterial';
-import type { VisionUniforms } from '../core/Vision';
 import { paintFloors } from './floorTextures';
 import { quarterOfCell, QUARTERS } from './quarters';
 
@@ -29,7 +27,7 @@ export class Floor {
   readonly mesh: Mesh;
   private readonly owned = new Owned();
 
-  constructor(level: Level, vision: VisionUniforms) {
+  constructor(level: Level) {
     const { size } = level;
     const half = MAZE.cell / 2;
     const positions: number[] = [];
@@ -59,18 +57,17 @@ export class Floor {
     const floors = this.owned.keep(paintFloors());
     const material = this.owned.keep(new MeshLambertMaterial());
     material.onBeforeCompile = (shader) => {
-      addVision(shader, vision, 'remembered');
       shader.uniforms.floors = { value: floors };
       shader.vertexShader = shader.vertexShader
         .replace(
           '#include <common>',
-          '#include <common>\nattribute vec2 spot;\nattribute float layer;\nattribute vec4 walls;\nattribute float posts;\nvarying vec2 vSpot;\nflat varying float vLayer;\nflat varying vec4 vWalls;\nflat varying float vPosts;',
+          '#include <common>\nattribute vec2 spot;\nattribute float layer;\nattribute vec4 walls;\nattribute float posts;\nvarying vec2 vSpot;\nflat varying float vLayer;\nflat varying vec4 vWalls;\nflat varying float vPosts;\nvarying vec3 vPlace;',
         )
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = spot;\nvLayer = layer;\nvWalls = walls;\nvPosts = posts;');
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvSpot = spot;\nvLayer = layer;\nvWalls = walls;\nvPosts = posts;');
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
-          '#include <common>\nuniform mediump sampler2DArray floors;\nvarying vec2 vSpot;\nflat varying float vLayer;\nflat varying vec4 vWalls;\nflat varying float vPosts;',
+          '#include <common>\nuniform mediump sampler2DArray floors;\nvarying vec2 vSpot;\nflat varying float vLayer;\nflat varying vec4 vWalls;\nflat varying float vPosts;\nvarying vec3 vPlace;',
         )
         .replace('#include <map_fragment>', PAINT);
     };

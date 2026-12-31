@@ -4,7 +4,7 @@ import type { CharacterModel } from '../../characters/CharacterModel';
 import { TrinketModels } from '../../characters/TrinketModels';
 import { centreX, centreZ } from '../../sim/space';
 import type { Helper, Level, MatchState, SimEvent } from '../../sim/types';
-import type { Vision } from '../core/Vision';
+import { BODY_ROOM, type Vision } from '../core/Vision';
 import type { Cloakroom } from '../hazards/Cloakroom';
 import { StagedClip } from '../hazards/StagedClip';
 import type { Standing } from '../maze/WallLowering';
@@ -72,7 +72,7 @@ export class Helpers {
     for (const actor of this.actors) {
       const { holder, staged, trinkets, kind } = actor;
       const { x, z } = holder.position;
-      holder.visible = this.vision.sees(x, z, 1.4);
+      holder.visible = this.vision.sees(x, z, BODY_ROOM);
       if (!holder.visible) continue;
       if (seconds > actor.until && actor.clip !== 'idle') {
         actor.clip = 'idle';

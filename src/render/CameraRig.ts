@@ -1,12 +1,13 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 
 export const CAMERA_TILT = (58 * Math.PI) / 180;
-export const UPRIGHT_TILT = (50 * Math.PI) / 180;
 export const MAP_TILT = (80 * Math.PI) / 180;
 export const CAMERA_FIELD = 30;
 
 const CENTRING_TURNS = 24;
 const CIRCLE_POINTS = 24;
+const LEAST_HALF_WIDTH = 7.2;
+const UPRIGHT_PLAYER_AT = 0.46;
 
 export interface Shot {
   x: number;
@@ -55,14 +56,37 @@ export function frameRectangle(halfWidth: number, halfDepth: number, aspect: num
   return { x: 0, z, distance: distanceTo(corners, aspect, z, tilt), tilt };
 }
 
-export const raceTilt = (aspect: number): number => (aspect < 1 ? UPRIGHT_TILT : CAMERA_TILT);
-
 export function frameCircle(radius: number, aspect: number): number {
   const points = Array.from({ length: CIRCLE_POINTS }, (_, index) => {
     const turn = (index / CIRCLE_POINTS) * Math.PI * 2;
     return new Vector3(Math.cos(turn) * radius, 0, Math.sin(turn) * radius);
   });
-  return distanceTo(points, aspect, 0, raceTilt(aspect));
+  return distanceTo(points, aspect, 0, CAMERA_TILT);
+}
+
+export interface Ground {
+  x: number;
+  z: number;
+}
+
+export function areaOf(corners: readonly Ground[]): number {
+  const doubled = corners.reduce((sum, { x, z }, index) => {
+    const next = corners[(index + 1) % corners.length];
+    return sum + x * next.z - next.x * z;
+  }, 0);
+  return Math.abs(doubled) / 2;
+}
+
+export function raceWindow({ width, height }: Pick<Area, 'width' | 'height'>): Area {
+  return { left: 0, top: width < height ? height * (UPRIGHT_PLAYER_AT - 0.5) : 0, width, height };
+}
+
+export function frameGround(ground: number, screen: Pick<Area, 'width' | 'height'>): number {
+  const rig = new CameraRig();
+  rig.resize(screen.width, screen.height);
+  rig.show({ x: 0, z: 0, distance: 1, tilt: CAMERA_TILT }, raceWindow(screen), 1);
+  const across = (Math.tan((CAMERA_FIELD * Math.PI) / 360) * screen.width) / screen.height;
+  return Math.max(Math.sqrt(ground / areaOf(rig.groundCorners())), LEAST_HALF_WIDTH / across);
 }
 
 export const easeJourney = (share: number): number => share * share * share * (share * (share * 6 - 15) + 10);
@@ -84,6 +108,8 @@ export interface Area {
   height: number;
 }
 
+const SCREEN_CORNERS = [[-1, 1], [1, 1], [1, -1], [-1, -1]] as const;
+
 const mix = (from: number, to: number, share: number): number => from + (to - from) * share;
 
 export class CameraRig {
@@ -100,6 +126,14 @@ export class CameraRig {
 
   get aspect(): number {
     return this.screen.width / this.screen.height;
+  }
+
+  groundCorners(): Vector3[] {
+    const { camera } = this;
+    return SCREEN_CORNERS.map(([x, y]) => {
+      const way = new Vector3(x, y, 0.5).unproject(camera).sub(camera.position);
+      return way.multiplyScalar(-camera.position.y / way.y).add(camera.position);
+    });
   }
 
   get unitsPerPixel(): number {
@@ -130,13 +164,12 @@ export class CameraRig {
     this.lookThrough(this.screen);
   }
 
-  show(shot: Shot, window: Area = this.free ?? this.screen, share = 0): void {
-    const { screen } = this;
+  show(shot: Shot, window: Area = this.free ?? this.screen, share = 0, rest: Area = this.screen): void {
     this.lookThrough({
-      left: mix(screen.left, window.left, share),
-      top: mix(screen.top, window.top, share),
-      width: mix(screen.width, window.width, share),
-      height: mix(screen.height, window.height, share),
+      left: mix(rest.left, window.left, share),
+      top: mix(rest.top, window.top, share),
+      width: mix(rest.width, window.width, share),
+      height: mix(rest.height, window.height, share),
     });
     this.current = shot;
     this.focus.set(shot.x, 0, shot.z);

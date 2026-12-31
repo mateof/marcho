@@ -239,10 +239,23 @@ export class Shell {
     });
     this.calmQuery.addEventListener('change', () => this.applySettings());
     this.tallQuery.addEventListener('change', () => this.applySettings());
-    window.addEventListener('resize', () => this.view.resize());
+    window.addEventListener('resize', () => {
+      this.view.resize();
+      this.showCovered();
+    });
     new ResizeObserver(() => this.poseCharacter()).observe(this.character.stage);
     this.watchFreeArea('backdrop', this.home.gap);
     this.watchFreeArea('overview', this.hud.mapArea);
+    this.watchFreeArea('race', this.hud.safeArea);
+    this.touch.onStick = () => this.showCovered();
+    this.hud.onNotice = () => this.showCovered();
+    const covers = new ResizeObserver(() => this.showCovered());
+    for (const node of [this.hud.root, ...this.hud.covers, ...this.touch.covers]) covers.observe(node);
+  }
+
+  private showCovered(): void {
+    const areas = [...this.hud.covers, ...this.touch.covers].map((node) => node.getBoundingClientRect());
+    this.view.setCovered(areas.filter(({ width, height }) => width > 0 && height > 0));
   }
 
   private watchFreeArea(scene: FreeScene, gap: HTMLElement): void {

@@ -14,7 +14,7 @@ export interface MatchSetup {
   seats: readonly MatchSeat[];
 }
 
-export type FreeScene = 'backdrop' | 'overview';
+export type FreeScene = 'backdrop' | 'overview' | 'race';
 
 export interface GameView {
   prepare(setup: MatchSetup, onProgress: (share: number) => void): Promise<void>;
@@ -26,6 +26,7 @@ export interface GameView {
   onFrame(listener: (state: MatchState, level: Level) => void): () => void;
   showBackdrop(): void;
   setFreeArea(scene: FreeScene, area: DOMRect): void;
+  setCovered(areas: readonly DOMRect[]): void;
   showCharacter(character: string, outfit: Outfit | undefined, area: DOMRect): void;
   resize(): void;
   setReducedMotion(reduced: boolean): void;

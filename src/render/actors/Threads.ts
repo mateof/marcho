@@ -1,10 +1,9 @@
 import { Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
 import { neighbour, SIDES } from '../../sim/maze/grid';
 import type { Level, MatchState } from '../../sim/types';
+import { INK_HEAD, inkUniform } from '../core/ink';
 import { Owned } from '../core/Owned';
 import { PLAYER_COLOURS } from '../core/palette';
-import { VISION_FRAGMENT_HEAD } from '../core/toyMaterial';
-import type { VisionUniforms } from '../core/Vision';
 import { laneOf, ThreadTrail } from './threadPieces';
 
 const LOOSE_ENDS = 2;
@@ -34,7 +33,8 @@ void main() {
 }`;
 
 const FRAGMENT = `
-${VISION_FRAGMENT_HEAD}
+${INK_HEAD}
+varying vec3 vPlace;
 varying vec2 vSpot;
 varying vec3 vTint;
 flat varying vec2 vStyle;
@@ -66,7 +66,7 @@ void main() {
   float wool = fill(strand);
   gl_FragDepth = gl_FragCoord.z - wool * 0.00004;
   vec3 color = mix(inkColor, vTint * ply * round, wool * (1.0 - gap));
-  gl_FragColor = vec4(throughVision(color, 0.8), ink);
+  gl_FragColor = vec4(color, ink);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -81,7 +81,7 @@ export class Threads {
   private readonly slots: number[][];
   private used: number;
 
-  constructor(level: Level, players: number, vision: VisionUniforms) {
+  constructor(level: Level, players: number) {
     const { size, open } = level;
     this.trails = Array.from({ length: players }, (_, player) => new ThreadTrail(size, laneOf(player)));
     this.slots = this.trails.map(() => []);
@@ -103,7 +103,7 @@ export class Threads {
     geometry.setAttribute('style', this.styles);
     geometry.instanceCount = this.used;
     const material = this.owned.keep(new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, side: DoubleSide, transparent: true }));
-    Object.assign(material.uniforms, vision);
+    Object.assign(material.uniforms, inkUniform());
     for (let player = 0; player < players; player++) for (let end = 0; end < LOOSE_ENDS; end++) this.dye(player * LOOSE_ENDS + end, player, 1);
     this.mesh = new Mesh(geometry, material);
     this.mesh.frustumCulled = false;

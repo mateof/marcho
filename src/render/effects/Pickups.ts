@@ -1,7 +1,7 @@
 import { Group, InstancedMesh, type Material, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
 import { centreX, centreZ } from '../../sim/space';
 import type { Carried, Level, MatchState } from '../../sim/types';
-import type { Vision } from '../core/Vision';
+import { BODY_ROOM, type Vision } from '../core/Vision';
 import { Owned } from '../core/Owned';
 import { ShapeBuilder } from '../core/ShapeBuilder';
 import type { Place } from '../actors/Players';
@@ -62,7 +62,7 @@ export class Pickups {
     const { size, weapons } = this.level;
     weapons.forEach((cell, index) => {
       const [x, z] = [centreX(size, cell), centreZ(size, cell)];
-      const isThere = !isOverview && state.weapons[index].readyAt <= state.tick && this.vision.sees(x, z, 0.6);
+      const isThere = !isOverview && state.weapons[index].readyAt <= state.tick && this.vision.sees(x, z, BODY_ROOM);
       const grown = isThere ? 1.15 : 0;
       this.baskets.setMatrixAt(index, matrix.compose(new Vector3(x, Math.sin(seconds * 2.4) * 0.06 + 0.06, z), upright, new Vector3(grown, grown, grown)));
     });
@@ -70,7 +70,7 @@ export class Pickups {
     places.forEach(({ x, z, height }, index) => {
       const item = state.players[index].carries;
       if (item) this.lastCarried[index] = item;
-      const isSeen = index === 0 || this.vision.sees(x, z);
+      const isSeen = index === 0 || this.vision.sees(x, z, BODY_ROOM);
       const at = new Vector3(x + 0.62, height + 2.55 + Math.sin(seconds * 3 + index) * 0.06, z);
       const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), seconds * 1.6);
       const shown = (kind: typeof item): Vector3 => new Vector3().setScalar(isSeen && item === kind ? 1.1 : 0);

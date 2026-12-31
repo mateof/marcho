@@ -2,24 +2,20 @@ import { Group, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
 import { centreX, centreZ } from '../../sim/space';
 import type { Level, MatchState } from '../../sim/types';
 import type { Place } from '../actors/Players';
+import { INK_HEAD, inkUniform } from '../core/ink';
 import { Owned } from '../core/Owned';
-import { VISION_FRAGMENT_HEAD } from '../core/toyMaterial';
-import type { VisionUniforms } from '../core/Vision';
 
 const TRUCES = 3;
 
 const VERTEX = `
 varying vec2 vSpot;
-varying vec3 vPlace;
 void main() {
   vSpot = (uv * 2.0 - 1.0);
-  vec4 place = modelMatrix * vec4(position, 1.0);
-  vPlace = place.xyz;
-  gl_Position = projectionMatrix * viewMatrix * place;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
 const FRAGMENT = `
-${VISION_FRAGMENT_HEAD}
+${INK_HEAD}
 uniform float seconds;
 uniform float size;
 uniform float share;
@@ -27,7 +23,6 @@ uniform float look;
 varying vec2 vSpot;
 float fill(float edge) { return 1.0 - smoothstep(-fwidth(edge), fwidth(edge), edge); }
 void main() {
-  if (distance(vPlace.xz, visionCentre) > visionRadius) discard;
   float r = length(vSpot) * size;
   float turn = atan(vSpot.y, vSpot.x);
   vec3 color = vec3(1.0);
@@ -49,7 +44,7 @@ void main() {
     color = mix(inkColor, vec3(0.9, 0.97, 0.94), 0.75);
   }
   if (alpha < 0.01) discard;
-  gl_FragColor = vec4(throughVision(color, 0.0), alpha);
+  gl_FragColor = vec4(color, alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -72,7 +67,6 @@ export class GroundEffects {
     players: number,
     rope: Mesh['material'],
     ropeShape: Mesh['geometry'],
-    vision: VisionUniforms,
   ) {
     const plane = this.owned.keep(new PlaneGeometry(2, 2).rotateX(-Math.PI / 2));
     const ring = (look: number): Ring => {
@@ -85,7 +79,7 @@ export class GroundEffects {
           uniforms: { seconds: { value: 0 }, size: { value: 1 }, share: { value: 0 }, look: { value: look } },
         }),
       );
-      Object.assign(material.uniforms, vision);
+      Object.assign(material.uniforms, inkUniform());
       const mesh = new Mesh(plane, material);
       mesh.visible = false;
       mesh.renderOrder = 2;

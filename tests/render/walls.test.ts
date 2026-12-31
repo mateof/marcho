@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { batchWalls, WallView } from '../../src/render/maze/WallView';
-import { CAMERA_TILT, UPRIGHT_TILT } from '../../src/render/CameraRig';
+import { CAMERA_TILT } from '../../src/render/CameraRig';
 import { hides, WallLowering } from '../../src/render/maze/WallLowering';
 import { layWalls, WALL, type WallPiece } from '../../src/render/maze/wallLayout';
 import { QUARTER_COLOURS, QUARTERS, quarterOnSide } from '../../src/render/maze/quarters';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { DIFFICULTIES } from '../../src/sim/types';
 import { type BufferGeometry, Color, InstancedMesh, PerspectiveCamera } from 'three';
-import { Vision } from '../../src/render/core/Vision';
 import { DISTANT_SHAPES } from '../../src/render/maze/walls/distant';
 import { WALL_SHAPES } from '../../src/render/maze/walls/index';
 
@@ -43,8 +42,7 @@ it('draws the walls seen from afar with less than half the triangles', () => {
 it('draws in detail only the walls around the player, and none out of the picture', () => {
   const level = generateLevel('hard', 5);
   const pieces = layWalls(level);
-  const vision = new Vision(level.size);
-  const walls = new WallView(pieces, vision.uniforms);
+  const walls = new WallView(pieces);
   const camera = new PerspectiveCamera(30, 1.6, 1, 900);
   const shown = (height: number, x: number, reach: number): number[] => {
     camera.position.set(x, height, 0.01);
@@ -58,6 +56,15 @@ it('draws in detail only the walls around the player, and none out of the pictur
   expect(near).toBeGreaterThan(20);
   expect(near).toBeLessThan(pieces.length / 5);
   expect(near + far).toBeLessThan(pieces.length / 2);
+  const shadows = walls.group.children[0] as InstancedMesh;
+  const shading = (): number => {
+    shadows.onBeforeShadow(...([] as unknown as Parameters<InstancedMesh['onBeforeShadow']>));
+    return shadows.count;
+  };
+  expect(shading(), 'the walls just out of the picture still cast their shadow into it').toBeGreaterThan(near + far);
+  expect(shading()).toBeLessThan(pieces.length / 2);
+  shown(400, 0, -Infinity);
+  expect(shading()).toBe(pieces.length);
   walls.dispose();
 });
 
@@ -76,10 +83,10 @@ describe('the wall in front of a player', () => {
     expect(hides(wall(front), { x: 0, z: front - 1.6, reach: 1 })).toBe(true);
   });
 
-  it('hides from further away when the camera leans more on upright screens', () => {
+  it('hides from further away when the camera leans more', () => {
     const body = { x: 0, z: front - 1.6 };
     expect(hides(wall(front), body, CAMERA_TILT)).toBe(false);
-    expect(hides(wall(front), body, UPRIGHT_TILT)).toBe(true);
+    expect(hides(wall(front), body, CAMERA_TILT - 0.15)).toBe(true);
   });
 
   it('goes down quickly, stays down and comes back up', () => {

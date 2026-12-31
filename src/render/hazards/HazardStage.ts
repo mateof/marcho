@@ -2,7 +2,7 @@ import { Group } from 'three';
 import { HAZARD_VARIANTS } from '../../sim/hazards';
 import { centreX, centreZ } from '../../sim/space';
 import type { Level, MatchState, Mover, SimEvent } from '../../sim/types';
-import type { Vision } from '../core/Vision';
+import { BODY_ROOM, type Vision } from '../core/Vision';
 import type { Standing } from '../maze/WallLowering';
 import { lookOfHazard } from '../roles';
 import { isOnTheRoad, poseOfHazard } from './clock';
@@ -27,7 +27,7 @@ export class HazardStage {
     private readonly kit: ModelKit,
   ) {
     this.presence = level.hazards.map(({ track }) => (track.length > 0 ? 0 : 1));
-    this.mats = new DangerMats(level.size, level.hazards, vision.uniforms);
+    this.mats = new DangerMats(level.size, level.hazards);
     this.group.add(this.mats.mesh);
   }
 
@@ -48,8 +48,8 @@ export class HazardStage {
     if (name && 'hazard' in event && event.hazard !== null) this.gestures.set(event.hazard, { name, seconds: 0 });
   }
 
-  update(state: MatchState, roaming: readonly Mover[], seconds: number, delta: number, sight: number): Standing[] {
-    this.mats.mesh.visible = sight > 0;
+  update(state: MatchState, roaming: readonly Mover[], seconds: number, delta: number, grown = 1): Standing[] {
+    this.mats.mesh.visible = grown > 0;
     const bodies: Standing[] = [];
     const movers = new Map(roaming.map((mover) => [mover.hazard, mover]));
     this.models.forEach((model, index) => {
@@ -59,19 +59,19 @@ export class HazardStage {
       const isTraveller = track.length > 0;
       const isHere = !isTraveller || (mover !== undefined && isOnTheRoad(mover, pose));
       if (isTraveller) this.presence[index] = Math.max(0, Math.min(1, this.presence[index] + (isHere ? delta : -delta) * ARRIVAL_PACE));
-      model.group.scale.setScalar(Math.max(0.01, this.presence[index]));
+      model.group.scale.setScalar(Math.max(0.01, this.presence[index] * grown));
       if (mover && model.rides && isHere) {
         model.group.position.set(mover.x, 0, mover.z);
         model.group.rotation.y = Math.atan2(mover.facingX, mover.facingZ) - model.group.children[0].rotation.y;
       }
       const { x, z } = model.group.position;
-      const isNear = this.presence[index] > 0 && sight > 0 && this.vision.sees(x, z, Math.min(model.reach, sight - this.vision.radius));
+      const isNear = this.presence[index] > 0 && grown > 0 && this.vision.sees(x, z, Math.max(model.reach, BODY_ROOM));
       model.group.visible = isNear;
       if (isTraveller) this.mats.hide(index);
       else {
-        const [grown, solid] = threatOf(pose, HAZARD_VARIANTS[variant].activeTicks);
+        const [spread, solid] = threatOf(pose, HAZARD_VARIANTS[variant].activeTicks);
         const heading = throwOf(lookOfHazard(this.level.hazards[index]) ?? {}, pose) * (axis === 'x' ? 1 : -1);
-        this.mats.show(index, grown, solid, heading);
+        this.mats.show(index, spread, solid, heading);
       }
       if (!isNear) return;
       const gesture = this.gestures.get(index);

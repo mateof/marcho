@@ -58,6 +58,7 @@ const LAND: Record<Quarter, readonly Item[]> = {
 const BOATS = [0xe0463f, 0x3f7fd0, 0xf0b53a, 0x2f9c86];
 const EXIT_ROOM = 4.6;
 const GAP = 1.2;
+const STRETCH = 18;
 
 export function landmarkRow(widths: readonly number[], half: number, gate: number): { index: number; along: number }[] {
   const row: { index: number; along: number }[] = [];
@@ -72,23 +73,29 @@ export function landmarkRow(widths: readonly number[], half: number, gate: numbe
   return row;
 }
 
-export function buildLandmarks({ size, seed, exits }: Level): BufferGeometry {
-  const shape = new ShapeBuilder();
+export function buildLandmarks({ size, seed, exits }: Level): BufferGeometry[] {
   const half = (size * MAZE.cell) / 2;
-  for (const side of SIDES) {
+  return SIDES.flatMap((side) => {
+    const stretches = new Map<number, ShapeBuilder>();
+    const shapeAt = (along: number): ShapeBuilder => {
+      const stretch = Math.floor((along + half) / STRETCH);
+      const shape = stretches.get(stretch) ?? new ShapeBuilder();
+      stretches.set(stretch, shape);
+      return shape;
+    };
     const isEastWest = STEP_X[side] !== 0;
     const at = (along: number, out: number): readonly [x: number, z: number] =>
       isEastWest ? [STEP_X[side] * (half + out), along] : [along, STEP_Z[side] * (half + out)];
     const exit = exits.find((candidate) => candidate.side === side);
     const gate = exit ? (isEastWest ? centreZ(size, exit.cell) : centreX(size, exit.cell)) : Infinity;
-    if (exit) farewell(shape, (across, out) => at(gate + across, out), isEastWest);
+    if (exit) farewell(shapeAt(gate), (across, out) => at(gate + across, out), isEastWest);
     const items = LAND[quarterOnSide(seed, side)];
     const widths = items.map(({ width }) => (isEastWest ? 4.6 : width));
-    for (const { index, along } of landmarkRow(widths, half, gate)) items[index].build(shape, ...at(along, items[index].out));
+    for (const { index, along } of landmarkRow(widths, half, gate)) items[index].build(shapeAt(along), ...at(along, items[index].out));
     [-0.62, -0.2, 0.28, 0.7].forEach((share, index) => {
       const [x, z] = at(share * half, 17 + ((index * 7) % 4) * 3.4);
-      dorna(shape, x, SEA_LEVEL - 0.15, z, index * 1.3 + side, BOATS[(index + side) % BOATS.length], index % 2 === 0);
+      dorna(shapeAt(share * half), x, SEA_LEVEL - 0.15, z, index * 1.3 + side, BOATS[(index + side) % BOATS.length], index % 2 === 0);
     });
-  }
-  return shape.build();
+    return [...stretches.values()].map((shape) => shape.build());
+  });
 }

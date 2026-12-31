@@ -3,7 +3,6 @@ import { blendShots, type Shot } from './CameraRig';
 
 const DROP_AT = -(MATCH.descentTicks + MATCH.countdownTicks);
 const FADE_TICKS = 9;
-const WIDEST = 1.6;
 
 export interface Journey {
   overview: number;
@@ -25,11 +24,4 @@ export function journeyAt(tick: number, isReduced: boolean): Journey {
 export function shotAt({ descent }: Journey, above: Shot, below: Shot): Shot {
   if (descent <= 0) return above;
   return descent >= 1 ? below : blendShots(above, below, descent);
-}
-
-export function visionAt({ descent }: Journey, mazeHalf: number, radius: number): number {
-  const widest = mazeHalf * WIDEST;
-  if (descent <= 0) return Infinity;
-  const eased = descent * descent * (3 - 2 * descent);
-  return widest * (radius / widest) ** eased;
 }

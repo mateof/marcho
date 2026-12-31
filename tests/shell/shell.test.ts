@@ -6,7 +6,7 @@ import { generateLevel } from '../../src/sim/maze/generate';
 import type { Level, MatchState, PlayerInput, SimEvent } from '../../src/sim/types';
 import { type KeyValueStore, ProfileStore } from '../../src/storage/profile';
 import { installFakeAudio } from '../support/fakeAudio';
-import { FakeElement, type FakePage, installFakePage, send } from '../support/fakeDom';
+import { FakeElement, type FakePage, FakeResizeObserver, installFakePage, send } from '../support/fakeDom';
 import { fakePad } from '../support/fakePads';
 
 vi.mock('../../src/ui/Portraits', () => ({
@@ -58,7 +58,11 @@ class FakeView implements GameView {
   showBackdrop(): void {
     this.scenes.push('backdrop');
   }
+  covered: readonly unknown[] = [];
   setFreeArea(): void {}
+  setCovered(areas: readonly unknown[]): void {
+    this.covered = areas;
+  }
   showCharacter(character: string): void {
     this.scenes.push(character);
   }
@@ -322,6 +326,31 @@ describe('Shell', () => {
     expect(at(31)).toBeNull();
     send(page.window, 'keyup', { code: 'ArrowRight' });
     expect(at(32)).toBeNull();
+  });
+
+  it('tells the view what the race display and the touch controls cover', async () => {
+    await race();
+    const pause = overlay.querySelector('.hud-pause')!;
+    pause.box = { left: 12, top: 10, right: 60, bottom: 58, width: 48, height: 48 };
+    for (const { notify } of FakeResizeObserver.created) notify();
+    expect(view.covered).toContainEqual(pause.box);
+    for (const area of view.covered) expect(area).toMatchObject({ width: expect.any(Number) });
+    pause.box = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+    send(page.window, 'resize');
+    expect(view.covered).not.toContainEqual(pause.box);
+  });
+
+  it('covers the race with a notice only for as long as it is shown', async () => {
+    await race();
+    const notice = overlay.querySelector('.hud-notice')!;
+    notice.box = { left: 282, top: 258, right: 562, bottom: 298, width: 280, height: 40 };
+    send(page.window, 'resize');
+    expect(view.covered).not.toContainEqual(notice.box);
+    getOut(1, 100);
+    expect(notice.textContent).not.toBe('');
+    expect(view.covered).toContainEqual(notice.box);
+    pass(3);
+    expect(view.covered).not.toContainEqual(notice.box);
   });
 
   it('puts the controls away after four seconds even if the player stands still', async () => {

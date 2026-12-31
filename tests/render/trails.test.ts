@@ -1,7 +1,13 @@
+import { MeshBasicMaterial } from 'three';
 import { expect, it } from 'vitest';
 import { laneOf, ThreadTrail } from '../../src/render/actors/threadPieces';
-import { edgeSpot } from '../../src/render/effects/EdgeMarks';
-import { landmarkRow } from '../../src/render/maze/landmarks';
+import { CAMERA_FIELD, CAMERA_TILT, CameraRig } from '../../src/render/CameraRig';
+import { BODY_ROOM, Vision } from '../../src/render/core/Vision';
+import { EdgeMarks, edgeSpots, MARK_REACH } from '../../src/render/effects/EdgeMarks';
+import { KNOCK, Particles } from '../../src/render/effects/Particles';
+import { buildCoast } from '../../src/render/maze/coast';
+import { buildLandmarks, landmarkRow } from '../../src/render/maze/landmarks';
+import { generateLevel } from '../../src/sim/maze/generate';
 
 it('lays one strand for each stretch and braids it on the way back', () => {
   const trail = new ThreadTrail(5, 0.2);
@@ -24,11 +30,90 @@ it('gives each player a lane of their own', () => {
   expect(new Set([0, 1, 2, 3].map(laneOf)).size).toBe(4);
 });
 
-it('points to what is outside the circle and stays quiet about what is inside', () => {
-  expect(edgeSpot({ x: 0, z: 0 }, 10, { x: 3, z: 4 })).toBeNull();
-  const spot = edgeSpot({ x: 1, z: 1 }, 10, { x: 1, z: 41 });
-  expect(spot).toMatchObject({ x: 1, turnX: 0, turnZ: 1 });
-  expect(spot!.z).toBeLessThan(11);
+const SCREENS = [
+  { width: 390, height: 844, covered: [[12, 10, 48, 48], [147, 10, 96, 46], [294, 10, 84, 40], [12, 66, 120, 42], [12, 617, 366, 58], [298, 752, 76, 76]] },
+  { width: 844, height: 390, covered: [[12, 10, 48, 48], [374, 10, 96, 46], [748, 10, 84, 40], [32, 238, 120, 120], [282, 258, 280, 40], [656, 206, 76, 76], [744, 290, 84, 84]] },
+];
+
+it.each(SCREENS)('sticks the marks to the edge of the screen, apart and out of the way of the controls, at $width x $height', ({ width, height, covered }) => {
+  const frame = { left: 4, top: 4, width: width - 8, height: height - 8 };
+  const areas = covered.map(([left, top, wide, tall]) => ({ left, top, width: wide, height: tall }));
+  for (let turn = 0; turn < 72; turn++) {
+    const angle = (turn / 72) * Math.PI * 2;
+    const ways = [0, 0.05, 0.1].map((aside) => ({ x: Math.cos(angle + aside), y: Math.sin(angle + aside) }));
+    const spots = edgeSpots(frame, areas, { x: width / 2, y: height * 0.46 }, ways);
+    spots.forEach(({ x, y, turnX, turnY }, index) => {
+      expect([turnX, turnY]).toEqual([expect.closeTo(ways[index].x), expect.closeTo(ways[index].y)]);
+      const toEdge = Math.min(x - frame.left, y - frame.top, frame.left + frame.width - x, frame.top + frame.height - y);
+      expect(toEdge).toBeCloseTo(MARK_REACH);
+      for (const { left, top, width: wide, height: tall } of areas) {
+        expect(Math.hypot(Math.max(left - x, 0, x - left - wide), Math.max(top - y, 0, y - top - tall))).toBeGreaterThanOrEqual(MARK_REACH);
+      }
+      for (const other of spots.slice(index + 1)) expect(Math.hypot(other.x - x, other.y - y)).toBeGreaterThanOrEqual(MARK_REACH * 2);
+    });
+  }
+});
+
+it('points straight at what it marks when nothing is in the way', () => {
+  const [spot] = edgeSpots({ left: 0, top: 0, width: 400, height: 800 }, [], { x: 100, y: 300 }, [{ x: 0, y: 5 }]);
+  expect(spot).toMatchObject({ x: expect.closeTo(100), y: expect.closeTo(800 - MARK_REACH), turnX: 0, turnY: 1 });
+});
+
+it.each([
+  ['north', 0, -40, 0, -1],
+  ['south', 0, 40, 0, 1],
+  ['east', 40, 0, 1, 0],
+  ['west', -40, 0, -1, 0],
+])('puts the mark of what is to the %s on that side of the screen and points it there', (_, x, z, across, down) => {
+  const [width, height] = [800, 600];
+  const rig = new CameraRig();
+  rig.resize(width, height);
+  rig.show({ x: 0, z: 0, distance: 40, tilt: CAMERA_TILT });
+  const marks = new EdgeMarks();
+  marks.update({ x: 0, z: 0 }, rig, [{ x, z, kind: 'chaser' }]);
+  const spot = [width / 2 + across * (width / 2 - MARK_REACH), height / 2 + down * (height / 2 - MARK_REACH), across, down];
+  expect([...marks.mesh.geometry.getAttribute('place').array.slice(0, 4)]).toEqual(spot.map((value) => expect.closeTo(value, 3)));
+  marks.dispose();
+});
+
+it('still sees a body whose centre has just left the picture, but not one further away', () => {
+  const rig = new CameraRig();
+  rig.resize(800, 600);
+  rig.show({ x: 0, z: 0, distance: 40, tilt: CAMERA_TILT });
+  const vision = new Vision();
+  vision.look(rig.camera);
+  const right = (Math.tan((CAMERA_FIELD * Math.PI) / 360) * 40 * 800) / 600;
+  expect(vision.sees(right + 1, 0)).toBe(false);
+  expect(vision.sees(right + 1, 0, BODY_ROOM)).toBe(true);
+  expect(vision.sees(right + 6, 0, BODY_ROOM)).toBe(false);
+});
+
+it('splits the landmarks so that the ones out of the picture are not drawn', () => {
+  const stretches = buildLandmarks(generateLevel('hard', 5));
+  const side = 31 * 3.2;
+  expect(stretches.length).toBeGreaterThan(12);
+  for (const stretch of stretches) {
+    stretch.computeBoundingSphere();
+    expect(stretch.boundingSphere!.radius).toBeLessThan(side / 4);
+  }
+});
+
+it('splits the coast without losing any of it', () => {
+  const stretches = buildCoast(40, 5);
+  const triangles = stretches.map((stretch) => stretch.getIndex()!.count / 3);
+  expect(triangles.reduce((sum, count) => sum + count, 0)).toBe(1840);
+  for (const { boundingSphere } of stretches) expect(boundingSphere!.radius).toBeLessThan(40);
+});
+
+it('draws only the specks that are still in the air', () => {
+  const particles = new Particles(new MeshBasicMaterial());
+  particles.burst({ ...KNOCK, x: 0, y: 1, z: 0 });
+  particles.update(0.05);
+  expect(particles.mesh.count).toBe(KNOCK.count);
+  particles.update(5);
+  expect(particles.mesh.count).toBe(0);
+  expect(particles.mesh.visible).toBe(false);
+  particles.dispose();
 });
 
 it('keeps the landmarks away from the way out and from each other', () => {
