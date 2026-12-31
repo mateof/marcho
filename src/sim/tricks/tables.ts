@@ -81,6 +81,7 @@ export const TRICK_LIMITS = {
   hitsWithin: 3600,
   cellsFromExit: 3,
   afterDanceTicks: 20,
+  afterFallTicks: 20,
 };
 
 export const FAIR_ROWS: readonly (readonly ItemId[])[] = [

@@ -115,7 +115,7 @@ export function rollOn(level: Level, state: MatchState, tricks: Tricks): Blow[] 
           if (verdict === 'hit' || verdict === 'umbrella') shell.ticksLeft = 0;
           else shell.passed.push(victim);
         };
-        blows.push({ victim, by: shell.by, trick: 'vieira', distance, body: shell.id, settle });
+        blows.push({ victim, by: shell.by, trick: 'vieira', distance, body: shell.id, warnedAt: warning.tick, settle });
       }
     });
   }

@@ -47,11 +47,12 @@ export function burn(level: Level, state: MatchState, tricks: Tricks): Blow[] {
     fire.ticksLeft = hasFreeHand(breather) ? fire.ticksLeft - 1 : 0;
     Object.assign(fire, { x: breather.x, z: breather.z, vx: breather.facingX, vz: breather.facingZ });
     if (fire.ticksLeft === 0) continue;
+    const warnedAt = state.tick - (FIRE.ticks - fire.ticksLeft) - WARN_TICKS.fire;
     if (isInTheFire(level, breather, state.chaser)) shooChaser(state);
     state.players.forEach((player, victim) => {
       if (player.mode === 'out' || fire.passed.includes(victim) || !isInTheFire(level, breather, player)) return;
       const settle = (): number => fire.passed.push(victim);
-      blows.push({ victim, by: fire.by, trick: 'fire', distance: lengthOf(player.x - breather.x, player.z - breather.z), settle });
+      blows.push({ victim, by: fire.by, trick: 'fire', distance: lengthOf(player.x - breather.x, player.z - breather.z), warnedAt, settle });
     });
   }
   return blows;

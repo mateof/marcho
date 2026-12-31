@@ -120,6 +120,8 @@ export interface Tricks extends RandomSource {
   bodies: TrickBody[];
   hits: Hit[];
   dancedAt: number[];
+  fellAt: number[];
+  landedAt: number[];
 }
 
 export interface Blow {
@@ -128,6 +130,7 @@ export interface Blow {
   trick: TrickId;
   distance: number;
   body?: number;
+  warnedAt?: number;
   settle?: (verdict: Verdict) => void;
 }
 

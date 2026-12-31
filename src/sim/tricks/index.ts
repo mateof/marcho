@@ -2,7 +2,7 @@ import { letGo } from '../dogs';
 import type { Level, MatchState, PlayerInput } from '../types';
 import { armTargetOf, reachOut } from './arms';
 import { layBaskets, openBaskets } from './baskets';
-import { landBlows, turnOf, watchDances } from './blows';
+import { landBlows, turnOf, watchTheFeet } from './blows';
 import { drift, hasRivalsInside, sendCloud, squirtInk } from './clouds';
 import { grant } from './effects';
 import { fairOf } from './fair';
@@ -65,6 +65,8 @@ export function createTricks(level: Level, players: number, rules: TrickRules): 
     bodies: [],
     hits: [],
     dancedAt: Array.from({ length: players }, () => 0),
+    fellAt: Array.from({ length: players }, () => 0),
+    landedAt: Array.from({ length: players }, () => 0),
   };
 }
 
@@ -112,7 +114,7 @@ function answer(level: Level, state: MatchState, tricks: Tricks, { player, butto
 export function stepTricks(level: Level, state: MatchState, asks: readonly Ask[], inputs: readonly (PlayerInput | undefined)[]): void {
   const { tricks } = state;
   if (tricks === null) return;
-  watchDances(state, tricks);
+  watchTheFeet(state, tricks);
   shakeOff(level, state, tricks, inputs);
   const inTheAir = [rollOn(level, state, tricks), treadOnPeels(state, tricks), burn(level, state, tricks), drift(level, state, tricks), comeTrue(level, state, tricks), bringHandsDown(level, state, tricks)];
   const inTurn = [...asks].sort((a, b) => turnOf(state, tricks, a.player) - turnOf(state, tricks, b.player));

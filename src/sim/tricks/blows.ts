@@ -60,9 +60,12 @@ function hasHadEnough(state: MatchState, { hits }: Tricks, victim: number, trick
   );
 }
 
-export function watchDances({ players, tick }: MatchState, { dancedAt }: Tricks): void {
-  players.forEach(({ danceTicks }, index) => {
+export function watchTheFeet({ players, tick }: MatchState, { dancedAt, fellAt, landedAt }: Tricks): void {
+  players.forEach(({ danceTicks, fall }, index) => {
     if (danceTicks > 0) dancedAt[index] = tick;
+    if (fall === null) return;
+    if (landedAt[index] < tick) fellAt[index] = tick;
+    landedAt[index] = tick + 1;
   });
 }
 
@@ -70,17 +73,23 @@ function hasJustDanced({ tick }: MatchState, { dancedAt }: Tricks, victim: numbe
   return tick - dancedAt[victim] < TRICK_LIMITS.afterDanceTicks;
 }
 
+function hasJustLanded({ tick }: MatchState, { fellAt, landedAt }: Tricks, { victim, warnedAt = tick }: Blow): boolean {
+  const { afterFallTicks } = TRICK_LIMITS;
+  return tick - landedAt[victim] < afterFallTicks && fellAt[victim] - warnedAt < afterFallTicks;
+}
+
 export function canBeHit(level: Level, state: MatchState, tricks: Tricks, victim: number, trick: TrickId): boolean {
   if (TRICKS[trick].isJumped && state.players[victim].danceTicks > 0) return false;
   return isFairVictim(level, state, victim) && !hasHadEnough(state, tricks, victim, trick);
 }
 
-function judge(level: Level, state: MatchState, tricks: Tricks, { victim, trick }: Blow): Verdict {
+function judge(level: Level, state: MatchState, tricks: Tricks, blow: Blow): Verdict {
+  const { victim, trick } = blow;
   const { airTicks, effects } = state.players[victim];
   const { isJumped, isStoppedByUmbrella } = TRICKS[trick];
   if (!isFairVictim(level, state, victim)) return 'unfair';
   if (isJumped && airTicks > 0) return 'jumped';
-  if (isJumped && hasJustDanced(state, tricks, victim)) return 'spared';
+  if (isJumped && (hasJustDanced(state, tricks, victim) || hasJustLanded(state, tricks, blow))) return 'spared';
   if (hasHadEnough(state, tricks, victim, trick)) return 'spared';
   return isStoppedByUmbrella && effects.umbrella > 0 ? 'umbrella' : 'hit';
 }
