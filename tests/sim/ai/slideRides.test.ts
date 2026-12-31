@@ -21,7 +21,7 @@ function hasARide(difficulty: Difficulty, seed: number): boolean {
 }
 
 it.each([
-  ['easy', 0.35],
+  ['easy', 0.55],
   ['normal', 0.65],
   ['hard', 0.8],
 ] as const)('somebody goes down a slide in most races, and on %s in more than %d of them', (difficulty, share) => {

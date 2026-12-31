@@ -9,7 +9,7 @@ function mix(hash: number, value: number): number {
   return mixed ^ (mixed >>> 15);
 }
 
-const EMPTY_BY_DEFAULT: Record<string, (part: unknown) => boolean> = {
+const LEFT_OUT: Record<string, (part: unknown) => boolean> = {
   map: (part) => part === 'porto',
   heights: (part) => (part as Int8Array).every((height) => height === 0),
   drops: (part) => (part as unknown[]).length === 0,
@@ -25,10 +25,11 @@ const EMPTY_BY_DEFAULT: Record<string, (part: unknown) => boolean> = {
   effects: (part) => Object.values(part as Effects).every((ticks) => ticks === 0),
   guardTicks: (part) => part === 0,
   tricks: (part) => part === null,
+  jumpHeight: () => true,
 };
 
 function partsOf(value: object): unknown[] {
-  return Object.entries(value).flatMap(([field, part]) => (EMPTY_BY_DEFAULT[field]?.(part) ? [] : [part]));
+  return Object.entries(value).flatMap(([field, part]) => (LEFT_OUT[field]?.(part) ? [] : [part]));
 }
 
 function hashOf(value: unknown, hash: number, words: DataView): number {

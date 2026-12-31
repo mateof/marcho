@@ -112,7 +112,7 @@ describe('a coffee pot beside the street', () => {
 });
 
 describe.each(DIFFICULTIES)('the turbos of Redes on %s', (difficulty) => {
-  it('are two on each route, beside a straight street and three cells or more from every danger', () => {
+  it('are two on each route, beside a straight, level street and three cells or more from every danger', () => {
     const broken = Array.from({ length: LEVELS }, (_, index) => {
       const level = generateLevel(difficulty, index + 1, roundOf(index + 1), 'redes');
       expect(level.turbos).toHaveLength(8);

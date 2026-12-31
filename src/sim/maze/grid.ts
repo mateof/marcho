@@ -63,6 +63,10 @@ export function unlink(grid: Grid, cell: number, side: Side): void {
   grid.open[neighbour(grid.size, cell, side)] &= ~(1 << opposite(side));
 }
 
+export function isLevel(grid: Grid, heights: Int8Array, cell: number): boolean {
+  return SIDES.every((side) => !isOpen(grid, cell, side) || heights[neighbour(grid.size, cell, side)] === heights[cell]);
+}
+
 export function isPlaza(size: number, cell: number): boolean {
   const middle = (size - 1) / 2;
   return Math.abs(columnOf(size, cell) - middle) <= 1 && Math.abs(rowOf(size, cell) - middle) <= 1;

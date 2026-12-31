@@ -6,13 +6,13 @@ import { hasShelter } from '../../src/sim/maze/convoys';
 import { distancesFrom, stepsTo } from '../../src/sim/maze/distances';
 import { CELLS_SAVED, FEWEST_OWN } from '../../src/sim/maze/exits';
 import { FLAT_CELLS_AT_AN_EXIT, LOOKOUT_COUNT } from '../../src/sim/maze/generate';
-import { centreCell, corridorAxis, isJunction, isOpen, isPlaza, neighbour, type Side, sideBetween, SIDES } from '../../src/sim/maze/grid';
+import { centreCell, corridorAxis, isJunction, isLevel, isOpen, isPlaza, neighbour, type Side, sideBetween, SIDES } from '../../src/sim/maze/grid';
 import { bestSideAt } from '../../src/sim/maze/helpers';
 import { CELLS_FROM_THE_DOGS, CONTRARY_CELLS, FEWEST_HAZARDS, MOST_SPREAD, spreadOf } from '../../src/sim/maze/placeHazards';
 import { FEWEST_SOLID_CELLS, MOST_SOLID_CELLS, routeServed } from '../../src/sim/maze/placeSlides';
 import { CELLS_FROM_DANGER } from '../../src/sim/maze/placeStreams';
 import { CELLS_TO_BRAKE, TURBOS_PER_ROUTE } from '../../src/sim/maze/placeTurbos';
-import { CELLS_SAVED_BY_A_DROP } from '../../src/sim/maze/relief';
+import { CELLS_SAVED_BY_A_DROP, withDrops } from '../../src/sim/maze/relief';
 import type { MazeRules } from '../../src/sim/maze/rules';
 import { canEscapeFrom, cellsTrappedBehind, WEAPON_COUNT } from '../../src/sim/maze/territory';
 import { centreX, centreZ } from '../../src/sim/space';
@@ -225,7 +225,7 @@ function reliefProblems(level: Level, { relief }: MazeRules): string[] {
   const used = new Set([...dangers, ...weapons, ...lookouts, ...helpers.map(({ cell }) => cell)]);
   const ends = exits.map(({ cell }) => cell);
   const toExit = distancesFrom(level, ends).steps;
-  const fromCentre = distancesFrom({ size, open: passages }, [centreCell(size)]).steps;
+  const fromCentre = distancesFrom(withDrops(level, drops), [centreCell(size)]).steps;
   if (exits.some(({ cell, path }) => fromCentre[cell] < path.length - 1)) problems.push('a drop that shortens a route');
   for (const { from, to } of drops) {
     const side = sideBetween(size, from, to);
@@ -277,6 +277,7 @@ function turboProblems(level: Level, { hasTurbos }: MazeRules): string[] {
   if (cells.some((cell) => steps[cell] >= 0 && steps[cell] < CELLS_TO_BRAKE)) problems.push('a turbo too close to a danger');
   const used = new Set([...weapons, ...lookouts, ...helpers.map(({ cell }) => cell)]);
   if (cells.some((cell) => used.has(cell))) problems.push('a turbo on something else');
+  if (cells.some((cell) => !isLevel(level, level.heights, cell))) problems.push('a turbo on a slope');
   for (const { cell, x, z } of turbos) {
     const [offsetX, offsetZ] = [Math.abs(x - centreX(size, cell)), Math.abs(z - centreZ(size, cell))];
     const [along, aside] = corridorAxis(level, cell) === 'x' ? [offsetX, offsetZ] : [offsetZ, offsetX];
@@ -289,7 +290,7 @@ const SHORTEST_BY_SLIDE = 0.93;
 
 function slideProblems(level: Level, { slides: wanted }: MazeRules): string[] {
   const problems: string[] = [];
-  const { slides, difficulty, size, passages, exits, hazards, territory, streams, drops, turbos, weapons, lookouts, helpers } = level;
+  const { slides, difficulty, size, passages, exits, hazards, territory, streams, drops, turbos, weapons, lookouts, helpers, heights } = level;
   if (slides.length !== (wanted?.[difficulty] ?? 0)) problems.push(`${slides.length} slides`);
   if (slides.length === 0) return problems;
   const ends = exits.map(({ cell }) => cell);
@@ -312,6 +313,9 @@ function slideProblems(level: Level, { slides: wanted }: MazeRules): string[] {
     if (path.slice(1).some((cell, step) => ((passages[path[step]] >> side) & 1) === 0 || ((passages[cell] >> ((side + 2) % 4)) & 1) === 1)) problems.push('a slide that is not one way');
     if (inside.some((cell) => passages[cell] !== 1 << side)) problems.push('a slide with a way out halfway');
     if (isOpen(level, mouth, ((side + 2) % 4) as Side)) problems.push('a slide that one runs into without turning');
+    if ([mouth, foot].some((cell) => !isLevel(level, heights, cell))) problems.push('a slide that starts or ends on a slope');
+    if (heights[mouth] < heights[foot]) problems.push('a slide that climbs');
+    if (inside.some((cell) => heights[cell] !== heights[foot])) problems.push('a slide over a hill');
     if (used.has(mouth) || used.has(foot)) problems.push('something at the mouth or at the foot of a slide');
     const beside = SIDES.filter((way) => isOpen(level, foot, way)).map((way) => neighbour(size, foot, way));
     if (beside.some((cell) => dangers.has(cell))) problems.push('a danger beside the foot of a slide');

@@ -4,12 +4,15 @@ import type { Level, MatchState } from '../../sim/types';
 import { INK_HEAD, inkUniform } from '../core/ink';
 import { Owned } from '../core/Owned';
 import { PLAYER_COLOURS } from '../core/palette';
-import { laneOf, ThreadTrail } from './threadPieces';
+import { type GroundAt, groundOf, isHilly } from '../maze/ground';
+import { drape, laneOf, MOST_SPANS, type Span, ThreadTrail } from './threadPieces';
 
 const LOOSE_ENDS = 2;
+const OUT_OF_SIGHT: Span = [[0, -50, 0], [0, -50, 0]];
 
 const VERTEX = `
 attribute vec4 ends;
+attribute vec2 rise;
 attribute vec3 tint;
 attribute vec2 style;
 varying vec2 vSpot;
@@ -18,17 +21,18 @@ varying vec3 vTint;
 flat varying vec2 vStyle;
 flat varying float vLength;
 void main() {
-  vec2 way = ends.zw - ends.xy;
+  vec3 way = vec3(ends.z - ends.x, rise.y - rise.x, ends.w - ends.y);
   float span = length(way);
-  vec2 along = span > 0.001 ? way / span : vec2(1.0, 0.0);
-  vec2 across = vec2(-along.y, along.x);
+  vec3 along = span > 0.001 ? way / span : vec3(1.0, 0.0, 0.0);
+  float level = length(along.xz);
+  vec3 across = level > 0.05 ? vec3(-along.z, 0.0, along.x) / level : vec3(1.0, 0.0, 0.0);
   float reach = 0.42;
   vSpot = vec2(position.x * (span + reach * 2.0), position.y * reach * 2.0);
-  vec2 place = (ends.xy + ends.zw) * 0.5 + along * vSpot.x + across * vSpot.y;
+  vec3 place = vec3(ends.x + ends.z, rise.x + rise.y, ends.y + ends.w) * 0.5 + along * vSpot.x + across * vSpot.y;
   vLength = span * 0.5;
   vTint = tint;
   vStyle = style;
-  vPlace = vec3(place.x, 0.04 + style.x * 0.004, place.y);
+  vPlace = vec3(place.x, place.y + 0.04 + style.x * 0.004, place.z);
   gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
 }`;
 
@@ -76,16 +80,21 @@ export class Threads {
   readonly trails: ThreadTrail[];
   private readonly owned = new Owned();
   private readonly ends: InstancedBufferAttribute;
+  private readonly rises: InstancedBufferAttribute;
   private readonly styles: InstancedBufferAttribute;
   private readonly tints: InstancedBufferAttribute;
-  private readonly slots: number[][];
+  private readonly slots: number[][][];
+  private readonly groundAt: GroundAt;
+  private readonly spansPerEnd: number;
   private used: number;
 
   constructor(level: Level, players: number) {
     const { size, passages } = level;
     this.trails = Array.from({ length: players }, (_, player) => new ThreadTrail(size, laneOf(player)));
     this.slots = this.trails.map(() => []);
-    this.used = players * LOOSE_ENDS;
+    this.groundAt = groundOf(level);
+    this.spansPerEnd = isHilly(level) ? MOST_SPANS : 1;
+    this.used = players * LOOSE_ENDS * this.spansPerEnd;
     let edges = 0;
     passages.forEach((sides, cell) => {
       for (const side of [EAST, SOUTH]) {
@@ -93,21 +102,23 @@ export class Threads {
         if (next >= 0 && ((sides >> side) | (passages[next] >> opposite(side))) & 1) edges += 1;
       }
     });
-    const most = this.used + edges * players;
+    const most = this.used + edges * players * this.spansPerEnd;
     const plane = new PlaneGeometry(1, 1);
     const geometry = this.owned.keep(new InstancedBufferGeometry());
     geometry.setIndex(plane.index);
     geometry.setAttribute('position', plane.getAttribute('position'));
     this.ends = new InstancedBufferAttribute(new Float32Array(most * 4), 4);
+    this.rises = new InstancedBufferAttribute(new Float32Array(most * 2), 2);
     this.tints = new InstancedBufferAttribute(new Float32Array(most * 3), 3);
     this.styles = new InstancedBufferAttribute(new Float32Array(most * 2), 2);
     geometry.setAttribute('ends', this.ends);
+    geometry.setAttribute('rise', this.rises);
     geometry.setAttribute('tint', this.tints);
     geometry.setAttribute('style', this.styles);
     geometry.instanceCount = this.used;
     const material = this.owned.keep(new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, side: DoubleSide, transparent: true }));
     Object.assign(material.uniforms, inkUniform());
-    for (let player = 0; player < players; player++) for (let end = 0; end < LOOSE_ENDS; end++) this.dye(player * LOOSE_ENDS + end, player, 1);
+    for (let player = 0; player < players; player++) for (const slot of this.looseSlots(player)) this.dye(slot, player, 1);
     this.mesh = new Mesh(geometry, material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 2;
@@ -117,15 +128,27 @@ export class Threads {
     this.trails.forEach((trail, player) => {
       const { thread } = players[player];
       for (const index of trail.follow(thread)) {
-        const slot = (this.slots[player][index] ??= this.used++);
         const { from, to, plies } = trail.strands[index];
-        this.ends.setXYZW(slot, ...from, ...to);
-        this.dye(slot, player, plies);
+        const spans = drape(from, to, this.groundAt);
+        const slots = (this.slots[player][index] ??= spans.map(() => this.used++));
+        spans.forEach((span, piece) => this.stretch(slots[piece], span));
+        for (const slot of slots) this.dye(slot, player, plies);
       }
       this.tie(player, trail, thread, places[player]);
     });
     this.mesh.geometry.instanceCount = this.used;
     this.ends.needsUpdate = true;
+    this.rises.needsUpdate = true;
+  }
+
+  private looseSlots(player: number): number[] {
+    const count = LOOSE_ENDS * this.spansPerEnd;
+    return Array.from({ length: count }, (_, end) => player * count + end);
+  }
+
+  private stretch(slot: number, [from, to]: Span): void {
+    this.ends.setXYZW(slot, from[0], from[2], to[0], to[2]);
+    this.rises.setXY(slot, from[1], to[1]);
   }
 
   private tie(player: number, trail: ThreadTrail, thread: readonly number[], place: { x: number; z: number }): void {
@@ -133,8 +156,8 @@ export class Threads {
     const before = thread.length > 1 ? trail.spot(thread[thread.length - 2]) : last;
     const isJoined = Math.abs(before[0] - last[0]) + Math.abs(before[1] - last[1]) < 4;
     const middle: readonly [number, number] = isJoined ? [(before[0] + last[0]) / 2, (before[1] + last[1]) / 2] : last;
-    this.ends.setXYZW(player * LOOSE_ENDS, ...(isJoined ? before : last), ...middle);
-    this.ends.setXYZW(player * LOOSE_ENDS + 1, ...middle, place.x, place.z);
+    const spans = [...drape(isJoined ? before : last, middle, this.groundAt), ...drape(middle, [place.x, place.z], this.groundAt)];
+    this.looseSlots(player).forEach((slot, index) => this.stretch(slot, spans[index] ?? OUT_OF_SIGHT));
   }
 
   private dye(slot: number, player: number, plies: number): void {

@@ -3,11 +3,13 @@ import { expect, it, vi } from 'vitest';
 import { Vision } from '../../src/render/core/Vision';
 import { createToyMaterial } from '../../src/render/core/toyMaterial';
 import { Particles } from '../../src/render/effects/Particles';
+import { groundOf } from '../../src/render/maze/ground';
 import { Slides } from '../../src/render/maze/Slides';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { placeOnSlide, seatOn, sideOfSlide } from '../../src/sim/slides';
 import { STEP_X, STEP_Z } from '../../src/sim/maze/grid';
-import { MAZE } from '../../src/sim/tuning';
+import { centreX, centreZ } from '../../src/sim/space';
+import { MAZE, RELIEF } from '../../src/sim/tuning';
 import { DIFFICULTIES, type Level, type MatchState } from '../../src/sim/types';
 import { startAt } from '../support/arena';
 
@@ -18,11 +20,17 @@ function stage(level: Level = generateLevel('normal', 5, 0, 'redes')): { level: 
   const state = startAt(level, 2);
   const particles = new Particles(createToyMaterial());
   const puffs = vi.spyOn(particles, 'burst');
-  const slides = new Slides(level, 2, createToyMaterial(), new Vision(), particles, () => 0);
+  const slides = new Slides(level, 2, createToyMaterial(), new Vision(), particles, groundOf(level));
   const play = (seconds: number, isOverview = false): void => {
     for (let frame = 0; frame < seconds * 30; frame++) slides.update(state, state.players.map(({ x, z }) => ({ x, z, height: 0 })), frame / 30, 1 / 30, isOverview);
   };
   return { level, slides, state, puffs, play };
+}
+
+function withMouthsRaised(level: Level, raised: number): Level {
+  const heights = level.heights.slice();
+  for (const { path } of level.slides) heights[path[0]] += raised;
+  return { ...level, heights };
 }
 
 const crestsOf = ({ group }: Slides): InstancedMesh => group.children[1] as InstancedMesh;
@@ -33,16 +41,39 @@ it('carries whoever rides one from the top down to the street, on every lane', (
   for (const slide of level.slides) {
     const last = slide.path.length - 1;
     for (const lane of LANES) {
-      const heights = [0.9, 1.4, last - 1, last - 0.5].map((along) => {
+      const [mouth, foot] = [slide.path[0], slide.path[last]].map((cell) => level.heights[cell] * RELIEF.levelHeight);
+      const heights = [0.6, 0.9, 1.4, last - 1, last - 0.5].map((along) => {
         const { x, z } = placeOnSlide(level, slide, along, lane);
-        return slides.footingAt(x, z)?.lift ?? 0;
+        return slides.footingAt(x, z)!.y;
       });
-      expect(heights[0]).toBeGreaterThan(1.2);
-      expect(heights[3]).toBeLessThan(0.3);
+      expect(heights[0]).toBeGreaterThan(mouth + 1.2);
+      expect(heights[4]).toBeCloseTo(foot, 0);
       expect([...heights].sort((a, b) => b - a)).toEqual(heights);
     }
   }
   slides.dispose();
+});
+
+it('never sinks into the ground, and steps on and off it at the height of the street', () => {
+  const levels = [1, 2, 3].map((seed) => generateLevel('hard', seed, 0, 'redes'));
+  for (const own of levels.flatMap((level) => [0, 1, 2].map((raised) => withMouthsRaised(level, raised)))) {
+    const { slides } = stage(own);
+    const groundAt = groundOf(own);
+    for (const slide of own.slides) {
+      const last = slide.path.length - 1;
+      let before = groundAt(centreX(own.size, slide.path[0]), centreZ(own.size, slide.path[0]));
+      for (let along = 0; along <= last; along += 0.01) {
+        const { x, z } = placeOnSlide(own, slide, along, 0);
+        const footing = slides.footingAt(x, z);
+        const y = footing?.y ?? groundAt(x, z);
+        if (footing) expect(footing.lift).toBeGreaterThanOrEqual(-0.001);
+        expect(Math.abs(y - before)).toBeLessThan(0.25);
+        before = y;
+      }
+      expect(before).toBeCloseTo(own.heights[slide.path[last]] * RELIEF.levelHeight);
+    }
+    slides.dispose();
+  }
 });
 
 it('tilts the mark of the player with the slope and leaves the streets flat', () => {
@@ -50,9 +81,9 @@ it('tilts the mark of the player with the slope and leaves the streets flat', ()
   const [slide] = level.slides;
   const side = sideOfSlide(level.size, slide);
   const { x, z } = placeOnSlide(level, slide, 1.6, 0);
-  const { slopeX, slopeZ } = slides.footingAt(x, z)!;
-  expect(slopeX * STEP_X[side] + slopeZ * STEP_Z[side]).toBeLessThan(-0.1);
-  expect(Math.abs(slopeX * STEP_Z[side]) + Math.abs(slopeZ * STEP_X[side])).toBeCloseTo(0);
+  const { alongX, alongZ } = slides.footingAt(x, z)!;
+  expect(alongX * STEP_X[side] + alongZ * STEP_Z[side]).toBeLessThan(-0.1);
+  expect(Math.abs(alongX * STEP_Z[side]) + Math.abs(alongZ * STEP_X[side])).toBeCloseTo(0);
   expect(slides.footingAt(x + STEP_Z[side] * MAZE.cell, z + STEP_X[side] * MAZE.cell)).toBeNull();
   expect(slides.footingAt(0, 0)).toBeNull();
   slides.dispose();

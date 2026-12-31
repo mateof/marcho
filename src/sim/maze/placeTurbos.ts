@@ -3,7 +3,7 @@ import { centreX, centreZ } from '../space';
 import { TURBOS, type Turbo } from '../turbos';
 import { distancesFrom } from './distances';
 import { type Route, shuffled } from './exits';
-import { corridorAxis, type Grid, isPlaza } from './grid';
+import { corridorAxis, type Grid, isLevel, isPlaza } from './grid';
 
 export const TURBOS_PER_ROUTE = 2;
 export const CELLS_TO_BRAKE = 3;
@@ -11,6 +11,7 @@ const CELLS_BETWEEN_TURBOS = 6;
 
 export function placeTurbos(
   grid: Grid,
+  heights: Int8Array,
   routes: readonly Route[],
   isTaken: (cell: number) => boolean,
   dangers: readonly number[],
@@ -23,7 +24,7 @@ export function placeTurbos(
   const turbos: Turbo[] = [];
   for (const { path } of routes) {
     const steps = path.flatMap((cell, step) => {
-      const isClean = !isTaken(cell) && !isPlaza(size, cell) && fromDanger[cell] >= CELLS_TO_BRAKE;
+      const isClean = !isTaken(cell) && !isPlaza(size, cell) && fromDanger[cell] >= CELLS_TO_BRAKE && isLevel(grid, heights, cell);
       return isClean && visits.get(cell) === 1 && corridorAxis(grid, cell) !== null ? [step] : [];
     });
     const chosen: number[] = [];

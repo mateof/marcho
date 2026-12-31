@@ -5,7 +5,7 @@ import { observe } from '../../src/sim/ai/view';
 import { stepBite } from '../../src/sim/dogs';
 import { createMatch, stepMatch } from '../../src/sim/match';
 import { generateLevel } from '../../src/sim/maze/generate';
-import { EAST } from '../../src/sim/maze/grid';
+import { EAST, isLevel } from '../../src/sim/maze/grid';
 import { distancesFrom } from '../../src/sim/maze/distances';
 import { cheapestRoutes } from '../../src/sim/maze/routeCost';
 import { CELLS_TO_A_MOUTH, CHEAPEST_BY_SLIDE, costsWithSlides, openSlides, walledIn } from '../../src/sim/maze/placeSlides';
@@ -223,7 +223,17 @@ describe.each(DIFFICULTIES)('the slides of Redes on %s', (difficulty) => {
 
   it('cross blocks from street to street, in one direction and without being needed or shutting anybody in', () => {
     expect(levels.flatMap((level) => problemsOf(level).map((problem) => `seed ${level.seed}: ${problem}`))).toEqual([]);
-    expect(new Set(levels.map(({ slides }) => slides.length))).toEqual(new Set([{ easy: 1, normal: 2, hard: 3 }[difficulty]]));
+    expect(new Set(levels.map(({ slides }) => slides.length))).toEqual(new Set([{ easy: 2, normal: 2, hard: 3 }[difficulty]]));
+  });
+
+  it('stand with both ends on level ground, and never climb', () => {
+    for (const { heights, slides, open, size } of levels) {
+      for (const { path } of slides) {
+        const [mouth, foot] = [path[0], path[path.length - 1]];
+        for (const end of [mouth, foot]) expect(isLevel({ size, open }, heights, end)).toBe(true);
+        expect(heights[mouth]).toBeGreaterThanOrEqual(heights[foot]);
+      }
+    }
   });
 
   it('are of both kinds', () => {
@@ -233,7 +243,7 @@ describe.each(DIFFICULTIES)('the slides of Redes on %s', (difficulty) => {
   it('lie beside the routes, and not always beside the same one', () => {
     const met = levels.map((level) => level.exits.map(({ kind, path }) => ({ kind, isMet: level.slides.some((slide) => isNear(level, path, slide.path[0])) })));
     const share = met.flat().filter(({ isMet }) => isMet).length / met.flat().length;
-    expect(share).toBeGreaterThan({ easy: 0.25, normal: 0.5, hard: 0.7 }[difficulty]);
+    expect(share).toBeGreaterThan({ easy: 0.45, normal: 0.5, hard: 0.7 }[difficulty]);
     for (const kind of ['short', 'middle', 'long']) expect(met.flat().some((route) => route.kind === kind && route.isMet), kind).toBe(true);
   });
 

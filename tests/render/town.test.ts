@@ -1,9 +1,14 @@
-import { type BufferGeometry, type InstancedMesh, PerspectiveCamera } from 'three';
-import { describe, expect, it } from 'vitest';
+import { type BufferGeometry, type InstancedMesh, MeshBasicMaterial, PerspectiveCamera } from 'three';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { porto } from '../../src/render/maps/porto';
 import { redes } from '../../src/render/maps/redes';
+import { footingOf } from '../../src/render/maze/footings';
 import { groundOf } from '../../src/render/maze/ground';
+import { Signpost } from '../../src/render/maze/Signpost';
 import { type Building, HOUSE_SHAPES, isBeside, layTown } from '../../src/render/maze/town';
 import { PLAIN_SHAPES, plainOf, TownView } from '../../src/render/maze/TownView';
+import { WALL, layWalls } from '../../src/render/maze/wallLayout';
+import { WallView } from '../../src/render/maze/WallView';
 import { isSolid } from '../../src/sim/maze/blocks';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { isPlaza, neighbour, opposite, SIDES, type Side, STEP_X, STEP_Z } from '../../src/sim/maze/grid';
@@ -11,6 +16,10 @@ import { centreX, centreZ } from '../../src/sim/space';
 import { MAZE } from '../../src/sim/tuning';
 import { DIFFICULTIES, type Level } from '../../src/sim/types';
 import { hasPassage } from '../../src/sim/walls';
+import { stubCanvas } from '../support/blankCanvas';
+
+beforeEach(stubCanvas);
+afterEach(() => vi.unstubAllGlobals());
 
 const SEEDS = [3, 5, 21];
 const { coats, models } = redes.town;
@@ -41,6 +50,32 @@ function pictureOf(level: Level, height: number, player = { x: 0, z: 0 }): { tri
   return { triangles: piles.reduce((sum, { geometry, count }) => sum + weight(geometry) * count, 0), piles: piles.length, detailed: detailedPiles.reduce((sum, { count }) => sum + count, 0), group: view.group, view };
 }
 
+describe.each(DIFFICULTIES)('the signpost on %s', (difficulty) => {
+  it('stands on a low house of Redes, never in a tall block', () => {
+    for (const seed of [2, 5, 8, 10, 15, 18, 21, 24]) {
+      const level = generateLevel(difficulty, seed, 0, 'redes');
+      const buildings = layTown(level, coats);
+      const footings = buildings.map((building) => footingOf(building, groundOf(level)));
+      const { x, y, z } = new Signpost(level, layWalls(level), footings, new MeshBasicMaterial()).group.position;
+      const under = buildings.filter((building) => covers(building, x, z, 0.01));
+      expect(under.length, `seed ${seed}`).toBeGreaterThan(0);
+      expect(buildings.filter((building) => isBlock(building) && covers(building, x, z, 0.5)), `seed ${seed}`).toEqual([]);
+      expect(y, `seed ${seed}`).toBeCloseTo(Math.max(...under.map((building) => footings[buildings.indexOf(building)].top)) + WALL.height * 0.8);
+    }
+  });
+
+  it('stays on the nearest post of Porto Marchar', () => {
+    const level = generateLevel(difficulty, 5);
+    const walls = layWalls(level);
+    const footings = new WallView(walls, porto.zones, groundOf(level)).footings;
+    const { x, y, z } = new Signpost(level, walls, footings, new MeshBasicMaterial()).group.position;
+    const away = walls.filter((piece) => piece.shape === 'post' && piece.x < 0 && piece.z < 0).map((piece) => Math.hypot(piece.x, piece.z));
+    expect(x).toBeLessThan(0);
+    expect(Math.hypot(x, z)).toBe(Math.min(...away));
+    expect(y).toBeCloseTo(WALL.height * 0.8);
+  });
+});
+
 describe.each(DIFFICULTIES)('the town of Redes on %s', (difficulty) => {
   const towns = SEEDS.map((seed) => {
     const level = generateLevel(difficulty, seed, 0, 'redes');
@@ -67,7 +102,7 @@ describe.each(DIFFICULTIES)('the town of Redes on %s', (difficulty) => {
     }
   });
 
-  it('has houses all along every closed side of a street and none in the way through', () => {
+  it('has houses all along every closed side of a street and none in the way through, not even at the foot of a drop', () => {
     for (const { level, buildings } of towns) {
       const wrong = Array.from(level.open, (_, cell) => cell).filter((cell) => !isSolid(level, cell)).flatMap((cell) =>
         SIDES.filter((side) => {
@@ -125,14 +160,15 @@ it('has a lighter model for the distance that keeps the size of the house', () =
   for (const shape of HOUSE_SHAPES) expect(weight(models[plainOf(shape)].build()), shape).toBeLessThan(weight(models[shape].build()));
 });
 
-it('breaks the rows that run north with low yards and houses of two heights', () => {
+it('reads the rows that run north as one wall: no yard or house stands much lower than the next', () => {
   const sides = SEEDS.flatMap((seed) => layTown(generateLevel('normal', seed, 0, 'redes'), coats));
   expect(sides.filter(({ shape }) => shape === 'yard').length).toBeGreaterThan(10);
   const heights = sides.filter(({ shape }) => shape === 'side').map(({ height }) => height);
-  expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.6);
+  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(0.25);
+  expect(Math.min(...sides.filter(({ shape }) => shape === 'yard').map(({ height }) => height))).toBeGreaterThanOrEqual(Math.min(...heights));
 });
 
-it('lowers only the house that hides somebody', () => {
+it('lowers only the house that hides somebody, and shrinks it with its roof on', () => {
   const level = generateLevel('normal', 5, 0, 'redes');
   const buildings = layTown(level, coats);
   const hiding = buildings.find(({ shape, z }) => shape === 'deep' && Math.abs(z) < 20)!;
@@ -142,9 +178,15 @@ it('lowers only the house that hides somebody', () => {
   camera.lookAt(hiding.x, 0, hiding.z);
   const body = { x: hiding.x, z: hiding.z - hiding.depth / 2 - 0.8, reach: 0.5 };
   for (let frame = 0; frame < 90; frame++) view.update([body], 1 / 30, { x: body.x, z: body.z, reach: 60, tilt: (58 * Math.PI) / 180, camera } as Parameters<TownView['update']>[2]);
-  const folds = (view.group.children.slice(1) as InstancedMesh[]).flatMap(({ geometry, count }) => Array.from({ length: count }, (_, index) => geometry.getAttribute('fold').getX(index)));
+  const piles = view.group.children.slice(1) as InstancedMesh[];
+  const folds = piles.flatMap(({ geometry, count }) => Array.from({ length: count }, (_, index) => geometry.getAttribute('fold').getX(index)));
   const folded = folds.filter((fold) => fold > 0.9);
   expect(folded.length).toBeGreaterThan(0);
   expect(folded.length).toBeLessThan(8);
+  const shrunk = piles.flatMap(({ geometry, count }) => {
+    const fold = geometry.getAttribute('fold');
+    return Array.from({ length: count }, (_, index) => fold.getX(index) > 0.9 && fold.getY(index) < 0);
+  });
+  expect(shrunk).toContain(true);
   view.dispose();
 });

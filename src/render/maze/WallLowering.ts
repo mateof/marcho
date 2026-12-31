@@ -1,4 +1,5 @@
 import { CAMERA_TILT } from '../CameraRig';
+import type { GroundAt } from './ground';
 import { WALL, type WallPiece } from './wallLayout';
 
 const FALL_PER_SECOND = 7;
@@ -10,6 +11,7 @@ export interface Standing {
   x: number;
   z: number;
   reach?: number;
+  ground?: number;
 }
 
 export interface Screen {
@@ -18,6 +20,7 @@ export interface Screen {
   width: number;
   depth: number;
   back: number;
+  base?: number;
 }
 
 export function screenOf({ x, z, shape, along }: WallPiece): Screen {
@@ -26,10 +29,10 @@ export function screenOf({ x, z, shape, along }: WallPiece): Screen {
   return { x, z, width, depth, back: WALL.height };
 }
 
-export function hides({ x, z, width, depth, back }: Screen, body: Standing, tilt = CAMERA_TILT): boolean {
+export function hides({ x, z, width, depth, back, base = 0 }: Screen, body: Standing, tilt = CAMERA_TILT): boolean {
   if (Math.abs(body.x - x) >= width / 2 + BODY_HALF_WIDTH) return false;
   const front = z - depth / 2;
-  return body.z <= front + 0.01 && body.z + (body.reach ?? FEET_BEHIND) > front - back / Math.tan(tilt);
+  return body.z <= front + 0.01 && body.z + (body.reach ?? FEET_BEHIND) > front - (base + back - (body.ground ?? 0)) / Math.tan(tilt);
 }
 
 export class WallLowering {
@@ -37,7 +40,10 @@ export class WallLowering {
   private readonly buckets = new Map<string, number[]>();
   private moving = new Set<number>();
 
-  constructor(private readonly screens: readonly Screen[]) {
+  constructor(
+    private readonly screens: readonly Screen[],
+    private readonly groundAt: GroundAt = () => 0,
+  ) {
     this.dips = new Float32Array(screens.length);
     screens.forEach(({ x, z }, index) => {
       const key = this.keyOf(x, z);
@@ -49,7 +55,8 @@ export class WallLowering {
 
   update(bodies: readonly Standing[], delta: number, tilt = CAMERA_TILT): readonly number[] {
     const wanted = new Set<number>();
-    for (const body of bodies) {
+    for (const { x, z, reach } of bodies) {
+      const body = { x, z, reach, ground: this.groundAt(x, z) };
       for (let row = -1; row <= 1; row++) {
         for (let column = -1; column <= 1; column++) {
           for (const index of this.buckets.get(this.keyOf(body.x + column * BUCKET, body.z + row * BUCKET)) ?? []) {

@@ -7,7 +7,8 @@ import { Vignette } from '../../src/render/effects/Vignette';
 import { lookOf } from '../../src/render/maps';
 import { Sea } from '../../src/render/maze/Sea';
 import { groundInRace, WorldView } from '../../src/render/WorldView';
-import { MATCH } from '../../src/sim/tuning';
+import { centreX, centreZ } from '../../src/sim/space';
+import { MATCH, RELIEF } from '../../src/sim/tuning';
 import { MatchRun } from '../../src/game/MatchRun';
 import { generateLevel } from '../../src/sim/maze/generate';
 import type { SimEvent } from '../../src/sim/types';
@@ -238,4 +239,39 @@ describe.each([[390, 844], [844, 390], [1280, 800]])('the race at %ix%i', (width
     }
     world.dispose();
   });
+});
+
+it('follows whoever falls down a drop without a jerk of the camera, and gives the relief back at the end', () => {
+  const level = generateLevel('normal', 5, 0, 'redes');
+  const steps = WorldView.assemble({ level, entrants, atlas: new DataTexture(), speech: null });
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  const world = step.value;
+  const run = new MatchRun(level, { map: 'redes', difficulty: 'normal', seed: 5, round: 0, rules: { slaps: false, items: false }, seats });
+  const match = { world, run };
+  run.skipOverview();
+  while (run.state.tick < 5) play(match, 0.2);
+  const [{ from, to }] = level.drops;
+  const [player] = run.state.players;
+  const stand = (cell: number): void => {
+    Object.assign(player, { x: centreX(level.size, cell), z: centreZ(level.size, cell), vx: 0, vz: 0, mode: 'running', heldBy: null, fall: null, thread: [cell] });
+    run.advance(4 / 60);
+  };
+  stand(from);
+  for (let frame = 0; frame < 120; frame++) world.update(run.snapshot(), 1 / 30);
+  const above = world.rig.focus.y;
+  expect(above).toBeCloseTo(level.heights[from] * RELIEF.levelHeight, 1);
+  stand(to);
+  let last = above;
+  for (let frame = 0; frame < 120; frame++) {
+    world.update(run.snapshot(), 1 / 60);
+    expect(last - world.rig.focus.y).toBeLessThan(RELIEF.dropLevels * RELIEF.levelHeight * 0.07);
+    last = world.rig.focus.y;
+  }
+  expect(above - last).toBeCloseTo(RELIEF.dropLevels * RELIEF.levelHeight, 1);
+  const resources = resourcesOf(world.scene);
+  const freed = new Set<unknown>();
+  for (const item of resources) (item as Mesh['geometry']).addEventListener('dispose', () => freed.add(item));
+  world.dispose();
+  expect([...resources].filter((item) => !freed.has(item))).toEqual([]);
 });

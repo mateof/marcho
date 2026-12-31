@@ -28,8 +28,8 @@ export class OwnMark {
     this.sprite.visible = false;
   }
 
-  update({ x, z }: { x: number; z: number }, tall: number): void {
-    this.sprite.position.set(x, ABOVE_HEAD, z);
+  update({ x, z }: { x: number; z: number }, tall: number, ground = 0): void {
+    this.sprite.position.set(x, ground + ABOVE_HEAD, z);
     this.sprite.scale.set(tall * this.wide, tall, 1);
   }
 

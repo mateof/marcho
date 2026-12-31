@@ -39,7 +39,7 @@ import { type Outcome, ResultsScreen } from '../ui/screens/ResultsScreen';
 import { SettingsScreen } from '../ui/screens/SettingsScreen';
 import { type Hands, TouchControls } from '../ui/TouchControls';
 import { Commentary } from './Commentary';
-import { hazardsAround, helpersAround, isDodgedByBraking, meaningOfUse } from './neighbourhood';
+import { groundAhead, hazardsAround, helpersAround, isDodgedByBraking, meaningOfUse } from './neighbourhood';
 import { randomOutfit, type Slot, withPiece } from './outfits';
 import { freshSeed, pickMap, planMatch } from './plan';
 import { ScreenStack } from './ScreenStack';
@@ -554,6 +554,8 @@ export class Shell {
       this.hud.say(notice);
       return;
     }
+    const ground = groundAhead(level, player);
+    if (ground && this.store.noteHint(ground)) this.hud.say(this.commentary.groundHint(ground));
   }
 
   private controlsHelp(): string {

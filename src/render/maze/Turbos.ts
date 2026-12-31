@@ -75,7 +75,7 @@ export class Turbos {
       const turn = new Quaternion().setFromEuler(new Euler(0, 0.5, this.tips[index] * TIPPED + rattle));
       this.mesh.setMatrixAt(shown, matrix.compose(new Vector3(x, y + this.tips[index] * 0.3, z), turn, new Vector3(SIZE, SIZE, SIZE)));
       shown += 1;
-      if (puffs && !isSpent) this.particles.burst({ ...STEAM, x, y: y + SPOUT_HEIGHT, z });
+      if (puffs && !isSpent) this.particles.burst({ ...STEAM, x, y: y + SPOUT_HEIGHT, z, floor: y });
     });
     this.mesh.count = shown;
     this.mesh.visible = shown > 0;
@@ -91,7 +91,8 @@ export class Turbos {
       this.trails[index] = 0;
       const { x, z, height } = places[index];
       if (!this.vision.sees(x, z)) return;
-      this.particles.burst({ ...STEAM, x: x - facingX * TRAIL_BEHIND, y: height + 1, z: z - facingZ * TRAIL_BEHIND });
+      const floor = this.groundAt(x, z);
+      this.particles.burst({ ...STEAM, x: x - facingX * TRAIL_BEHIND, y: floor + height + 1, z: z - facingZ * TRAIL_BEHIND, floor });
     });
   }
 

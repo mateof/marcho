@@ -18,6 +18,7 @@ interface Speck {
   spin: number;
   weight: number;
   isFlat: boolean;
+  floor: number;
   color: Color;
 }
 
@@ -33,6 +34,7 @@ export interface Burst {
   weight: number;
   colours: readonly number[];
   isFlat?: boolean;
+  floor?: number;
 }
 
 export const DUST: Omit<Burst, 'x' | 'y' | 'z'> = { count: 6, speed: 1.3, rise: 0.9, size: 0.17, lasts: 0.4, weight: 0.1, colours: [0xf0d3a4, 0xd9b98c] };
@@ -63,7 +65,7 @@ export class Particles {
     this.mesh.visible = false;
   }
 
-  burst({ x, y, z, count, speed, rise, size, lasts, weight, colours, isFlat = false }: Burst): void {
+  burst({ x, y, z, count, speed, rise, size, lasts, weight, colours, isFlat = false, floor = 0 }: Burst): void {
     for (let made = 0; made < Math.ceil(count * this.share); made++) {
       const turn = Math.random() * Math.PI * 2;
       const push = speed * (0.4 + Math.random() * 0.6);
@@ -80,6 +82,7 @@ export class Particles {
         spin: (Math.random() - 0.5) * 12,
         weight,
         isFlat,
+        floor,
         color: new Color(colours[made % colours.length]),
       };
       this.next = (this.next + 1) % MOST;
@@ -99,7 +102,7 @@ export class Particles {
       speck.vy -= GRAVITY * speck.weight * delta;
       if (speck.isFlat) speck.vy = Math.max(speck.vy, -1.8);
       speck.x += speck.vx * delta;
-      speck.y = Math.max(0.06, speck.y + speck.vy * delta);
+      speck.y = Math.max(speck.floor + 0.06, speck.y + speck.vy * delta);
       speck.z += speck.vz * delta;
       const size = speck.size * Math.min(1, share * 8) * Math.min(1, (1 - share) * 2.4);
       this.turn.setFromEuler(this.tilt.set(speck.life * speck.spin, speck.life * speck.spin * 0.7, 0));

@@ -4,7 +4,8 @@ import type { PlayerState } from '../../sim/types';
 const MOVING = 0.012;
 
 export function clipOfPlayer(player: PlayerState, isGesturing: boolean): PlayerClip {
-  const { mode, airTicks, vx, vz } = player;
+  const { mode, airTicks, fall, vx, vz } = player;
+  if (fall) return 'jump';
   if (mode === 'stunned' || mode === 'reeled') return 'dizzy';
   if (mode === 'out' || player.danceTicks > 0) return 'cheer';
   if (player.slide) return player.slide.isTucked ? 'tuck' : 'slide';

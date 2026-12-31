@@ -85,6 +85,10 @@ export function settle(
   return heights.map((height) => height - plaza);
 }
 
+export function isWorthTaking(toExit: Int32Array, { from, to }: Drop): boolean {
+  return toExit[from] - toExit[to] - 1 >= CELLS_SAVED_BY_A_DROP;
+}
+
 function dropsWorthTaking(grid: Grid, routes: readonly Route[], { busy, dangers }: Ground, random: RandomSource): Drop[] {
   const walked = new Set(routes.flatMap(({ path }) => path));
   const toExit = stepsTo(grid, routes.map(({ path }) => path[path.length - 1]));
@@ -98,7 +102,7 @@ function dropsWorthTaking(grid: Grid, routes: readonly Route[], { busy, dangers 
     for (const side of SIDES) {
       const to = neighbour(grid.size, from, side);
       if (to < 0 || isSolid(grid, to) || busy.has(to) || isOpen(grid, from, side) || !canOpen(grid, from, side)) continue;
-      if (toExit[from] - toExit[to] - 1 >= CELLS_SAVED_BY_A_DROP && isClean(to)) drops.push({ from, to });
+      if (isWorthTaking(toExit, { from, to }) && isClean(to)) drops.push({ from, to });
     }
   }
   return shuffled(drops, random).sort((a, b) => Number(walked.has(b.from)) - Number(walked.has(a.from)));
