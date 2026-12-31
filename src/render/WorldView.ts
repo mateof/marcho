@@ -146,7 +146,7 @@ export class WorldView {
   private readonly paintTracks: PaintTracks | null;
   private readonly tricks: TrickStage;
   private readonly rides: RideStage;
-  private readonly edges = new EdgeMarks();
+  private readonly edges: EdgeMarks;
   private readonly vignette = new Vignette();
   private readonly ink = new InkLayer();
   private readonly veil: Mesh<PlaneGeometry, ShaderMaterial>;
@@ -213,6 +213,7 @@ export class WorldView {
     this.pickups = new Pickups(level, entrants.length, toy, this.vision);
     this.tricks = new TrickStage(level, toy, this.vision, groundAt);
     this.rides = new RideStage(groundAt);
+    this.edges = new EdgeMarks(groundAt);
     this.particles = new Particles(toy);
     this.chatter = new Chatter(level, entrants[0].role, this.vision, this.helpers, speech);
     this.ownMark = speech && this.showcaseRadius === null ? new OwnMark(speech('you')) : null;

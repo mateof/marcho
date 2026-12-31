@@ -8,6 +8,7 @@ import { INPUT_RANGE, LOOKOUT, MAZE, PENALTY, PLAYER } from './tuning';
 import { isExposed, placeInHazard, punish, release } from './setbacks';
 import { RIDES } from './slides';
 import { gripOf, isHelpless, noEffects } from './tricks/effects';
+import { mostSpeedBehindVictim } from './tricks/slaps';
 import { zigzag } from './tricks/sway';
 import type { Level, MatchState, PlayerInput, PlayerState } from './types';
 import { hasPassage, keepInsideWalls } from './walls';
@@ -287,7 +288,7 @@ export function stepPlayer(level: Level, state: MatchState, index: number, input
     jumpOrFall(state, index, isBusy ? { ...input, jump: false } : input);
     const push = isBusy ? 0 : 1 / INPUT_RANGE;
     const wanted = steer(level, player, input.x * push, input.z * push);
-    const speed = PLAYER.speed * paceOf(level, player);
+    const speed = Math.min(PLAYER.speed * paceOf(level, player), mostSpeedBehindVictim(level, state, index));
     const acceleration = PLAYER.acceleration * gripOf(player);
     player.vx = approach(player.vx, wanted.x * speed, acceleration);
     player.vz = approach(player.vz, wanted.z * speed, acceleration);
