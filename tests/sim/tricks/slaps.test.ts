@@ -33,6 +33,28 @@ describe('a slap', () => {
     expect(state.players[1].mode).toBe('running');
   });
 
+  it('holds back whoever raises the hand, who does not run past the slower victim ahead', () => {
+    const { state, run } = facing(1);
+    const [slapper, victim] = state.players;
+    slapper.vx = PLAYER.speed;
+    victim.vx = PLAYER.speed / 2;
+    const HALF_PACE = { ...EASTWARDS, x: EASTWARDS.x / 2 };
+    run([{ ...EASTWARDS, act: true }, HALF_PACE], 1);
+    const events = run([EASTWARDS, HALF_PACE], SLAP.warnTicks);
+    expect(slapper.x).toBeLessThan(victim.x);
+    expect(events).toContainEqual({ type: 'trick', player: 1, trick: 'slap', by: 0 });
+  });
+
+  it.each([1, 6, 12, 15, 18, 20])('misses whoever runs ahead and jumps %i ticks after the warning, though the slapper stays behind', (reaction) => {
+    const { state, run } = facing(1);
+    for (const player of state.players) player.vx = PLAYER.speed;
+    run([{ ...EASTWARDS, act: true }, EASTWARDS], 1);
+    run([EASTWARDS, EASTWARDS], reaction - 1);
+    const events = run([EASTWARDS, { ...EASTWARDS, jump: true }], SLAP.warnTicks + 1 - reaction);
+    expect(events).toContainEqual({ type: 'trickMisses', player: 1, trick: 'slap', by: 0, why: 'jumped' });
+    expect(of(events, 'trick')).toEqual([]);
+  });
+
   it('slows the victim to seven tenths for a second', () => {
     const { state, run } = facing(1);
     run([ACTING, STILL], 1);

@@ -57,6 +57,12 @@ export function hasFreeHand(player: PlayerState): boolean {
   return player.mode === 'running' && player.heldBy === null && player.bittenTicks === 0 && !isCarried(player) && !isHelpless(player);
 }
 
+export function mostSpeedBehindVictim(level: Level, { tricks, players }: MatchState, index: number): number {
+  const slap = tricks?.slaps.find(({ by }) => by === index);
+  if (!slap || !isAtHand(level, players[index], players[slap.victim], SLAP.landReach)) return Infinity;
+  return lengthOf(players[slap.victim].vx, players[slap.victim].vz);
+}
+
 export function bringHandsDown(level: Level, state: MatchState, tricks: Tricks): Blow[] {
   const blows: Blow[] = [];
   tricks.slaps = tricks.slaps.filter(({ by }) => hasFreeHand(state.players[by]));

@@ -250,6 +250,15 @@ Nothing hits without a warning of at least twenty ticks: the slap has 21, a shel
 
 **On uneven ground.** Slaps, fire and the arm of the octopus need ground that can be walked both ways, so nobody reaches from the top of a drop to its foot, and jumping down during the warning is an escape. A shell does fall, warns whoever is below, and bounces off the wall if it comes back; whoever jumps down with one in the hand keeps it. Nothing touches a player in the air over a stream that has to be jumped, who would end up in it. No basket, skin or puddle is ever at the edge or the foot of a drop or in a stream that has to be jumped, and no basket or puddle in any stream (`brokenFloor`).
 
+**The slap holds back.** While the hand is up, whoever raised it does not run faster than the victim, as long as the victim is within reach and ahead (`mostSpeedBehindVictim`): without that, most slaps missed because the slapper had run past. Against rivals who neither jump nor dodge, over 70 races for each case, this share of the slaps lands:
+
+| | Easy | Normal | Hard |
+| --- | --- | --- | --- |
+| Porto Marchar | 48 % | 61 % | 71.2 % |
+| Redes | 57 % | 57 % | 65 % |
+
+The aim was from 40 % to 70 %, so Porto Marchar on hard goes over the limit that had been set, and it is accepted like that. Against rivals who always jump at the warning, over as many races, none lands.
+
 **Tables**, in `src/sim/tricks/tables.ts`. `EFFECTS` has how long each effect lasts, its `pace`, its `grip` and whether it takes the controls away (`isHelpless`). The one of the flame counts as a shield for as long as it lasts, in `shieldLeft`. Of the `gift` effects, or of the `harm` ones, only one at a time. Hurries never add up: the biggest counts, a greeting included, and none may go above 1.5. Among the slow ones, the heaviest. `TRICKS` says which effect each trick gives and how it is avoided. `ITEMS` has the group and the weights of each item and whether it `isFar`, for everybody and once every twelve seconds. `TRICK_LIMITS` has the caps.
 
 **The fair.** `fairOf`, in `src/sim/tricks/fair.ts`, chooses the items of a race from its map, its difficulty and its round: the first two easy races have the simplest three, and after them each block of three races goes through the three rows of `FAIR_ROWS` in a shuffled order, each with the speciality of its map.

@@ -2,6 +2,7 @@ import { Color, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGe
 import type { Area, CameraRig } from '../CameraRig';
 import { Owned } from '../core/Owned';
 import { PALETTE } from '../core/palette';
+import type { GroundAt } from '../maze/ground';
 
 export interface EdgeMark {
   x: number;
@@ -135,7 +136,7 @@ export class EdgeMarks {
   private readonly tints = new InstancedBufferAttribute(new Float32Array(MOST * 3), 3);
   private readonly kinds = new InstancedBufferAttribute(new Float32Array(MOST), 1);
 
-  constructor() {
+  constructor(private readonly groundAt: GroundAt = () => 0) {
     const plane = new PlaneGeometry(1, 1);
     const geometry = this.owned.keep(new InstancedBufferGeometry());
     geometry.setIndex(plane.index);
@@ -153,15 +154,16 @@ export class EdgeMarks {
   }
 
   update(centre: { x: number; z: number }, { camera, size: [width, height] }: CameraRig, marks: readonly EdgeMark[]): void {
-    const onScreen = (x: number, z: number): Point => {
-      const { x: across, y: up } = new Vector3(x, 0, z).project(camera);
+    const onScreen = (x: number, y: number, z: number): Point => {
+      const { x: across, y: up } = new Vector3(x, y, z).project(camera);
       return { x: ((across + 1) / 2) * width, y: ((1 - up) / 2) * height };
     };
-    const from = onScreen(centre.x, centre.z);
+    const ground = this.groundAt(centre.x, centre.z);
+    const from = onScreen(centre.x, ground, centre.z);
     const shown = marks.slice(0, MOST);
     const ways = shown.map(({ x, z }) => {
       const away = Math.hypot(x - centre.x, z - centre.z) || 1;
-      const ahead = onScreen(centre.x + (x - centre.x) / away, centre.z + (z - centre.z) / away);
+      const ahead = onScreen(centre.x + (x - centre.x) / away, ground + (this.groundAt(x, z) - ground) / away, centre.z + (z - centre.z) / away);
       return { x: ahead.x - from.x, y: ahead.y - from.y };
     });
     const spots = edgeSpots(this.frame ?? { left: 0, top: 0, width, height }, this.covered, from, ways);
