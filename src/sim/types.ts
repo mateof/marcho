@@ -257,6 +257,7 @@ export type MatchPhase = 'overview' | 'descent' | 'countdown' | 'race' | 'over';
 
 export interface MatchState {
   tick: number;
+  courtesyTicks: number;
   endsAt: number;
   over: boolean;
   players: PlayerState[];

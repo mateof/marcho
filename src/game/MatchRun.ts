@@ -53,9 +53,9 @@ export class MatchRun {
 
   constructor(
     readonly level: Level,
-    { seats, round }: MatchSetup,
+    { seats, round, courtesyTicks }: MatchSetup,
   ) {
-    this.state = createMatch(level, { players: seats.length, round });
+    this.state = createMatch(level, { players: seats.length, round, courtesyTicks });
     this.seats = seats.map(({ skill }, seat) => (skill === null ? null : createBot(level, skill, seat)));
     this.isShowcase = seats.every(({ skill }) => skill !== null);
     this.after = momentOf(this.state);

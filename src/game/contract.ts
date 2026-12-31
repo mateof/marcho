@@ -12,6 +12,7 @@ export interface MatchSetup {
   difficulty: 'easy' | 'normal' | 'hard';
   seed: number;
   round: number;
+  courtesyTicks?: number;
   seats: readonly MatchSeat[];
 }
 

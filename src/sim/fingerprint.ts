@@ -1,3 +1,4 @@
+import { MATCH } from './tuning';
 import type { Level, MatchState } from './types';
 
 const OFFSET = 0x811c9dc5;
@@ -27,6 +28,12 @@ function withoutTheFirstMap(value: Level | MatchState): object {
   return rest;
 }
 
+function withoutTheFirstCourtesy(value: object): object {
+  if (!('courtesyTicks' in value) || value.courtesyTicks !== MATCH.courtesyTicks) return value;
+  const { courtesyTicks, ...rest } = value;
+  return rest;
+}
+
 export function fingerprint(value: Level | MatchState): string {
-  return (hashOf(withoutTheFirstMap(value), OFFSET, new DataView(new ArrayBuffer(8))) >>> 0).toString(16).padStart(8, '0');
+  return (hashOf(withoutTheFirstCourtesy(withoutTheFirstMap(value)), OFFSET, new DataView(new ArrayBuffer(8))) >>> 0).toString(16).padStart(8, '0');
 }

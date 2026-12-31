@@ -4,7 +4,7 @@ import { createBot, seatInputs } from '../../src/sim/ai/bots';
 import { fingerprint } from '../../src/sim/fingerprint';
 import { createMatch, phaseOf, skipOverview, standingsOf, stepMatch } from '../../src/sim/match';
 import { generateLevel } from '../../src/sim/maze/generate';
-import { MATCH, PLAYER, RULES } from '../../src/sim/tuning';
+import { MATCH, PLAYER, RULES, TICK_RATE } from '../../src/sim/tuning';
 import type { MatchState } from '../../src/sim/types';
 import { arenaWith, EASTWARDS, startAt, STILL } from '../support/arena';
 
@@ -80,6 +80,41 @@ describe('the end', () => {
     }
     expect(state.tick - finishedAt).toBe(MATCH.courtesyTicks);
     expect(standingsOf(level, state).map(({ player, place }) => [player, place])).toEqual([[0, 1], [1, 2]]);
+  });
+
+  const raceFrom = (tick: number, courtesyTicks: number, departures: readonly number[]): MatchState => {
+    const { level } = arenaWith(null);
+    const state = createMatch(level, { players: departures.length, courtesyTicks });
+    const { x, z } = state.players[0];
+    state.players.forEach((player) => Object.assign(player, { x, z }));
+    state.tick = tick;
+    while (!state.over) stepMatch(level, state, departures.map((departure) => (state.tick >= departure ? EASTWARDS : STILL)));
+    return state;
+  };
+
+  it.each([30, 60])('gives the others %i seconds when that is what was chosen, and a second one out does not start them again', (seconds) => {
+    const { tick, players } = raceFrom(0, seconds * TICK_RATE, [0, 200, Infinity]);
+    const [first, second, last] = players.map(({ finishedAt }) => finishedAt);
+    expect(second).toBeGreaterThan(first!);
+    expect(last).toBeNull();
+    expect(tick - first!).toBe(seconds * TICK_RATE);
+  });
+
+  it('ends at once when everybody is out', () => {
+    const { tick, players } = raceFrom(0, 3600, [0, 100]);
+    expect(tick).toBe(players[1].finishedAt);
+  });
+
+  it('lets out whoever crosses in the last tick of the last call, and nobody one tick later', () => {
+    const [first, second] = raceFrom(0, 3600, [0, 100]).players.map(({ finishedAt }) => finishedAt!);
+    expect(raceFrom(0, second - first, [0, 100]).players[1].finishedAt).toBe(second);
+    expect(raceFrom(0, second - first - 1, [0, 100]).players[1].finishedAt).toBeNull();
+  });
+
+  it('keeps the general limit when it comes before the end of the last call', () => {
+    const { tick, players } = raceFrom(MATCH.limitTicks - 1500, 3600, [0, Infinity]);
+    expect(players[0].finishedAt).toBeGreaterThan(MATCH.limitTicks - 1500);
+    expect(tick).toBe(MATCH.limitTicks);
   });
 
   it('stops at the time limit and ranks by the cells left to an exit', () => {

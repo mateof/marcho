@@ -442,6 +442,39 @@ describe('Shell', () => {
     expect(overlay.querySelectorAll('.time').map(({ textContent }) => textContent)).toEqual(['0:30.0', '0:31.6', 'Correndo']);
   });
 
+  it('leaves without a place or a time whoever is still inside at the end, and says that they did not make it', async () => {
+    await race();
+    getOut(1, 1800);
+    view.state.over = true;
+    happen({ type: 'over' });
+    pass(3);
+    expect(overlay.querySelector('.results h2')?.textContent).toBe('Non chegaches a tempo');
+    expect(overlay.querySelectorAll('td.place').map(({ textContent }) => textContent)).toEqual(['1', '·', '·']);
+    expect(overlay.querySelectorAll('td.time').map(({ textContent }) => textContent)).toEqual(['0:30.0', 'Non chegou a tempo', 'Non chegou a tempo']);
+    expect(store.profile.records.easy).toBeNull();
+  });
+
+  it('goes to the results with Enter once the player is out, without waiting for the others', async () => {
+    await race();
+    key('Enter');
+    expect(screen()).toBe('playing');
+    getOut(0, 1800);
+    key('Enter');
+    expect(screen()).toBe('results');
+  });
+
+  it('remembers the time for the others and gives it to the race', async () => {
+    expect(store.profile.settings.lastCall).toBe('30');
+    press('.card', 1);
+    const [, minute] = overlay.querySelectorAll('input').filter(({ name }) => name === 'last-call');
+    minute.checked = true;
+    send(minute, 'change');
+    expect(store.profile.settings.lastCall).toBe('60');
+    key('Escape');
+    await race();
+    expect(view.setups[0].courtesyTicks).toBe(3600);
+  });
+
   it('takes a new maze and round for the rematch, and the same ones for the same maze', async () => {
     await race();
     getOut(0, 1800);

@@ -19,6 +19,7 @@ export interface MatchOptions {
   players: number;
   round?: number;
   gulls?: GullFrequency;
+  courtesyTicks?: number;
 }
 
 const DROP_AT = -(MATCH.descentTicks + MATCH.countdownTicks);
@@ -29,6 +30,7 @@ export function createMatch(level: Level, options: MatchOptions): MatchState {
   const tick = DROP_AT - RULES[level.difficulty].overviewTicks;
   return {
     tick,
+    courtesyTicks: options.courtesyTicks ?? MATCH.courtesyTicks,
     endsAt: MATCH.limitTicks,
     over: false,
     players,
@@ -92,7 +94,7 @@ export function stepMatch(level: Level, state: MatchState, inputs: readonly Play
   stepChaser(level, state);
   stepGulls(level, state);
   if (state.events.some(({ type }) => type === 'finish')) {
-    state.endsAt = Math.min(state.endsAt, state.tick + MATCH.courtesyTicks);
+    state.endsAt = Math.min(state.endsAt, state.tick + state.courtesyTicks);
   }
   if (state.tick < state.endsAt && state.players.some(({ mode }) => mode !== 'out')) return;
   state.over = true;
