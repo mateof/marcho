@@ -130,6 +130,53 @@ describe('the falcatruadas, drawn', () => {
     expect(shares.at(-1)).toBe(1);
   });
 
+  it('never paints the ring of a throw in the colour of a rival, and draws it over the own mark and everything on the floor', () => {
+    const { mesh } = world['tricks']['marks'];
+    const tint = mesh.geometry.getAttribute('tint');
+    const { x, z } = run.snapshot().places[0];
+    plot.puddles = [{ x, z, ticksLeft: 200 }];
+    plot.bodies = [bodyOf('platano', 2, { x, z })];
+    const tints = [1, 2, 3].map((by) => {
+      plot.threats = [threatOf('chestnut', by, 0, 10)];
+      show();
+      const ring = marks().indexOf('target');
+      expect(ring).toBeGreaterThan(Math.max(...(['puddle', 'owner', 'own'] as const).map((kind) => marks().lastIndexOf(kind))));
+      return [tint.getX(ring), tint.getY(ring), tint.getZ(ring)];
+    });
+    expect(tints).toEqual([tints[0], tints[0], tints[0]]);
+    plot.threats = [];
+  });
+
+  it.each(['puddle', 'peel', 'rival'] as const)('repeats the own mark over a %s that would cover it, and only then', (cover) => {
+    const places = [-9, -6, -3, 0].map((x) => ({ x, z: 0, height: 0 }));
+    const [{ x, z }] = places;
+    const showThere = (): void => world.update({ ...run.snapshot(), places, bodies: plot.bodies }, FRAME);
+    showThere();
+    expect(marks()).not.toContain('own');
+    if (cover === 'puddle') plot.puddles = [{ x, z, ticksLeft: 200 }];
+    if (cover === 'peel') plot.bodies = [bodyOf('platano', 1, { x, z })];
+    if (cover === 'rival') places[1].x = x + 0.6;
+    showThere();
+    expect(marks().filter((kind) => kind === 'own')).toHaveLength(1);
+    expect(marks().indexOf('own')).toBeGreaterThan(Math.max(marks().lastIndexOf('puddle'), marks().lastIndexOf('owner')));
+    state.players[0].mode = 'out';
+    showThere();
+    expect(marks()).not.toContain('own');
+  });
+
+  it('hangs the cloud and the umbrella higher over the own player than over a rival, to leave them in sight', () => {
+    const heightOver = (holder: number, id: ShapeId): number => {
+      plot.cloud = { by: 3 - holder, holder, from: null, staysUntil: 0, ticksLeft: 200 };
+      setEffect(holder, 'umbrella');
+      const { places } = show(200);
+      const { at } = drawnProps(world['tricks']).find((prop) => prop.id === id)!;
+      state.players[holder].effects.umbrella = 0;
+      return at.y - world['tricks']['groundAt'](places[holder].x, places[holder].z);
+    };
+    for (const id of ['orballo', 'umbrella'] as const) expect(heightOver(0, id), id).toBeGreaterThan(heightOver(1, id) + 0.15);
+    plot.cloud = null;
+  });
+
   it('reaches out with the arm of the octopus in six pieces, closer to the victim each time', () => {
     const { places } = run.snapshot();
     const lefts = [12, 6, 0].map((ticksLeft) => {
@@ -331,7 +378,7 @@ describe('the falcatruadas, drawn', () => {
       expect(draws.some(({ castShadow }) => castShadow)).toBe(false);
       expect(triangles).toBeLessThanOrEqual(MOST_TRIANGLES);
       expect(basketsShown()).toBe(state.tricks!.baskets.length);
-      expect(shown.filter(({ id }) => id === 'platano')).toHaveLength(3);
+      expect(shown.filter(({ id }) => id === 'peel')).toHaveLength(3);
       expect([shown.length < MOST_PROPS, marks().length < MOST_MARKS]).toEqual([true, true]);
       expect(shown[0].triangles).toBe(trianglesOf(shown[0].id));
     });

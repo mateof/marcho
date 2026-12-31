@@ -183,6 +183,7 @@ describe('the silhouette', () => {
     const bodies = players.group.children.filter((child) => child.children[0] instanceof SkinnedMesh).map((holder) => holder.children[0] as SkinnedMesh);
     const layersOf = (body: SkinnedMesh): SkinnedMesh[] => body.children.filter((child): child is SkinnedMesh => child instanceof SkinnedMesh);
     expect(bodies.map((body) => layersOf(body).length)).toEqual([2, 0]);
+    for (const layer of layersOf(bodies[0])) expect(layer.renderOrder).toBeGreaterThan(bodies[1].renderOrder);
     const freed: unknown[] = [];
     for (const layer of layersOf(bodies[0])) {
       const material = layer.material as MeshBasicMaterial;

@@ -5,7 +5,7 @@ import { Owned } from '../core/Owned';
 import { PALETTE } from '../core/palette';
 import type { Lie } from '../maze/ground';
 
-export const MARK_KINDS = ['shadow', 'target', 'flames', 'puddle', 'smell', 'trail', 'raxo', 'owner'] as const;
+export const MARK_KINDS = ['shadow', 'flames', 'puddle', 'smell', 'trail', 'raxo', 'own', 'target', 'owner'] as const;
 export type MarkKind = (typeof MARK_KINDS)[number];
 
 export interface FloorMark {
@@ -23,8 +23,9 @@ export interface FloorMark {
 
 export const MOST_MARKS = 96;
 export const MARK_HEIGHT = 0.06;
+const OVER_EVERYBODY = '3.5';
 const PLAIN = new Color(PALETTE.cal);
-const kindIs = (kind: MarkKind): string => `abs(vLook.x - ${MARK_KINDS.indexOf(kind)}.0) < 0.5`;
+const kindIs = (kind: MarkKind, look = 'vLook'): string => `abs(${look}.x - ${MARK_KINDS.indexOf(kind)}.0) < 0.5`;
 
 const VERTEX = `
 attribute vec4 place;
@@ -44,12 +45,17 @@ void main() {
   float s = sin(look.w);
   float c = cos(look.w);
   vec2 turned = vec2(vSpot.x * c + vSpot.y * s, vSpot.y * c - vSpot.x * s);
-  gl_Position = projectionMatrix * viewMatrix * vec4(place.x + turned.x, ${MARK_HEIGHT} + lie.x + dot(lie.yz, turned), place.y + turned.y, 1.0);
+  vec4 seen = viewMatrix * vec4(place.x + turned.x, ${MARK_HEIGHT} + lie.x + dot(lie.yz, turned), place.y + turned.y, 1.0);
+  float pull = ${kindIs('target', 'look')} ? ${OVER_EVERYBODY} : ${kindIs('own', 'look')} ? look.y : 0.0;
+  vec4 nearer = projectionMatrix * vec4(seen.xy, seen.z + pull, 1.0);
+  gl_Position = projectionMatrix * seen;
+  gl_Position.z = nearer.z / nearer.w * gl_Position.w;
 }`;
 
 const FRAGMENT = `
 ${INK_HEAD}
 uniform vec3 cream;
+uniform vec3 danger;
 varying vec2 vSpot;
 flat varying vec4 vLook;
 flat varying vec3 vTint;
@@ -66,11 +72,16 @@ void main() {
   if (${kindIs('shadow')}) {
     alpha = (1.0 - smoothstep(0.35, 1.0, r / share)) * 0.5;
   } else if (${kindIs('target')}) {
-    float ring = abs(r - 0.65) - 0.06;
-    float inner = r - 0.6 * share;
-    float edge = max(fill(ring - 0.05), fill(inner) * 0.55);
-    color = mix(inkColor, vTint, fill(ring));
-    alpha = edge;
+    float spike = abs(fract(turn * 1.90986) - 0.5) * 2.0;
+    float burst = abs(r - 0.58 - spike * 0.24) * 0.66 - 0.07;
+    float closing = abs(r - mix(1.35, 0.7, share)) - 0.025;
+    vec2 arm = abs(vec2(vSpot.x + vSpot.y, vSpot.x - vSpot.y)) * 0.7071;
+    float ahead = max(arm.x, arm.y);
+    float aside = min(arm.x, arm.y);
+    float arrow = max(1.08 - ahead, (ahead - 1.52) * 0.55 + aside * 0.835);
+    float shape = min(burst, arrow);
+    color = mix(inkColor, mix(cream, danger, fill(shape)), max(fill(shape), fill(closing)));
+    alpha = max(max(fill(shape - 0.06), fill(closing - 0.03)), fill(r - 0.6) * 0.22);
   } else if (${kindIs('flames')}) {
     float dash = abs(fract(turn * 1.90986 + phase) - 0.5) - 0.3;
     float line = max(abs(r - 0.92) - 0.055, dash * 0.5);
@@ -107,6 +118,10 @@ void main() {
     float body = max(abs(vSpot.x - wave) - mix(0.26, 0.08, along), max(vSpot.y - mix(-1.5, 1.5, share), -1.5 - vSpot.y));
     color = mix(cream, inkColor, fill(body));
     alpha = fill(body - 0.05) * 0.8;
+  } else if (${kindIs('own')}) {
+    float ring = abs(badge(vec2(vSpot.x, -vSpot.y) / phase, 0.0)) - 0.095;
+    color = mix(inkColor, vTint, fill(ring));
+    alpha = fill(ring - 0.075);
   } else {
     float edge = badge(vec2(vSpot.x, -vSpot.y) * 1.45, share);
     float ring = abs(edge) - 0.11;
@@ -135,7 +150,7 @@ export class FloorMarks {
     geometry.setAttribute('position', plane.getAttribute('position'));
     for (const [name, attribute] of Object.entries(this.attributes)) geometry.setAttribute(name, attribute);
     geometry.instanceCount = 0;
-    const uniforms = { ...inkUniform(), cream: { value: new Color(PALETTE.cal) } };
+    const uniforms = { ...inkUniform(), cream: { value: new Color(PALETTE.cal) }, danger: { value: new Color(PALETTE.danger) } };
     const material = this.owned.keep(new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, uniforms }));
     this.mesh = new Mesh(geometry, material);
     this.mesh.frustumCulled = false;

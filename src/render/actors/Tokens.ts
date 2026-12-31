@@ -67,6 +67,8 @@ export interface Footing extends Lie {
 
 const SHRUNK_WHEN_LIFTED = 0.4;
 
+export const tokenSize = (size: number, lift: number): number => size * (1 - SHRUNK_WHEN_LIFTED * Math.min(1, lift));
+
 export interface Token {
   x: number;
   z: number;
@@ -109,7 +111,7 @@ export class Tokens {
   update(tokens: readonly Token[], size: number): void {
     tokens.forEach(({ x, z, height, lie, lift, isShielded, isVisible }, player) => {
       const index = tokens.length - 1 - player;
-      this.places.setXYZW(index, x, z, isVisible ? size * (1 - SHRUNK_WHEN_LIFTED * Math.min(1, lift)) : 0, height);
+      this.places.setXYZW(index, x, z, isVisible ? tokenSize(size, lift) : 0, height);
       this.lies.setXYZ(index, lie.y, lie.alongX, lie.alongZ);
       this.looks.setXY(index, player % 4, isShielded ? 1 : 0);
     });
