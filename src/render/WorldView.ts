@@ -50,6 +50,7 @@ import type { Standing } from './maze/WallLowering';
 import { layWalls } from './maze/wallLayout';
 import { WallView } from './maze/WallView';
 import { zoneAt } from './maze/zones';
+import { isInked } from './tricks/plot';
 import { TrickStage } from './tricks/TrickStage';
 
 const SUN_FROM = new Vector3(-0.62, 1, 0.5).normalize();
@@ -300,6 +301,7 @@ export class WorldView {
     this.ground = this.ground === 0 ? wanted : this.ground + (wanted - this.ground) * Math.min(1, delta * (this.isReduced ? 60 : 4));
     this.aim(snapshot, journey, delta);
     this.vision.look(this.rig.camera);
+    this.hazards.isInked = isInked(state, 0);
     const bodies: Standing[] = [
       ...places.filter(({ x, z }, index) => index === 0 || this.vision.sees(x, z)),
       ...(this.vision.sees(chaser.x, chaser.z) ? [{ x: chaser.x, z: chaser.z, reach: 0.6 }] : []),
@@ -315,6 +317,7 @@ export class WorldView {
     this.walls.update(isOverview ? [] : bodies, delta, { x: me.x, z: me.z, reach: this.rig.shot.distance < DETAIL_WITHIN ? DETAIL_REACH : -Infinity, camera: this.rig.camera, tilt: this.rig.shot.tilt });
     this.relief?.update(me, this.seconds, this.isReduced);
     this.land(state);
+    this.players.isStill = this.isReduced;
     this.players.update(state, places, delta);
     this.lambonas.isStill = this.isReduced;
     this.lambonas.update(gulls, state, this.players.messes(), this.seconds);
@@ -325,7 +328,7 @@ export class WorldView {
     this.paintTracks?.update(state, places, this.seconds);
     this.walk(state, delta);
     this.tricks.isStill = this.isReduced;
-    this.tricks.update(snapshot, this.seconds, delta);
+    this.tricks.update(snapshot, this.players.bodies(), this.seconds, delta);
     this.rides.isStill = this.isReduced;
     this.rides.update(snapshot, this.seconds, delta);
     this.particles.update(delta);

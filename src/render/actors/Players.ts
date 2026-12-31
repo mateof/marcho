@@ -1,17 +1,20 @@
 import { Group, type Material } from 'three';
 import { Animator } from '../../characters/animation/Animator';
 import { DIZZY_SECONDS, JUMP_SECONDS } from '../../characters/animation/playerClips';
-import { clipsOf, createCharacter, type RoleId, trinketsOf } from '../../characters/cast';
+import { clipsOf, createCharacter, isPlayer, type RoleId, trinketsOf } from '../../characters/cast';
 import type { CharacterModel } from '../../characters/CharacterModel';
+import { PEOPLE } from '../../characters/people';
 import { TrinketModels } from '../../characters/TrinketModels';
 import type { Outfit } from '../../characters/wardrobe/pieces';
 import { heightOf } from '../../sim/player';
 import { GULLS, PENALTY, PLAYER, RELIEF, STREAM, TICK_RATE } from '../../sim/tuning';
 import type { Level, MatchState, PlayerState, SimEvent } from '../../sim/types';
+import { PALETTE } from '../core/palette';
 import { BODY_ROOM, type Vision } from '../core/Vision';
 import { Mess } from '../lambona/Mess';
 import { type GroundAt, groundOf, lieOf } from '../maze/ground';
 import { showTrinkets } from '../shadelessTrinkets';
+import { Antics } from './Antics';
 import { clipOfPlayer } from './playerClip';
 import { Silhouette } from './Silhouette';
 import { Tokens } from './Tokens';
@@ -38,10 +41,17 @@ export interface Place {
   height: number;
 }
 
+export interface Body {
+  model: CharacterModel;
+  antics: Antics;
+  skin: number;
+}
+
 interface Actor {
   role: RoleId;
   model: CharacterModel;
   mess: Mess;
+  antics: Antics;
   animator: Animator<string>;
   trinkets: TrinketModels;
   heading: number;
@@ -78,6 +88,7 @@ function paceOf({ fall, stainTicks }: PlayerState, clip: string): number {
 export class Players {
   readonly group = new Group();
   readonly tokens: Tokens;
+  isStill = false;
   private readonly actors: Actor[];
   private readonly silhouette: Silhouette;
   private readonly groundAt: GroundAt;
@@ -90,7 +101,7 @@ export class Players {
   ) {
     this.groundAt = groundOf(level);
     this.tokens = new Tokens(entrants.length);
-    this.actors = entrants.map(({ role, outfit }) => {
+    this.actors = entrants.map(({ role, outfit }, index) => {
       const model = createCharacter(role, material, outfit);
       const clips = clipsOf(role, outfit);
       const trinkets = new TrinketModels(material);
@@ -100,18 +111,21 @@ export class Players {
       model.mesh.receiveShadow = true;
       this.group.add(holder);
       const mess = new Mess(model);
-      const animator = new Animator({ show: (pose) => model.show(mess.posed(pose)) }, clips, 'idle');
-      return { role, model, mess, clips, trinkets, animator, heading: 0, gesture: 0, lean: 0, squash: 0, isFalling: false };
+      const antics = new Antics(index);
+      const animator = new Animator({ show: (pose) => model.show(antics.posed(mess.posed(pose))) }, clips, 'idle');
+      return { role, model, mess, antics, clips, trinkets, animator, heading: 0, gesture: 0, lean: 0, squash: 0, isFalling: false };
     });
     this.silhouette = new Silhouette(this.actors[0].model);
     this.group.add(this.tokens.mesh);
   }
 
   react(event: SimEvent): void {
+    for (const { antics } of this.actors) antics.react(event);
     if (event.type === 'gesture' || event.type === 'greet' || event.type === 'shout') this.actors[event.player].gesture = GESTURE_SECONDS;
   }
 
-  update({ players }: MatchState, places: readonly Place[], delta: number): void {
+  update(state: MatchState, places: readonly Place[], delta: number): void {
+    const { players } = state;
     this.actors.forEach((actor, index) => {
       const player = players[index];
       const { x, z, height } = places[index];
@@ -119,6 +133,8 @@ export class Players {
       const holder = actor.model.mesh.parent as Group;
       actor.gesture = Math.max(0, actor.gesture - delta);
       actor.mess.update(player, delta);
+      actor.antics.isStill = this.isStill;
+      actor.antics.update(state, delta);
       actor.squash = actor.isFalling && player.fall === null ? SQUASH.seconds : Math.max(0, actor.squash - delta);
       actor.isFalling = player.fall?.into === 'drop';
       const isVisible = index === 0 || this.vision.sees(x, z, BODY_ROOM);
@@ -138,6 +154,8 @@ export class Players {
       holder.scale.y = PLAYER_SIZE * (1 - SQUASH.share * Math.sin((actor.squash / SQUASH.seconds) * Math.PI));
       if (actor.model.isPatched !== isPatched) actor.model.isPatched = isPatched;
       actor.animator.update(delta * paceOf(player, clip));
+      const { lift, turn } = actor.antics.hat();
+      actor.model.liftHat(lift, turn);
       const { loops, seconds } = actor.clips[clip];
       showTrinkets(actor.trinkets, trinketsOf(actor.role, clip, loops ? actor.animator.time % seconds : actor.animator.time));
     });
@@ -156,6 +174,10 @@ export class Players {
 
   messes(): (Mess | null)[] {
     return this.actors.map(({ model, mess }) => (model.mesh.parent?.visible ? mess : null));
+  }
+
+  bodies(): (Body | null)[] {
+    return this.actors.map(({ role, model, antics }) => (model.mesh.parent?.visible ? { model, antics, skin: isPlayer(role) ? PEOPLE[role].skin : PALETTE.cal } : null));
   }
 
   dispose(): void {

@@ -6,15 +6,17 @@ import { exitPlace } from '../../src/render/maze/Exits';
 import { CLIFF, groundOf } from '../../src/render/maze/ground';
 import { buildLedges, ledgeOf } from '../../src/render/maze/ledges';
 import { buildCrossings, channelOf, Water } from '../../src/render/maze/streams';
+import type { ShapeId } from '../../src/render/tricks/Props';
 import { type Snapshot, WorldView } from '../../src/render/WorldView';
 import { isSolid } from '../../src/sim/maze/blocks';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { neighbour, SIDES, STEP_X, STEP_Z } from '../../src/sim/maze/grid';
 import { centreX, centreZ, nearestCell } from '../../src/sim/space';
-import { SHELL, SLAP } from '../../src/sim/tricks/tables';
+import { SLAP } from '../../src/sim/tricks/tables';
 import { MAZE, RELIEF } from '../../src/sim/tuning';
 import type { Level, StreamKind } from '../../src/sim/types';
 import { stubCanvas } from '../support/blankCanvas';
+import { drawnProps } from '../support/drawnTricks';
 import { ALL_TRICKS } from '../support/trickArena';
 
 const HALF = MAZE.cell / 2;
@@ -175,19 +177,22 @@ describe('in the hills of Redes, on top of the ground', () => {
 
   it('stand the baskets of the fair, what each hand holds, the flames, the slap and the rolling scallop', () => {
     const stage = world['tricks'];
-    const { inHand, flames, hands, shells } = stage as unknown as Record<'inHand' | 'flames' | 'hands' | 'shells', Mesh[]>;
-    const baskets = childrenOf(stage).at(-1) as InstancedMesh;
+    const props = drawnProps(stage);
+    const those = (id: ShapeId): Vector3[] => props.filter((prop) => prop.id === id).map(({ at }) => at);
+    const baskets = those('basket');
     const cells = snapshot.state.tricks!.baskets.map(({ cell }) => cell);
     const raised = cells.filter((cell) => groundAt(spotOf(cell).x, spotOf(cell).z) > 0.4);
     expect(raised.length).toBeGreaterThan(0);
-    for (const cell of raised) expectOnGround(heightIn(baskets, cells.indexOf(cell)).y, spotOf(cell), 0.05);
+    for (const cell of raised) expectOnGround(baskets[cells.indexOf(cell)].y, spotOf(cell), 0);
+    const [items, shells] = [those('vieira').slice(0, SEATS.length), those('vieira').slice(SEATS.length)];
+    expect([items.length, shells.length, those('pot').length, those('hand').length]).toEqual([4, 1, 4, 1]);
     snapshot.places.forEach((place, index) => {
-      expectOnGround(inHand[index].position.y, place, place.height + 2.7);
-      expectOnGround(flames[index].position.y, place, 0.15);
+      expectOnGround(items[index].y, items[index], place.height + 2.75, 0.051);
+      expectOnGround(those('pot')[index].y, place, place.height + 1.17, 0.15);
+      for (const flame of those('flame').slice(index * 3, index * 3 + 3)) expectOnGround(flame.y, place, place.height + 1.26, 0.15);
     });
-    expect([hands[1].visible, shells[2].visible]).toEqual([true, true]);
-    expectOnGround(hands[1].position.y, snapshot.places[1], 1.9);
-    expectOnGround(shells[2].position.y, spotOf(forMover), SHELL.radius + 0.1);
+    expectOnGround(those('hand')[0].y, snapshot.places[1], 1.4, 0.6);
+    expectOnGround(shells[0].y, spotOf(forMover), 0.6);
   });
 
   it('float the words over whoever says them', () => {

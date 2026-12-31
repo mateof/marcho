@@ -252,7 +252,7 @@ Only one blow a tick lands on each victim: the nearest. A tie goes by the start 
 
 **The baskets.** Three on each way out and two off them, the same for everybody but opened by each player on their own: `openedBy` has who has already taken theirs. Running over one with the hand empty gives an item, with more weight for the ones that suit whoever is ahead or behind. With the hand full it stays there.
 
-**What to draw.** `src/render/tricks` has plain shapes for now, one for each item. Each thing is in the state for as long as it lasts, and the events are for what happens once:
+**What to draw.** Each thing is in the state for as long as it lasts, and the events are for what happens once:
 
 | Thing | State | Events |
 | --- | --- | --- |
@@ -261,6 +261,12 @@ Only one blow a tick lands on each victim: the nearest. A tie goes by the start 
 | Queimada | `player.effects.flame`, the ticks left | `itemUsed`, and `effectEnds` with `flame` |
 | Vieira | `snapshot.bodies` with `trick: 'vieira'`: `x`, `z`, `vx`, `vz` and `bouncesLeft`, which goes down at each wall | `itemUsed`, `trickWarns` for each player it is heading for, and `trick` or `trickMisses` |
 | Slap | `tricks.slaps`: `by`, `victim` and `ticksLeft` until the hand comes down. Then `effects.slapped` in the victim and `effects.winded` in the slapper | `trickWarns` as the hand goes up, and `trick` or `trickMisses`, whose `why` is `short` if the victim got away |
+
+**How it is drawn.** `TrickStage` asks for each thing by its name with `put`, which adds the height of the ground, or hangs it from a bone of whoever has it. `Props` draws them all in one call, from `ITEM_SHAPES` and `PROP_SHAPES`, and `FloorMarks` draws in another what lies on the floor: shadows, rings, puddles, trails and the symbol of whose each skin and each shell is. Neither casts a shadow. Above `MOST_TRIANGLES` the shapes lose their ink outline, from the last one asked for to the first, but nothing is ever left out. A new item needs a silhouette that is told apart in black at 20 px.
+
+What each body does is in `ANTICS`, in `src/characters/animation/antics.ts`: poses that go over the clip of the moment, chosen by `Antics` from the effects, the slaps, the `threats` and the `bodies`. `src/render/tricks/plot.ts` has the shape of `threats`, `cloud` and `puddles`, which may be missing, with the times and reaches that the drawing needs. With less movement nothing sways nor spins, and the warnings go on. Nothing comes and goes more than three times a second.
+
+`InkedOutlines` puts a cream outline around the hazards that warn or strike while the player is inked, over the ink, which has to be drawn below `OVER_THE_INK`.
 
 A shell that is out of sight but heading for the player gives a `trickWarns`: a mark at the edge of the screen, on the side it comes from, is still to be drawn.
 

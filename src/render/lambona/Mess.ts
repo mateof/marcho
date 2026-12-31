@@ -71,13 +71,13 @@ export class Mess {
     return (['hat', 'shoulder'] as const).flatMap((place) => {
       const size = landed * left[place];
       if (size < 0.03) return [];
-      return [this.onBone(this.spots[place].bone).multiply(this.spots[place].matrix).scale(new Vector3(size, landed, size))];
+      return [this.model.worldOf(this.spots[place].bone).multiply(this.spots[place].matrix).scale(new Vector3(size, landed, size))];
     });
   }
 
   cloth(): Matrix4 | null {
     if (!this.isWiping && !this.isShaking) return null;
-    const arm = this.onBone('foreArmR');
+    const arm = this.model.worldOf('foreArmR');
     const scale = new Vector3().setFromMatrixScale(arm).x;
     const hand = PALM.clone().applyMatrix4(arm);
     if (this.isWiping) return this.share < WIPES_FROM ? null : this.rubbing(hand, scale);
@@ -86,7 +86,7 @@ export class Mess {
 
   private rubbing(hand: Vector3, scale: number): Matrix4 {
     const { bone, matrix } = this.spots[this.share < SHOULDER_FROM ? 'hat' : 'shoulder'];
-    const world = this.onBone(bone).multiply(matrix);
+    const world = this.model.worldOf(bone).multiply(matrix);
     const normal = new Vector3().setFromMatrixColumn(world, 1).normalize();
     const spot = new Vector3().setFromMatrixPosition(world).addScaledVector(normal, CLOTH_ABOVE * scale);
     const along = spot.clone().sub(hand);
@@ -98,12 +98,5 @@ export class Mess {
   private flicked(): Vector3 {
     const outwards = new Vector3(-1, flickAt(this.shaking) * 0.9 - 0.1, 0.25);
     return outwards.transformDirection(this.model.mesh.matrixWorld);
-  }
-
-  private onBone(name: string): Matrix4 {
-    const bone = this.model.bones.get(name);
-    if (!bone) throw new Error(`This character has no bone called ${name}`);
-    bone.updateWorldMatrix(true, false);
-    return bone.matrixWorld.clone();
   }
 }

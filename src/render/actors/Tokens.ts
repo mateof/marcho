@@ -23,15 +23,9 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(spot, 1.0);
 }`;
 
-const FRAGMENT = `
-${INK_HEAD}
-varying vec2 vSpot;
-varying vec3 vTint;
-flat varying vec2 vLook;
-varying float vHeight;
-float fill(float edge) { return 1.0 - smoothstep(-fwidth(edge), fwidth(edge), edge); }
-float badge(vec2 p) {
-  if (vLook.x < 0.5) {
+export const BADGE = `
+float badge(vec2 p, float seat) {
+  if (seat < 0.5) {
     p.y += 0.16;
     p.x = abs(p.x) - 0.78;
     p.y += 0.45;
@@ -39,13 +33,22 @@ float badge(vec2 p) {
     p.x -= clamp(p.x, -1.56, 0.0);
     return -length(p) * sign(p.y) - 0.2;
   }
-  if (vLook.x < 1.5) return length(p) - 0.9;
-  if (vLook.x < 2.5) { vec2 q = abs(p) - 0.62; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.16; }
+  if (seat < 1.5) return length(p) - 0.9;
+  if (seat < 2.5) { vec2 q = abs(p) - 0.62; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.16; }
   vec2 q = abs(vec2(p.x + p.y, p.x - p.y)) * 0.7071 - 0.6;
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.14;
-}
+}`;
+
+const FRAGMENT = `
+${INK_HEAD}
+varying vec2 vSpot;
+varying vec3 vTint;
+flat varying vec2 vLook;
+varying float vHeight;
+float fill(float edge) { return 1.0 - smoothstep(-fwidth(edge), fwidth(edge), edge); }
+${BADGE}
 void main() {
-  float edge = badge(vSpot);
+  float edge = badge(vSpot, vLook.x);
   float ring = abs(edge) - 0.095;
   float ink = fill(ring - 0.075);
   float shade = (1.0 - smoothstep(0.2, 0.62 - vHeight * 0.12, length(vSpot * vec2(1.0, 1.15)))) * 0.62;
