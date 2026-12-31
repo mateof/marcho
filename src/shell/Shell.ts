@@ -37,7 +37,7 @@ import { RaceScreen, rivalsText } from '../ui/screens/RaceScreen';
 import { type Outcome, ResultsScreen } from '../ui/screens/ResultsScreen';
 import { SettingsScreen } from '../ui/screens/SettingsScreen';
 import { type Hands, TouchControls } from '../ui/TouchControls';
-import { Commentary, type Notice } from './Commentary';
+import { Commentary } from './Commentary';
 import { hazardsAround, helpersAround, meaningOfUse } from './neighbourhood';
 import { randomOutfit, type Slot, withPiece } from './outfits';
 import { freshSeed, planMatch } from './plan';
@@ -51,12 +51,15 @@ const SHORTEST_LOADING = 1600;
 const RESULTS_DELAY = 1.8;
 const RESULTS_GUARD = 0.6;
 const LONGEST_FRAME = 0.1;
+const HELP_TICKS = 4 * TICK_RATE;
 const HINT_REACH = 6.5;
 const PREVIEW_PIXELS = 640;
 const PREVIEW_SEED = 11;
 const MENU_KEYS: Readonly<Record<string, MenuCommand>> = { ArrowUp: 'up', ArrowDown: 'down' };
 const SPEAKERS = ['quico', 'herminia'];
 const BLOWS: Readonly<Partial<Record<SimEvent['type'], number>>> = { stun: 60, caught: 40, shove: 60, reel: 110, bite: 110, chaserWakes: 30 };
+
+const canTakeFocus = (): boolean => window.self === window.top || navigator.userActivation?.hasBeenActive !== false;
 
 export class Shell {
   private readonly hub = new InputHub();
@@ -94,6 +97,7 @@ export class Shell {
   private resultsFor = 0;
   private wasAccepting = true;
   private isRecord = false;
+  private hasMoved = false;
   private mazeSeen: MatchSetup | null = null;
   private isKnownMaze = false;
   private hasLostFocus = false;
@@ -321,7 +325,7 @@ export class Shell {
     this.touch.show(false);
     this.view.setInput(IDLE_INPUT);
     const entry = this.screens[current].querySelector<HTMLElement>('.primary:not([hidden])');
-    if (entry && entry.offsetParent !== null) entry.focus({ preventScroll: true });
+    if (entry && entry.offsetParent !== null && canTakeFocus()) entry.focus({ preventScroll: true });
     if (current === 'character') this.poseCharacter();
     if (current === 'race') this.drawPreview();
   }
@@ -397,6 +401,7 @@ export class Shell {
     this.sound.begin();
     this.hub.release();
     this.overFor = 0;
+    this.hasMoved = false;
     this.isRecord = false;
     this.isKnownMaze = this.mazeSeen === this.setup;
     this.mazeSeen = this.setup;
@@ -487,6 +492,8 @@ export class Shell {
     if (phase === 'overview' && input.jump && !this.wasAccepting) this.view.skipOverview();
     this.wasAccepting = input.jump;
     this.touch.show(this.hub.touching && isPlaying && phase !== 'overview');
+    this.hasMoved ||= phase === 'race' && (input.x !== 0 || input.z !== 0 || input.jump);
+    this.hud.teach(phase === 'overview' || this.hasMoved || !isPlaying || state.tick >= HELP_TICKS ? null : this.controlsHelp());
     const meaning = meaningOfUse(level, state, player);
     this.touch.mean(meaning, this.messages);
     this.hud.ask(meaning, isPlaying && !this.hub.touching ? this.useKey() : null);
@@ -518,11 +525,6 @@ export class Shell {
 
   private teach(state: MatchState, level: Level): void {
     if (!this.hud.isQuiet) return;
-    const controls = this.controlsHint();
-    if (this.store.noteHint(controls.id)) {
-      this.hud.say(controls.notice);
-      return;
-    }
     const player = state.players[PLAYER];
     const near = hazardsAround(level, state, player, HINT_REACH)
       .filter(({ isAbout }) => isAbout)
@@ -536,16 +538,15 @@ export class Shell {
     }
   }
 
-  private controlsHint(): { id: string; notice: Notice } {
+  private controlsHelp(): string {
     const { messages } = this;
     const { inUse: device, gamepads } = this.hub;
-    if (device === 'touch') return { id: `touch-${this.hands}`, notice: { text: this.hands === 'one' ? messages.oneHandNote : messages.twoHandsNote, tone: 'plain' } };
+    if (device === 'touch') return this.hands === 'one' ? messages.oneHandNote : messages.twoHandsNote;
     const move = device === 'gamepad' ? messages.padAny : messages.arrows;
     const [label] = gamepads.inHand ? labelsInUse(gamepadFamily(gamepads.inHand.id), gamepads.bindingsOf(gamepads.inHand), 'jump') : [];
     const onPad = label && ('text' in label ? label.text : messages[label.shape]);
     const jump = device === 'gamepad' ? onPad : messages.space;
-    const steps = [`${messages.move}: ${move}.`, ...(jump ? [`${messages.jump}: ${jump}.`] : [])];
-    return { id: device, notice: { text: steps.join(' '), tone: 'plain' } };
+    return [`${messages.move}: ${move}.`, ...(jump ? [`${messages.jump}: ${jump}.`] : [])].join(' ');
   }
 
   private hear(events: readonly SimEvent[], state: MatchState, level: Level): void {

@@ -87,7 +87,6 @@ export class PortraitStudio {
     this.renderer.setSize(width, height, false);
     this.renderer.render(this.scene, this.camera);
     this.camera.clearViewOffset();
-    model.mesh.removeFromParent();
     model.dispose();
     return this.renderer.domElement;
   }

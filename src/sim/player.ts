@@ -64,6 +64,7 @@ export function createPlayer(size: number, place: number): PlayerState {
     greetSide: 0,
     danceTicks: 0,
     shoutTicks: 0,
+    throwTicks: 0,
     loafReadyAt: 0,
     rideCells: 0,
     adviceHeard: null,
@@ -252,6 +253,7 @@ export function stepPlayer(level: Level, state: MatchState, index: number, input
     if (player.hasteTicks > 0) player.hasteTicks -= 1;
     if (player.danceTicks > 0) player.danceTicks -= 1;
     if (player.shoutTicks > 0) player.shoutTicks -= 1;
+    if (player.throwTicks > 0) player.throwTicks -= 1;
     const isDancing = player.danceTicks > 0;
     jumpOrFall(state, index, isDancing ? { ...input, jump: false } : input);
     const push = isDancing ? 0 : 1 / INPUT_RANGE;
@@ -260,7 +262,7 @@ export function stepPlayer(level: Level, state: MatchState, index: number, input
     player.vx = approach(player.vx, wanted.x * speed, PLAYER.acceleration);
     player.vz = approach(player.vz, wanted.z * speed, PLAYER.acceleration);
     const strength = lengthOf(wanted.x, wanted.z);
-    if (strength > 0) {
+    if (strength > 0 && player.throwTicks === 0) {
       player.facingX = wanted.x / strength;
       player.facingZ = wanted.z / strength;
     }

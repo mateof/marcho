@@ -13,7 +13,7 @@ import { openLoops } from './loops';
 import { type PlacedHazards, placeHazards } from './placeHazards';
 import { findTerritory, placeWeapons } from './territory';
 
-export const GENERATOR_VERSION = 3;
+export const GENERATOR_VERSION = 4;
 const MOST_ATTEMPTS = 1024;
 const PLACEMENT_TRIES = 8;
 export const LOOKOUT_COUNT = 3;

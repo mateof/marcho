@@ -1,7 +1,8 @@
-import { type BufferGeometry, DataTexture, InstancedMesh, type Material, Mesh, type Object3D } from 'three';
+import { type BufferGeometry, DataTexture, InstancedMesh, type Material, Mesh, type Object3D, Sprite, Vector3 } from 'three';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Particles, WOOL } from '../../src/render/effects/Particles';
 import { WorldView } from '../../src/render/WorldView';
+import { MATCH } from '../../src/sim/tuning';
 import { MatchRun } from '../../src/game/MatchRun';
 import { generateLevel } from '../../src/sim/maze/generate';
 import type { SimEvent } from '../../src/sim/types';
@@ -98,4 +99,30 @@ it.each(['cans', 'xabaril'] as const)('undoes in wool only the boar when it is b
   expect(isWool).toBe(chaser === 'xabaril');
   match.world.dispose();
   burst.mockRestore();
+});
+
+it.each([[360, 640], [844, 390], [1280, 800]])('marks which one is you before the race, with the same size on screen from afar and from near, at %ix%i', (width, height) => {
+  const match = build();
+  const { world, run } = match;
+  world.rig.resize(width, height);
+  const mark = world.scene.children.find((part) => part instanceof Sprite)!;
+  const tallOnScreen = (): number => {
+    const foot = mark.position.clone().project(world.rig.camera);
+    const away = mark.position.distanceTo(world.rig.camera.position);
+    const top = mark.position.clone().add(new Vector3(0, mark.scale.y, 0).applyQuaternion(world.rig.camera.quaternion)).project(world.rig.camera);
+    expect(away).toBeGreaterThan(5);
+    return ((top.y - foot.y) / 2) * height;
+  };
+  play(match, 0.1);
+  expect(mark.visible).toBe(true);
+  expect(mark.position.x).toBeCloseTo(run.state.players[0].x);
+  expect(tallOnScreen()).toBeGreaterThan(36);
+  run.skipOverview();
+  play(match, 1);
+  expect(tallOnScreen()).toBeGreaterThan(36);
+  expect(tallOnScreen()).toBeLessThan(70);
+  while (run.state.tick < -MATCH.countdownTicks) play(match, 0.1);
+  play(match, 0.1);
+  expect(mark.visible).toBe(false);
+  world.dispose();
 });

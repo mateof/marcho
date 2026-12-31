@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { batchWalls, WallView } from '../../src/render/maze/WallView';
+import { CAMERA_TILT, UPRIGHT_TILT } from '../../src/render/CameraRig';
 import { hides, WallLowering } from '../../src/render/maze/WallLowering';
 import { layWalls, WALL, type WallPiece } from '../../src/render/maze/wallLayout';
 import { QUARTER_COLOURS, QUARTERS, quarterOnSide } from '../../src/render/maze/quarters';
@@ -73,6 +74,12 @@ describe('the wall in front of a player', () => {
   it('hides a big neighbour from further away than a player', () => {
     expect(hides(wall(front), { x: 0, z: front - 1.6 })).toBe(false);
     expect(hides(wall(front), { x: 0, z: front - 1.6, reach: 1 })).toBe(true);
+  });
+
+  it('hides from further away when the camera leans more on upright screens', () => {
+    const body = { x: 0, z: front - 1.6 };
+    expect(hides(wall(front), body, CAMERA_TILT)).toBe(false);
+    expect(hides(wall(front), body, UPRIGHT_TILT)).toBe(true);
   });
 
   it('goes down quickly, stays down and comes back up', () => {

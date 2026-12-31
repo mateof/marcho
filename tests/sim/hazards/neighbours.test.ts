@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mechanicOf } from '../../../src/sim/hazards';
+import { HAZARD_VARIANTS, mechanicOf } from '../../../src/sim/hazards';
 import { BOOST, MAZE, PENALTY, PLAYER } from '../../../src/sim/tuning';
 import { DIFFICULTIES } from '../../../src/sim/types';
 import { arenaWith, EASTWARDS, JUMPING, STILL } from '../../support/arena';
@@ -91,11 +91,13 @@ describe('the velvet crabs', () => {
   });
 
   it('can only be jumped with their claws down', () => {
-    for (const [offset, passes] of [[60, true], [180, true], [0, false], [120, false]] as const) {
+    const { period } = HAZARD_VARIANTS.patrol;
+    for (const [turn, passes] of [[0.25, true], [0.75, true], [0, false], [0.5, false]] as const) {
+      const offset = turn * period;
       const crossed = Array.from({ length: 40 }, (_, wait) => {
         const { run, player, hazardX } = arenaWith('patrol', offset);
-        player.x = hazardX + (offset % 240 < 120 ? -1 : 1) * 2.4;
-        const heading = offset % 240 < 120 ? 1 : -1;
+        player.x = hazardX + (turn < 0.5 ? -1 : 1) * 2.4;
+        const heading = turn < 0.5 ? 1 : -1;
         const ahead = { ...EASTWARDS, x: EASTWARDS.x * heading };
         const events = [...run(ahead, wait), ...run({ ...ahead, jump: true }, 1), ...run(ahead, 50 - wait)];
         return !events.some(({ type }) => type === 'stun');

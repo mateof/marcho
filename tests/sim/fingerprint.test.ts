@@ -5,9 +5,9 @@ import { DIFFICULTIES, type Difficulty } from '../../src/sim/types';
 import { runRace } from '../../tools/balance/race';
 
 const KNOWN: readonly [Difficulty, number, string, string][] = [
-  ['easy', 0, 'a1e1b516', '76ae872d'],
-  ['normal', 1, '955c9b7a', '7e14abc2'],
-  ['hard', 2, '1f6f1f54', '4a95b017'],
+  ['easy', 0, '932bede8', '5652d021'],
+  ['normal', 1, '5aa76a3d', '144d0489'],
+  ['hard', 2, '373f2978', '6d8e7271'],
 ];
 
 it.each(KNOWN)('the %s maze of round %i and its race end as they did in Chromium, Firefox and WebKit', (difficulty, round, maze, race) => {

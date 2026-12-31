@@ -17,6 +17,7 @@ function runCorridor(variant: HazardVariantId | null, offset: number, skill: Dif
   const state = createMatch(level, { players: 1 });
   state.tick = 0;
   const mind = createMind(level, skill, seed);
+  mind.sureOfTheWay = true;
   let lost = 0;
   let fails = 0;
   while (!state.over && state.tick < MATCH.limitTicks) {

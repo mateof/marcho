@@ -29,6 +29,38 @@ export interface SayOptions {
   isSmallTalk?: boolean;
 }
 
+export function drawBubble(text: string, paper = '#fff6e3'): CanvasTexture {
+  const canvas = document.createElement('canvas');
+  const pen = canvas.getContext('2d');
+  if (!pen) throw new Error('This browser cannot draw the speech bubbles');
+  pen.font = FONT;
+  canvas.width = Math.ceil(pen.measureText(text).width) + 76;
+  canvas.height = HEIGHT;
+  pen.font = FONT;
+  pen.fillStyle = paper;
+  pen.strokeStyle = '#1b1230';
+  pen.lineWidth = 9;
+  pen.lineJoin = 'round';
+  const [right, middle] = [canvas.width - 6, canvas.width / 2];
+  pen.beginPath();
+  pen.roundRect(6, 6, right - 6, 92, 34);
+  pen.stroke();
+  pen.fill();
+  pen.beginPath();
+  pen.moveTo(middle - 18, 97);
+  pen.lineTo(middle, 121);
+  pen.lineTo(middle + 18, 97);
+  pen.stroke();
+  pen.fill();
+  pen.fillStyle = '#1b1230';
+  pen.textAlign = 'center';
+  pen.textBaseline = 'middle';
+  pen.fillText(text, middle, 54);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
 export class Bubbles {
   readonly group = new Group();
   isStill = false;
@@ -103,34 +135,7 @@ export class Bubbles {
   private write(text: string): CanvasTexture {
     const known = this.textures.get(text);
     if (known) return known;
-    const canvas = document.createElement('canvas');
-    const pen = canvas.getContext('2d');
-    if (!pen) throw new Error('This browser cannot draw the speech bubbles');
-    pen.font = FONT;
-    canvas.width = Math.ceil(pen.measureText(text).width) + 76;
-    canvas.height = HEIGHT;
-    pen.font = FONT;
-    pen.fillStyle = '#fff6e3';
-    pen.strokeStyle = '#1b1230';
-    pen.lineWidth = 9;
-    pen.lineJoin = 'round';
-    const [right, middle] = [canvas.width - 6, canvas.width / 2];
-    pen.beginPath();
-    pen.roundRect(6, 6, right - 6, 92, 34);
-    pen.stroke();
-    pen.fill();
-    pen.beginPath();
-    pen.moveTo(middle - 18, 97);
-    pen.lineTo(middle, 121);
-    pen.lineTo(middle + 18, 97);
-    pen.stroke();
-    pen.fill();
-    pen.fillStyle = '#1b1230';
-    pen.textAlign = 'center';
-    pen.textBaseline = 'middle';
-    pen.fillText(text, middle, 54);
-    const texture = new CanvasTexture(canvas);
-    texture.colorSpace = SRGBColorSpace;
+    const texture = drawBubble(text);
     this.textures.set(text, texture);
     return texture;
   }

@@ -36,7 +36,7 @@ const gl: Record<NeighbourId, NeighbourText> = {
   xabaril: {
     name: 'O xabaril turista',
     line: 'Só quere que lle fagas unha foto.',
-    how: 'Corre e dobra esquinas: déixate se saes da súa zona ou se te perde de vista. Se levas unha castaña quente, lánzalla con Usar.',
+    how: 'Corre e dobra esquinas: déixate se saes da súa zona ou se te perde de vista. Se levas unha castaña quente, lánzalla con Usar, aínda que o leves detrás.',
     hint: 'Vén detrás!',
     hit: 'Pilloute o xabaril!',
   },
@@ -172,7 +172,7 @@ const es: Record<NeighbourId, NeighbourText> = {
   xabaril: {
     name: 'El jabalí turista',
     line: 'Solo quiere que le hagas una foto.',
-    how: 'Corre y dobla esquinas: te deja si sales de su zona o si te pierde de vista. Si llevas una castaña caliente, lánzasela con Usar.',
+    how: 'Corre y dobla esquinas: te deja si sales de su zona o si te pierde de vista. Si llevas una castaña caliente, lánzasela con Usar, aunque lo lleves detrás.',
     hint: '¡Viene detrás!',
     hit: '¡Te pilló el jabalí!',
   },
@@ -308,7 +308,7 @@ const en: Record<NeighbourId, NeighbourText> = {
   xabaril: {
     name: 'The tourist boar',
     line: 'All it wants is a photo with you.',
-    how: 'Run and turn corners: it gives up if you leave its patch or it loses sight of you. If you carry a hot chestnut, throw it with Use.',
+    how: 'Run and turn corners: it gives up if you leave its patch or it loses sight of you. If you carry a hot chestnut, throw it with Use, even if it is behind you.',
     hint: "It's behind you!",
     hit: 'The boar got you!',
   },

@@ -294,17 +294,53 @@ describe('Shell', () => {
     expect(view.input?.jump).toBe(true);
   });
 
-  it('teaches to jump with the button that each gamepad has', async () => {
+  it.each([
+    ['keyboard', 'Moverse: Frechas. Saltar: Espazo.'],
+    ['gamepad', 'Moverse: Panca ou cruceta. Saltar: Cruz.'],
+  ])('teaches the controls of the %s before the race and until the first move', async (device, text) => {
     const pad = fakePad({ id: 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)' });
-    page.gamepads = [pad];
+    if (device === 'gamepad') page.gamepads = [pad];
+    const help = (): string | null => (overlay.querySelector('.hud-help')?.hidden ? null : (overlay.querySelector('.hud-help')?.textContent ?? null));
+    const at = (tick: number): string | null => {
+      view.state.tick = tick;
+      view.follow(view.state, view.level);
+      return help();
+    };
     await race();
-    pass(0.1);
-    pad.hold(0);
-    pass(0.05);
-    pad.hold(0, false);
-    pass(5);
+    if (device === 'gamepad') {
+      pass(0.1);
+      pad.hold(0);
+      pass(0.05);
+      pad.hold(0, false);
+      pass(0.05);
+    }
+    expect(at(-600)).toBeNull();
+    expect(at(-200)).toBe(text);
+    expect(at(-60)).toBe(text);
+    expect(at(30)).toBe(text);
+    send(page.window, 'keydown', { code: 'ArrowRight' });
+    expect(at(31)).toBeNull();
+    send(page.window, 'keyup', { code: 'ArrowRight' });
+    expect(at(32)).toBeNull();
+  });
+
+  it('puts the controls away after four seconds even if the player stands still', async () => {
+    await race();
+    view.state.tick = 239;
     view.follow(view.state, view.level);
-    expect(overlay.querySelector('.hud-notice b')?.textContent).toContain('Saltar: Cruz.');
+    expect(overlay.querySelector('.hud-help')?.hidden).toBe(false);
+    view.state.tick = 240;
+    view.follow(view.state, view.level);
+    expect(overlay.querySelector('.hud-help')?.hidden).toBe(true);
+  });
+
+  it('does not take the focus on its own inside the frame of another page', () => {
+    page.document.body.replaceChildren();
+    page = installFakePage();
+    Object.assign(page.window, { self: page.window, top: {} });
+    vi.stubGlobal('navigator', { ...navigator, userActivation: { hasBeenActive: false }, getGamepads: () => [] });
+    open(null);
+    expect(page.document.activeElement?.textContent).not.toBe('Xogar');
   });
 
   it('keeps the hint about a traveller until it is really coming', async () => {
@@ -312,7 +348,7 @@ describe('Shell', () => {
     await race();
     const { x, z } = view.state.players[0];
     const meet = (isActive: boolean): void => {
-      Object.assign(view.state, { tick: 100, movers: [{ hazard: 0, x: x + 2, z, facingX: 1, facingZ: 0, isActive }] });
+      Object.assign(view.state, { tick: 300, movers: [{ hazard: 0, x: x + 2, z, facingX: 1, facingZ: 0, isActive }] });
       pass(5);
       view.follow(view.state, view.level);
     };

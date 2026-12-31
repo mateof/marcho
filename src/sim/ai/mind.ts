@@ -25,12 +25,14 @@ export interface Shelter {
   facingX: number;
   facingZ: number;
   spot: { x: number; z: number } | null;
+  leavesAt: number;
 }
 
 export interface BotMind extends RandomSource {
   skill: Difficulty;
   briefing: Briefing;
   passages: number[];
+  overview: number[] | null;
   hazards: (Hazard | null)[];
   hazardCosts: number[];
   calmUntil: number[];
@@ -96,6 +98,7 @@ export function createMind(level: Level, skill: Difficulty, seed: number): BotMi
     skill,
     briefing,
     passages: new Array<number>(count).fill(UNKNOWN),
+    overview: Array.from(level.passages),
     hazards: new Array<Hazard | null>(count).fill(null),
     hazardCosts: new Array<number>(count).fill(0),
     calmUntil: new Array<number>(count).fill(0),
@@ -144,6 +147,15 @@ export function createMind(level: Level, skill: Difficulty, seed: number): BotMi
 
 export function isRemembered(mind: BotMind, cell: number): boolean {
   return mind.passages[cell] !== UNKNOWN;
+}
+
+export function recallOverview(mind: BotMind): void {
+  const { overview } = mind;
+  if (!overview) return;
+  mind.passages = mind.passages.map((passages, cell) => (passages === UNKNOWN ? overview[cell] : passages));
+  mind.overview = null;
+  mind.refusedStep = null;
+  mind.advised = null;
 }
 
 export function remember(mind: BotMind, view: BotView): void {

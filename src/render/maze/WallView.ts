@@ -29,6 +29,7 @@ export interface Sight {
   z: number;
   reach: number;
   camera: Camera;
+  tilt?: number;
 }
 
 class WallShadows {
@@ -139,7 +140,7 @@ export class WallView {
   }
 
   update(bodies: readonly Standing[], delta: number, sight: Sight): void {
-    const lowered = this.lowering.update(bodies, delta);
+    const lowered = this.lowering.update(bodies, delta, sight.tilt);
     for (const piece of lowered) this.shadows.dips.setX(piece, this.lowering.dips[piece]);
     if (lowered.length > 0) this.shadows.dips.needsUpdate = true;
     if (lowered.length > 0 || this.hasMoved(sight)) this.lay(sight);

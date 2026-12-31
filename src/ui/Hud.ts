@@ -64,6 +64,7 @@ export class Hud {
   private readonly noticeText = element('b');
   private readonly noticeDetail = element('small');
   private readonly notice: HTMLElement;
+  private readonly help = element('p', { class: 'hud-help', hidden: true });
   private readonly polite = element('p', { class: 'unseen', role: 'status' });
   private readonly urgent = element('p', { class: 'unseen', role: 'alert' });
   private readonly intro: HTMLElement;
@@ -106,7 +107,7 @@ export class Hud {
       element('header', { class: 'hud-top' }, this.pause, this.clock, this.seatsRow),
       this.count,
       this.intro,
-      element('div', { class: 'hud-low' }, this.bite, this.notice, this.prompt),
+      element('div', { class: 'hud-low' }, this.bite, this.help, this.notice, this.prompt),
       this.bag,
       this.finished,
       this.polite,
@@ -130,6 +131,7 @@ export class Hud {
     this.bag.hidden = true;
     this.prompt.hidden = true;
     this.finished.hidden = true;
+    this.teach(null);
     this.noticeFor = 0;
     this.notice.classList.remove('shown');
     for (const region of [this.polite, this.urgent]) setText(region, '');
@@ -167,8 +169,15 @@ export class Hud {
     this.noticeFor = NOTICE_SECONDS;
   }
 
+  teach(controls: string | null): void {
+    this.help.hidden = controls === null;
+    if (controls === null || this.help.textContent === controls) return;
+    setText(this.help, controls);
+    setText(this.polite, controls);
+  }
+
   get isQuiet(): boolean {
-    return this.noticeFor <= 0;
+    return this.noticeFor <= 0 && this.help.hidden === true;
   }
 
   pass(seconds: number): void {

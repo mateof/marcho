@@ -6,9 +6,9 @@ import { nextRandom } from '../random';
 import { centreX, centreZ } from '../space';
 import { INPUT_RANGE, MAZE, PLAYER } from '../tuning';
 import type { Hazard, PlayerInput } from '../types';
-import { isInAim } from '../weapons';
+import { isWithinThrow } from '../weapons';
 import { type Approach, bestJump, canRunThrough, isFlungAhead } from './crossing';
-import { type BotMind, type Encounter, remember, skillOf } from './mind';
+import { type BotMind, type Encounter, recallOverview, remember, skillOf } from './mind';
 import { planPath } from './plan';
 import type { BotView, SeenMover } from './view';
 
@@ -19,6 +19,7 @@ const FEWEST_REFUSED = 4;
 const MOST_REFUSED = 10;
 const MISTAKES_TO_LEARN = 3;
 const LATEST_MISTAKE = 5400;
+const RECALLS_IT_ALL = 7200;
 const REPLAN_TICKS = 12;
 const DOUBT_TICKS = 90;
 const LOOK_TICKS = 8;
@@ -29,6 +30,9 @@ const TRUST = 0.5;
 const DODGING_ROOM = 6;
 const SHELTER_DEPTH = 0.75;
 const CLOSE_ENOUGH = 0.5;
+const SHELTERED_TICKS = 30;
+const GLANCE_TICKS = 36;
+const GLANCE_PUSH = 8;
 
 function towards(view: BotView, x: number, z: number): PlayerInput {
   const gapX = x - view.self.x;
@@ -96,6 +100,20 @@ function updatePath(mind: BotMind, view: BotView): void {
   if (hasMoved && !isAlarmed) thinkAtJunction(mind, cameFrom, view.tick);
 }
 
+function lookAround(mind: BotMind, view: BotView): PlayerInput {
+  if (view.tick % GLANCE_TICKS !== 0) return IDLE_INPUT;
+  const ways = SIDES.filter((side) => (mind.passages[view.cell] >> side) & 1);
+  const side = ways[(view.tick / GLANCE_TICKS) % ways.length];
+  return { ...IDLE_INPUT, x: STEP_X[side] * GLANCE_PUSH, z: STEP_Z[side] * GLANCE_PUSH };
+}
+
+function strollOrRun(mind: BotMind, view: BotView, run: PlayerInput): PlayerInput {
+  const isInAHurry = mind.sureOfTheWay || view.tick > LATEST_MISTAKE || mind.alarmedAt !== null || view.self.bittenTicks > 0;
+  if (isInAHurry) return run;
+  const { stroll } = skillOf(mind);
+  return { ...run, x: Math.round(run.x * stroll), z: Math.round(run.z * stroll) };
+}
+
 interface HazardAhead {
   hazard: Hazard;
   distance: number;
@@ -153,7 +171,7 @@ function crossHazard(mind: BotMind, view: BotView, run: PlayerInput): PlayerInpu
   if (ahead === null) {
     mind.crossing = null;
     mind.encounter = null;
-    return run;
+    return strollOrRun(mind, view, run);
   }
   const { hazard, distance, heading, across } = ahead;
   const mechanic = mechanicOf(hazard.variant);
@@ -163,7 +181,8 @@ function crossHazard(mind: BotMind, view: BotView, run: PlayerInput): PlayerInpu
   const reach = mechanicOf(variant).reach;
   if (mind.crossing?.cell === cell) return { ...run, jump: view.tick === mind.crossing.jumpAt };
   const stopAt = reach + BRAKING_ROOM;
-  if (distance > stopAt + DECIDING_ROOM || (distance < reach && !mechanic.isAlwaysThere)) return run;
+  if (distance > stopAt + DECIDING_ROOM) return strollOrRun(mind, view, run);
+  if (distance < reach && !mechanic.isAlwaysThere) return run;
   if (view.self.shieldTicks * PLAYER.speed > distance + reach + MAZE.cell / 4) return run;
   const encounter = meet(mind, view, hazard);
   if (encounter.isDistracted) {
@@ -270,9 +289,13 @@ function takeShelter(mind: BotMind, view: BotView): PlayerInput | null {
       mover.facingZ === shelter.facingZ &&
       isStillComing(view, mover, MAZE.cell),
   );
-  if (isDecided) return shelter!.spot && waitAt(view, shelter!.spot);
-  mind.shelter = null;
+  if (isDecided) {
+    shelter!.leavesAt = view.tick + SHELTERED_TICKS;
+    return shelter!.spot && waitAt(view, shelter!.spot);
+  }
   const threat = view.movers.find((mover) => isStillComing(view, mover, MAZE.corridor / 2));
+  if (!threat && shelter?.spot && view.tick < shelter.leavesAt) return waitAt(view, shelter.spot);
+  mind.shelter = null;
   if (!threat) return null;
   const side = SIDES.find(
     (candidate) =>
@@ -283,7 +306,7 @@ function takeShelter(mind: BotMind, view: BotView): PlayerInput | null {
   const x = centreX(size, view.cell) + STEP_X[side] * MAZE.cell * SHELTER_DEPTH;
   const z = centreZ(size, view.cell) + STEP_Z[side] * MAZE.cell * SHELTER_DEPTH;
   const spot = nextRandom(mind) < skillOf(mind).dodges ? { x, z } : null;
-  mind.shelter = { hazard, facingX, facingZ, spot };
+  mind.shelter = { hazard, facingX, facingZ, spot, leavesAt: view.tick + SHELTERED_TICKS };
   return spot && waitAt(view, spot);
 }
 
@@ -300,7 +323,7 @@ function faceChaser(mind: BotMind, view: BotView): PlayerInput | null {
   }
   if (view.tick < mind.startledUntil) return IDLE_INPUT;
   if (!self.armed) return null;
-  const act = isInAim(self, chaser) && view.tick % 2 === 0;
+  const act = isWithinThrow(self, chaser) && view.tick % 2 === 0;
   if (act) mind.isThreatened = false;
   return { ...towards(view, chaser.x, chaser.z), act };
 }
@@ -318,6 +341,7 @@ export function decide(mind: BotMind, view: BotView): PlayerInput {
     return IDLE_INPUT;
   }
   if (view.cell !== mind.cell || view.tick % LOOK_TICKS === 0) remember(mind, view);
+  if (view.tick >= RECALLS_IT_ALL) recallOverview(mind);
   listen(mind, view);
   updatePath(mind, view);
   if (view.self.bittenTicks > 0) return { ...headFor(mind, view), act: shoutsNow(mind, view) };
@@ -325,7 +349,7 @@ export function decide(mind: BotMind, view: BotView): PlayerInput {
   if (shelter) return shelter;
   const fight = faceChaser(mind, view);
   if (fight) return fight;
-  if (view.tick < mind.hesitatesUntil && mind.alarmedAt === null) return IDLE_INPUT;
+  if (view.tick < mind.hesitatesUntil && mind.alarmedAt === null) return lookAround(mind, view);
   return headFor(mind, view);
 }
 

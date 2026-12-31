@@ -133,7 +133,7 @@ More about a player:
 
 **Who helps.** `level.helpers` has the kind and cell of the two. Pressing `act` beside `farruco` starts a truce; `state.truces` has the circles where nothing hurts, with `helper: null` for the one behind the van. `quico` only talks: `level.advice[i]` has the side he `points` to and `isSure`. When he is sure he is wrong; when he hesitates he is right.
 
-**Throwing.** What a player throws goes over the walls: only the distance and the facing count. This is on purpose, so draw it in an arc.
+**Throwing.** What a player throws goes over the walls: only the distance counts, and the thrower turns to the target. This is on purpose, so draw it in an arc.
 
 **The rest.** `level.chaser` is `xabaril` or `cans`. `state.chaser` has a position, a facing and a `mode` (`asleep`, `warning`, `chasing`, `returning`, `defeated` and, for the dogs, `biting` and `sitting`). `state.pack` has the other dogs, which only follow. The chestnut `level.weapons[i]` is there while `state.weapons[i].readyAt <= state.tick`. `standingsOf(level, state)` gives the ranking.
 

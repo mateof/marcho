@@ -100,6 +100,7 @@ export class CharacterModel {
   }
 
   dispose(): void {
+    this.mesh.removeFromParent();
     this.mesh.geometry.dispose();
     this.mesh.skeleton.dispose();
   }

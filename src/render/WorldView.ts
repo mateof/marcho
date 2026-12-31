@@ -8,7 +8,7 @@ import { Chaser } from './actors/Chaser';
 import { Helpers } from './actors/Helpers';
 import { type Entrant, type Place, placeOf, Players } from './actors/Players';
 import { Threads } from './actors/Threads';
-import { CAMERA_TILT, CameraRig, easeJourney, frameCircle, frameRectangle, MAP_TILT, type Shot } from './CameraRig';
+import { CameraRig, easeJourney, frameCircle, frameRectangle, MAP_TILT, raceTilt, type Shot } from './CameraRig';
 import { Owned } from './core/Owned';
 import { PALETTE } from './core/palette';
 import { ShapeBuilder } from './core/ShapeBuilder';
@@ -18,6 +18,7 @@ import type { Speech } from './effects/Bubbles';
 import { Chatter } from './effects/Chatter';
 import { type EdgeMark, EdgeMarks } from './effects/EdgeMarks';
 import { GroundEffects } from './effects/GroundEffects';
+import { markPixels, OwnMark } from './effects/OwnMark';
 import { CONFETTI, DUST, KNOCK, Particles, SPLASH, WOOL } from './effects/Particles';
 import { Pickups } from './effects/Pickups';
 import { Cloakroom } from './hazards/Cloakroom';
@@ -103,6 +104,7 @@ export class WorldView {
   private readonly pickups: Pickups;
   private readonly particles: Particles;
   private readonly chatter: Chatter;
+  private readonly ownMark: OwnMark | null;
   private readonly ground: GroundEffects;
   private readonly edges = new EdgeMarks();
   private readonly veil: Mesh<PlaneGeometry, ShaderMaterial>;
@@ -164,6 +166,8 @@ export class WorldView {
     this.pickups = new Pickups(level, entrants.length, seen, this.vision);
     this.particles = new Particles(seen);
     this.chatter = new Chatter(level, entrants[0].role, this.vision, this.helpers, speech);
+    this.ownMark = speech && this.showcaseRadius === null ? new OwnMark(speech('you')) : null;
+    if (this.ownMark) this.scene.add(this.ownMark.sprite);
     const rope = new ShapeBuilder().box([0.12, 0.12, 1], 0xb06a8f, {}, 0.04).build();
     this.ground = new GroundEffects(level, entrants.length, seen, rope, uniforms);
     this.strides = entrants.map(() => 0);
@@ -250,8 +254,12 @@ export class WorldView {
       ...this.hazards.update(state, movers, this.seconds, delta, journey.descent < STILL_FAR ? 0 : this.radius * HAZARD_SIGHT),
       ...this.helpers.update(state, this.seconds, delta),
     ];
+    if (this.ownMark) {
+      this.ownMark.sprite.visible = tick < -MATCH.countdownTicks;
+      this.ownMark.update(me, markPixels(...this.rig.size) * this.rig.unitsPerPixel);
+    }
     this.signpost.group.visible = !isOverview;
-    this.walls.update(isOverview ? [] : bodies, delta, { x: me.x, z: me.z, reach: this.rig.shot.distance < DETAIL_WITHIN ? this.radius : -Infinity, camera: this.rig.camera });
+    this.walls.update(isOverview ? [] : bodies, delta, { x: me.x, z: me.z, reach: this.rig.shot.distance < DETAIL_WITHIN ? this.radius : -Infinity, camera: this.rig.camera, tilt: this.rig.shot.tilt });
     this.players.update(state, places, delta);
     this.chaser.update(state, [chaser, ...pack], delta);
     this.threads.update(state, places);
@@ -294,7 +302,7 @@ export class WorldView {
     this.lead.z += (facingZ * pull - this.lead.z) * ease;
     this.shake = Math.max(0, this.shake - delta);
     const sway = this.isReduced ? 0 : (this.shake / SHAKE_SECONDS) * 0.22 * Math.sin(this.shake * 70);
-    const below = { x: places[0].x + this.lead.x + sway, z: places[0].z + this.lead.z, distance: frameCircle(this.radius, this.rig.aspect), tilt: CAMERA_TILT };
+    const below = { x: places[0].x + this.lead.x + sway, z: places[0].z + this.lead.z, distance: frameCircle(this.radius, this.rig.aspect), tilt: raceTilt(this.rig.aspect) };
     if (this.showcaseRadius !== null) this.rig.show(below, this.rig.freeCentre, 1);
     else this.rig.show(shotAt(journey, this.overviewShot(), below), undefined, 1 - easeJourney(journey.descent));
     this.light(journey.descent < STILL_FAR);
@@ -373,6 +381,7 @@ export class WorldView {
     for (const part of [
       this.walls, this.signpost, this.floor, this.sea, this.gulls, this.exits, this.decals, this.guide, this.hazards, this.players, this.threads, this.chaser, this.helpers, this.pickups, this.particles, this.chatter, this.ground, this.edges, this.vision, this.owned,
     ]) part.dispose();
+    this.ownMark?.dispose();
     this.sun.shadow.map?.dispose();
     this.sun.dispose();
     this.scene.clear();

@@ -139,6 +139,7 @@ export interface PlayerState {
   greetSide: number;
   danceTicks: number;
   shoutTicks: number;
+  throwTicks: number;
   loafReadyAt: number;
   rideCells: number;
   adviceHeard: number | null;

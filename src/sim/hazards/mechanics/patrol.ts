@@ -6,7 +6,7 @@ function bodyAt(turn: number): number {
   return (share * 2 - 1) * SHAPE.halfLength;
 }
 
-const SHAPE = { halfLength: 1.6, halfDepth: 0.35, height: 0.35, clawHeight: 1.3 };
+const SHAPE = { halfLength: 1.6, halfDepth: 0.3, height: 0.25, clawHeight: 1.3 };
 
 export const patrol = {
   reach: SHAPE.halfLength + SHAPE.halfDepth + TOUCH_RADIUS,
@@ -20,21 +20,21 @@ export const patrol = {
   shape: SHAPE,
   variants: {
     patrol: {
-      period: 240,
-      activeTicks: 54,
+      period: 336,
+      activeTicks: 44,
       warnTicks: 30,
       jumpable: true,
       pulses: [
-        [0, 54],
-        [120, 54],
+        [0, 44],
+        [168, 44],
       ],
       difficulties: ['easy', 'normal', 'hard'],
       routes: ['long', 'middle', 'short'],
       penalty: always({ type: 'stun', ticks: PENALTY.stunTicks, pushSpeed: PENALTY.pushSpeed }),
       costs: {
-        easy: { delay: 58, fails: 0.6 },
-        normal: { delay: 61, fails: 0.35 },
-        hard: { delay: 31, fails: 0.03 },
+        easy: { delay: 16, fails: 0.5 },
+        normal: { delay: 14, fails: 0.25 },
+        hard: { delay: 12, fails: 0.02 },
       },
     },
   },

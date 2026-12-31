@@ -89,6 +89,7 @@ export const WEAPON = {
   reach: 8.5,
   pickupRadius: 0.9,
   regrowTicks: 1200,
+  throwTicks: 18,
 };
 
 export const LOOKOUT = {

@@ -3,8 +3,9 @@ import { generateLevel } from '../../src/sim/maze/generate';
 import { neighbour, openSides } from '../../src/sim/maze/grid';
 import { stepMatch } from '../../src/sim/match';
 import { cellAt, centreX, centreZ } from '../../src/sim/space';
-import { CHASER, WEAPON } from '../../src/sim/tuning';
+import { CHASER, INPUT_RANGE, WEAPON } from '../../src/sim/tuning';
 import type { Difficulty, Level, MatchState, PlayerInput, SimEvent } from '../../src/sim/types';
+import { useWeapon } from '../../src/sim/weapons';
 import { startAt, STILL } from '../support/arena';
 
 function besideTheDen(difficulty: Difficulty): { level: Level; state: MatchState } {
@@ -56,21 +57,46 @@ describe('the chaser', () => {
     expect(scene.state.chaser.mode).toBe('asleep');
   });
 
-  it('falls to one thrown chestnut from the front and returns 15 seconds later', () => {
+  it('falls to one chestnut thrown while running away with it behind, and returns 15 seconds later', () => {
     const scene = besideTheDen('normal');
     const { state } = scene;
     const [player] = state.players;
     player.armed = true;
-    player.facingX = Math.sign(state.chaser.x - player.x);
-    player.facingZ = Math.sign(state.chaser.z - player.z);
-    expect(play(scene, { ...STILL, act: true }, 1)).toContainEqual({ type: 'chaserDefeated', player: 0 });
+    const awayX = Math.sign(player.x - state.chaser.x);
+    const awayZ = Math.sign(player.z - state.chaser.z);
+    player.facingX = awayX;
+    player.facingZ = awayZ;
+    const fleeing = { ...STILL, x: awayX * INPUT_RANGE, z: awayZ * INPUT_RANGE };
+    expect(play(scene, { ...fleeing, act: true }, 1)).toContainEqual({ type: 'chaserDefeated', player: 0 });
     expect(player.armed).toBe(false);
+    play(scene, fleeing, WEAPON.throwTicks - 1);
+    expect(player.facingX * awayX + player.facingZ * awayZ, 'still turned towards it').toBeLessThan(-0.9);
+    play(scene, fleeing, 1);
+    expect(player.facingX * awayX + player.facingZ * awayZ, 'running on').toBeGreaterThan(0.9);
     player.x = 0;
     player.z = 0;
     expect(play(scene, STILL, CHASER.returnTicks)).toContainEqual({ type: 'chaserReturns' });
   });
 
-  it('keeps the chestnut when there is nothing in front to throw it at', () => {
+  it.each([
+    ['right', 1, 0],
+    ['down', 0, 1],
+    ['left', -1, 0],
+    ['up', 0, -1],
+  ])('falls to a chestnut thrown over the walls from its %s within reach, and to none from further away', (_, sideX, sideZ) => {
+    for (const [distance, falls] of [[WEAPON.reach - 0.1, true], [WEAPON.reach + 0.1, false]] as const) {
+      const { state } = besideTheDen('normal');
+      const [player] = state.players;
+      player.armed = true;
+      player.x = state.chaser.x + sideX * distance;
+      player.z = state.chaser.z + sideZ * distance;
+      useWeapon(state, 0);
+      expect(state.chaser.mode === 'defeated').toBe(falls);
+      expect(player.armed).toBe(!falls);
+    }
+  });
+
+  it('keeps the chestnut when there is nothing near to throw it at', () => {
     const level = generateLevel('normal', 5);
     const state = startAt(level);
     state.players[0].armed = true;

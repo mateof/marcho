@@ -27,7 +27,7 @@ export interface Route {
 
 export type Range = readonly [fewest: number, most: number];
 
-export const LONG_ROUTE_CELLS: Record<Difficulty, Range> = { easy: [44, 60], normal: [68, 88], hard: [84, 108] };
+export const LONG_ROUTE_CELLS: Record<Difficulty, Range> = { easy: [54, 70], normal: [68, 88], hard: [84, 108] };
 export const CELLS_SAVED: Record<Exclude<RouteKind, 'long'>, Range> = { middle: [1, 4], short: [9, 15] };
 export const FEWEST_OWN = 0.5;
 

@@ -11,20 +11,20 @@ export const dance = {
   variants: {
     dance: {
       period: 432,
-      activeTicks: 168,
+      activeTicks: 156,
       warnTicks: 30,
       jumpable: false,
       pulses: [
-        [0, 168],
-        [216, 168],
+        [0, 156],
+        [216, 156],
       ],
       difficulties: ['easy', 'normal', 'hard'],
       routes: ['middle', 'short'],
       penalty: always({ type: 'fling', ticks: 24 }),
       costs: {
-        easy: { delay: 69, fails: 0 },
-        normal: { delay: 59, fails: 0 },
-        hard: { delay: 45, fails: 0 },
+        easy: { delay: 56, fails: 0 },
+        normal: { delay: 50, fails: 0 },
+        hard: { delay: 40, fails: 0 },
       },
     },
   },

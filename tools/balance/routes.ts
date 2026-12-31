@@ -22,6 +22,7 @@ export function walkRoute(level: Level, { exit, skill, withChaser, seat = 0 }: R
   const mind = createBot(level, skill, seat);
   mind.passages = [...level.passages];
   mind.sureOfTheWay = true;
+  mind.hesitatesUntil = 0;
   mind.exitBias = level.exits.map((_, index) => (index === exit ? DETERMINED : 0));
   while (!state.over && state.tick < MATCH.limitTicks) stepMatch(level, state, [botInput(level, state, 0, mind)]);
   return state.tick;

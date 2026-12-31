@@ -2,11 +2,21 @@ import { expect, it } from 'vitest';
 import { walkRoute } from '../../../tools/balance/routes';
 import { generateLevel } from '../../../src/sim/maze/generate';
 import { MATCH } from '../../../src/sim/tuning';
-import { meanTimes } from '../../support/routeStudy';
+import type { RouteKind } from '../../../src/sim/types';
+import { roundOf } from '../../../tools/balance/rounds';
+
+const MAZES = 120;
 
 it('the long route rewards the novice', () => {
-  const { short, middle, long } = meanTimes('normal', 'easy');
-  expect(long).toBeLessThan(Math.min(middle, short));
+  const times: Record<RouteKind, number[]> = { short: [], middle: [], long: [] };
+  for (let seed = 1; seed <= MAZES; seed++) {
+    const level = generateLevel('normal', seed, roundOf(seed));
+    level.exits.forEach(({ kind }, exit) => {
+      times[kind].push(walkRoute(level, { exit, skill: 'easy', withChaser: true, seat: seed }));
+    });
+  }
+  const mean = (values: number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
+  expect(mean(times.long)).toBeLessThan(Math.min(mean(times.middle), mean(times.short)));
 });
 
 it.each([

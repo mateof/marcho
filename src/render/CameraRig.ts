@@ -1,6 +1,7 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 
 export const CAMERA_TILT = (58 * Math.PI) / 180;
+export const UPRIGHT_TILT = (50 * Math.PI) / 180;
 export const MAP_TILT = (80 * Math.PI) / 180;
 export const CAMERA_FIELD = 30;
 
@@ -54,12 +55,14 @@ export function frameRectangle(halfWidth: number, halfDepth: number, aspect: num
   return { x: 0, z, distance: distanceTo(corners, aspect, z, tilt), tilt };
 }
 
+export const raceTilt = (aspect: number): number => (aspect < 1 ? UPRIGHT_TILT : CAMERA_TILT);
+
 export function frameCircle(radius: number, aspect: number): number {
   const points = Array.from({ length: CIRCLE_POINTS }, (_, index) => {
     const turn = (index / CIRCLE_POINTS) * Math.PI * 2;
     return new Vector3(Math.cos(turn) * radius, 0, Math.sin(turn) * radius);
   });
-  return distanceTo(points, aspect, 0, CAMERA_TILT);
+  return distanceTo(points, aspect, 0, raceTilt(aspect));
 }
 
 export const easeJourney = (share: number): number => share * share * share * (share * (share * 6 - 15) + 10);
@@ -88,6 +91,7 @@ export class CameraRig {
   readonly focus = new Vector3();
   private current: Shot = { x: 0, z: 0, distance: 60, tilt: CAMERA_TILT };
   private screen: Area = { left: 0, top: 0, width: 1, height: 1 };
+  private windowHeight = 1;
   private free: Area | null = null;
 
   get shot(): Shot {
@@ -96,6 +100,14 @@ export class CameraRig {
 
   get aspect(): number {
     return this.screen.width / this.screen.height;
+  }
+
+  get unitsPerPixel(): number {
+    return (2 * Math.tan((CAMERA_FIELD * Math.PI) / 360) * this.current.distance) / this.windowHeight;
+  }
+
+  get size(): readonly [width: number, height: number] {
+    return [this.screen.width, this.screen.height];
   }
 
   get freeAspect(): number {
@@ -135,6 +147,7 @@ export class CameraRig {
   }
 
   private lookThrough({ left, top, width, height }: Area): void {
+    this.windowHeight = height;
     this.camera.aspect = width / height;
     this.camera.setViewOffset(width, height, -left, -top, this.screen.width, this.screen.height);
   }

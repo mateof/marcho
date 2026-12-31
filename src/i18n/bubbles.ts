@@ -2,6 +2,7 @@ import { fill } from './format';
 import { type Language, pageLanguage } from './languages';
 
 const gl = {
+  you: 'Ti',
   passDog: 'Pasa, can!',
   adviceSure: 'Por aí! Seguro!',
   adviceDoubt: 'Eu… diría que por aí',
@@ -30,6 +31,7 @@ const gl = {
 export type BubbleId = keyof typeof gl;
 
 const es: Record<BubbleId, string> = {
+  you: 'Tú',
   passDog: gl.passDog,
   adviceSure: '¡Por ahí! ¡Seguro!',
   adviceDoubt: 'Yo… diría que por ahí',
@@ -56,6 +58,7 @@ const es: Record<BubbleId, string> = {
 };
 
 const en: Record<BubbleId, string> = {
+  you: 'You',
   passDog: gl.passDog,
   adviceSure: 'That way! Definitely!',
   adviceDoubt: "I'd… say that way",

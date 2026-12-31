@@ -4,7 +4,6 @@ import { WALL, type WallPiece } from './wallLayout';
 const FALL_PER_SECOND = 7;
 const BODY_HALF_WIDTH = 0.6;
 const FEET_BEHIND = 0.25;
-const SHADE = WALL.height / Math.tan(CAMERA_TILT);
 const BUCKET = 4;
 
 export interface Standing {
@@ -13,12 +12,12 @@ export interface Standing {
   reach?: number;
 }
 
-export function hides({ x, z, shape, along }: WallPiece, body: Standing): boolean {
+export function hides({ x, z, shape, along }: WallPiece, body: Standing, tilt = CAMERA_TILT): boolean {
   const halfWidth = shape === 'run' && along === 'x' ? WALL.length / 2 : WALL.thickness / 2;
   const halfDepth = shape === 'run' && along === 'z' ? WALL.length / 2 : WALL.thickness / 2;
   if (Math.abs(body.x - x) >= halfWidth + BODY_HALF_WIDTH) return false;
   const front = z - halfDepth;
-  return body.z <= front + 0.01 && body.z + (body.reach ?? FEET_BEHIND) > front - SHADE;
+  return body.z <= front + 0.01 && body.z + (body.reach ?? FEET_BEHIND) > front - WALL.height / Math.tan(tilt);
 }
 
 export class WallLowering {
@@ -36,13 +35,13 @@ export class WallLowering {
     });
   }
 
-  update(bodies: readonly Standing[], delta: number): readonly number[] {
+  update(bodies: readonly Standing[], delta: number, tilt = CAMERA_TILT): readonly number[] {
     const wanted = new Set<number>();
     for (const body of bodies) {
       for (let row = -1; row <= 1; row++) {
         for (let column = -1; column <= 1; column++) {
           for (const index of this.buckets.get(this.keyOf(body.x + column * BUCKET, body.z + row * BUCKET)) ?? []) {
-            if (hides(this.pieces[index], body)) wanted.add(index);
+            if (hides(this.pieces[index], body, tilt)) wanted.add(index);
           }
         }
       }

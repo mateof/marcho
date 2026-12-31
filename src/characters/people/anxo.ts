@@ -27,8 +27,8 @@ export const anxo: Person = {
   head(sculpt) {
     new FaceSculptor(sculpt, FACE).head().nose(0xd67a58).mouths('gap');
     hairCap(sculpt, { color: HAIR, streak: STREAK, lift: 0.02, crown: 0.02, columns: 14, rows: 2, flare: (around) => Math.max(0, Math.abs(around) - 1.2) * 0.03, line: (around) => (Math.abs(around) > 1.2 ? -0.4 : 0.72) });
-    for (const [across, up, size] of [[-0.42, 0.66, 0.07], [-0.2, 0.74, 0.076], [0.04, 0.7, 0.08], [0.28, 0.74, 0.074], [0.48, 0.62, 0.066]]) {
-      const { x, y, z } = onHead(across, up, 0.026);
+    for (const [across, up, size] of [[-0.42, 0.55, 0.052], [-0.2, 0.61, 0.056], [0.04, 0.58, 0.06], [0.28, 0.61, 0.055], [0.48, 0.52, 0.05]]) {
+      const { x, y, z } = onHead(across, up, 0.012);
       sculpt.blob([x, y, z], [size, size * 0.8, size * 0.7], 5, 2, { bone: 'head', color: across > 0 ? HAIR : STREAK });
     }
     const chin = onHead(0, -0.86, 0.006, FACE);

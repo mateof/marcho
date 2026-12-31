@@ -2,29 +2,29 @@ import { letGo } from './dogs';
 import { lengthOf } from './math';
 import { centreX, centreZ } from './space';
 import { CHASER, WEAPON } from './tuning';
-import type { Level, MatchState } from './types';
+import type { Level, MatchState, PlayerState } from './types';
 
-const FRONT = 0.5;
+export function isWithinThrow(thrower: { x: number; z: number }, target: { x: number; z: number }): boolean {
+  return lengthOf(target.x - thrower.x, target.z - thrower.z) <= WEAPON.reach;
+}
 
-export function isInAim(
-  thrower: { x: number; z: number; facingX: number; facingZ: number },
-  target: { x: number; z: number },
-): boolean {
-  const toX = target.x - thrower.x;
-  const toZ = target.z - thrower.z;
-  const distance = lengthOf(toX, toZ);
-  if (distance > WEAPON.reach) return false;
-  return toX * thrower.facingX + toZ * thrower.facingZ >= distance * FRONT;
+function turnTowards(player: PlayerState, { x, z }: { x: number; z: number }): void {
+  const distance = lengthOf(x - player.x, z - player.z);
+  player.throwTicks = WEAPON.throwTicks;
+  if (distance === 0) return;
+  player.facingX = (x - player.x) / distance;
+  player.facingZ = (z - player.z) / distance;
 }
 
 export function useWeapon(state: MatchState, index: number): void {
   const player = state.players[index];
   const { chaser } = state;
-  if (!player.armed || chaser.mode === 'defeated' || !isInAim(player, chaser)) {
+  if (!player.armed || chaser.mode === 'defeated' || !isWithinThrow(player, chaser)) {
     state.events.push({ type: 'gesture', player: index });
     return;
   }
   if (chaser.mode === 'biting' && chaser.target !== null) letGo(state, chaser.target);
+  turnTowards(player, chaser);
   player.armed = false;
   player.carries = null;
   chaser.mode = 'defeated';
