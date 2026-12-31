@@ -7,13 +7,15 @@ import { CLIFF, groundOf } from '../../src/render/maze/ground';
 import { buildLedges, ledgeOf } from '../../src/render/maze/ledges';
 import { buildCrossings, channelOf, Water } from '../../src/render/maze/streams';
 import type { ShapeId } from '../../src/render/tricks/Props';
+import type { Building } from '../../src/render/maze/town';
 import { type Snapshot, WorldView } from '../../src/render/WorldView';
 import { isSolid } from '../../src/sim/maze/blocks';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { neighbour, SIDES, STEP_X, STEP_Z } from '../../src/sim/maze/grid';
 import { centreX, centreZ, nearestCell } from '../../src/sim/space';
+import { NO_TRICKS } from '../../src/sim/tricks';
 import { SLAP } from '../../src/sim/tricks/tables';
-import { MAZE, RELIEF } from '../../src/sim/tuning';
+import { MAZE, RELIEF, STREAM } from '../../src/sim/tuning';
 import type { Level, StreamKind } from '../../src/sim/types';
 import { stubCanvas } from '../support/blankCanvas';
 import { drawnProps } from '../support/drawnTricks';
@@ -273,4 +275,35 @@ describe('the pieces of the relief', () => {
     expect(max.y).toBeGreaterThan(top);
     expect(min.y).toBeCloseTo(top - RELIEF.dropLevels * RELIEF.levelHeight, 0);
   });
+});
+
+it.each([
+  { seed: 5, round: 0 },
+  { seed: 7, round: 3 },
+])('lowers in the race whatever hides a stream to jump in the maze $seed, and nothing in the overview', ({ seed, round }) => {
+  const level = generateLevel('normal', seed, round, 'redes');
+  stubCanvas();
+  const steps = WorldView.assemble({ level, entrants: SEATS.map((role) => ({ role })), atlas: new DataTexture(), speech: null });
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  const world = step.value;
+  const run = new MatchRun(level, { map: 'redes', difficulty: 'normal', seed, round, rules: NO_TRICKS, seats: SEATS.map((character) => ({ character, skill: 'easy' })) });
+  const { buildings, lowering } = world['walls'] as unknown as { buildings: readonly Building[]; lowering: { dips: Float32Array } };
+  const leaps = level.streams.filter(({ kind, axis }) => kind === 'leap' && axis === 'x').map(({ cell }) => ({ x: centreX(level.size, cell), z: centreZ(level.size, cell) }));
+  const inFront = [...buildings.keys()].filter((index) => {
+    const { x, z, width, depth } = buildings[index];
+    return leaps.some((leap) => Math.abs(x - leap.x) < width / 2 + STREAM.width / 2 && z > leap.z && z - depth / 2 < leap.z + MAZE.cell / 2);
+  });
+  expect(inFront.length).toBeGreaterThanOrEqual(leaps.length);
+  world.update(run.snapshot(), 1);
+  expect(Math.max(...lowering.dips)).toBe(0);
+  run.skipOverview();
+  while (run.state.tick < 5) {
+    run.advance(0.05);
+    world.update(run.snapshot(), 0.05);
+  }
+  expect(inFront.map((index) => lowering.dips[index])).toEqual(inFront.map(() => 1));
+  expect(lowering.dips.filter((dip) => dip > 0).length).toBeLessThan(buildings.length / 10);
+  world.dispose();
+  vi.unstubAllGlobals();
 });

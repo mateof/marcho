@@ -41,7 +41,7 @@ import { type Decal, Decals } from './maze/Decals';
 import { BEACONS_LIT_AT, exitPlace, Exits, UPRIGHT_ROOM } from './maze/Exits';
 import { Floor } from './maze/Floor';
 import { buildLandmarks } from './maze/landmarks';
-import { type GroundAt, groundOf, slopesOf } from './maze/ground';
+import { type GroundAt, groundOf } from './maze/ground';
 import { Gulls } from './maze/Gulls';
 import { ReliefView } from './maze/ReliefView';
 import { RideStage } from './maze/RideStage';
@@ -97,7 +97,6 @@ function decalsOf(level: Level, plaza: PlazaLook): Decal[] {
   const at = (cell: number): { x: number; z: number } => ({ x: centreX(size, cell), z: centreZ(size, cell) });
   const square = (side: number): { width: number; depth: number } => ({ width: side, depth: side });
   return [
-    ...slopesOf(level).map(({ x, z, turn }): Decal => ({ kind: 'uphill', x, z, turn, width: 1.15, depth: 1.15, color: PALETTE.cal, when: 'always' })),
     { kind: plaza.kind, x: 0, z: 0, ...square(plaza.side), color: plaza.color, when: 'always' },
     ...territory.cells.map((cell): Decal => ({ kind: 'stripes', ...at(cell), ...square(MAZE.cell), color: PALETTE.danger, when: 'overview' })),
     { kind: shownAs(map, chaser) === 'evaristo' ? 'suitcase' : 'paw', ...at(territory.den), ...square(3.1), color: PALETTE.cal, when: 'overview' },
@@ -129,6 +128,7 @@ export class WorldView {
   private readonly lambonas: Lambonas;
   private readonly relief: ReliefView | null;
   private readonly groundAt: GroundAt;
+  private readonly leaps: readonly Standing[];
   private readonly deepest: number;
   private readonly highest: number;
   private readonly exits: Exits;
@@ -184,6 +184,7 @@ export class WorldView {
     const groundAt = groundOf(level);
     this.groundAt = groundAt;
     this.vision = new Vision(groundAt);
+    this.leaps = level.streams.filter(({ kind }) => kind === 'leap').map(({ cell }) => ({ x: centreX(level.size, cell), z: centreZ(level.size, cell), reach: MAZE.cell / 2 }));
     this.deepest = Math.min(0, ...level.heights) * RELIEF.levelHeight;
     this.highest = Math.max(0, ...level.heights) * RELIEF.levelHeight;
     this.walls = this.look.town ? new TownView(layTown(level, this.look.town.coats), this.look.town, groundAt) : new WallView(walls, this.look.zones, groundAt);
@@ -307,6 +308,7 @@ export class WorldView {
     this.vision.look(this.rig.camera);
     this.hazards.isInked = isInked(state, 0);
     const bodies: Standing[] = [
+      ...this.leaps,
       ...places.filter(({ x, z }, index) => index === 0 || this.vision.sees(x, z)),
       ...(this.vision.sees(chaser.x, chaser.z) ? [{ x: chaser.x, z: chaser.z, reach: 0.6 }] : []),
       ...this.hazards.update(state, movers, this.seconds, delta, Math.min(1, Math.max(0, (journey.descent - STILL_FAR) / (GROWN_BY - STILL_FAR)))),
