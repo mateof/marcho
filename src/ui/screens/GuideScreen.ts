@@ -22,6 +22,7 @@ const STEP_TEXTS: Record<StepId, readonly [title: keyof Messages, text: keyof Me
   run: ['stepRun', 'stepRunText'],
   thread: ['stepThread', 'stepThreadText'],
   jump: ['stepJump', 'stepJumpText'],
+  gull: ['stepGull', 'stepGullText'],
   escape: ['stepEscape', 'stepEscapeText'],
 };
 

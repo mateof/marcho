@@ -159,7 +159,7 @@ export class GameAudio implements Instrument {
     return { context, effects, music, noise: noiseBuffer(context) };
   }
 
-  private playTone({ from, to = from, length, volume, type = 'triangle', delay = 0, pan = 0 }: ToneOptions, bus: 'effects' | 'music'): void {
+  private playTone({ from, to = from, length, volume, type = 'triangle', delay = 0, pan = 0, until }: ToneOptions, bus: 'effects' | 'music'): void {
     if (!this.graph || !this.isPlaying || volume <= QUIET) return;
     const { context } = this.graph;
     const start = context.currentTime + Math.max(0, delay);
@@ -174,6 +174,7 @@ export class GameAudio implements Instrument {
     oscillator.onended = () => gain.disconnect();
     oscillator.start(start);
     oscillator.stop(start + length + 0.02);
+    until?.addEventListener('abort', () => oscillator.stop(), { once: true });
   }
 
   private playHiss({ from, to, length, volume, q = 0.9, type = 'bandpass', delay = 0, pan = 0 }: HissOptions, bus: 'effects' | 'music'): void {

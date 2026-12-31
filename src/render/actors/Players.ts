@@ -6,9 +6,10 @@ import type { CharacterModel } from '../../characters/CharacterModel';
 import { TrinketModels } from '../../characters/TrinketModels';
 import type { Outfit } from '../../characters/wardrobe/pieces';
 import { heightOf } from '../../sim/player';
-import { PENALTY, PLAYER, TICK_RATE } from '../../sim/tuning';
+import { GULLS, PENALTY, PLAYER, TICK_RATE } from '../../sim/tuning';
 import type { Level, MatchState, PlayerState, SimEvent } from '../../sim/types';
 import { BODY_ROOM, type Vision } from '../core/Vision';
+import { Mess } from '../lambona/Mess';
 import { showTrinkets } from '../shadelessTrinkets';
 import { clipOfPlayer } from './playerClip';
 import { Tokens } from './Tokens';
@@ -34,6 +35,7 @@ export interface Place {
 interface Actor {
   role: RoleId;
   model: CharacterModel;
+  mess: Mess;
   animator: Animator<string>;
   trinkets: TrinketModels;
   heading: number;
@@ -80,7 +82,9 @@ export class Players {
       holder.scale.setScalar(PLAYER_SIZE);
       model.mesh.receiveShadow = true;
       this.group.add(holder);
-      return { role, model, clips, trinkets, animator: new Animator(model, clips, 'idle'), heading: 0, gesture: 0 };
+      const mess = new Mess(model);
+      const animator = new Animator({ show: (pose) => model.show(mess.posed(pose)) }, clips, 'idle');
+      return { role, model, mess, clips, trinkets, animator, heading: 0, gesture: 0 };
     });
     this.group.add(this.tokens.mesh);
   }
@@ -96,6 +100,7 @@ export class Players {
       const { sinkTicks, isPatched, heldBy } = player;
       const holder = actor.model.mesh.parent as Group;
       actor.gesture = Math.max(0, actor.gesture - delta);
+      actor.mess.update(player, delta);
       const isVisible = index === 0 || this.vision.sees(x, z, BODY_ROOM);
       holder.visible = isVisible;
       const clip = heldBy !== null && player.mode === 'running' ? 'idle' : clipOfPlayer(player, actor.gesture > 0);
@@ -108,7 +113,8 @@ export class Players {
       holder.position.set(x, height - Math.min(1, sinkTicks / 20) * SUNK, z);
       holder.rotation.y = actor.heading;
       if (actor.model.isPatched !== isPatched) actor.model.isPatched = isPatched;
-      actor.animator.update(delta * (CLIP_PACE[clip] ?? 1));
+      const isSlowed = clip === 'run' && player.stainTicks > 0;
+      actor.animator.update(delta * (isSlowed ? GULLS.stainedPace : (CLIP_PACE[clip] ?? 1)));
       const { loops, seconds } = actor.clips[clip];
       showTrinkets(actor.trinkets, trinketsOf(actor.role, clip, loops ? actor.animator.time % seconds : actor.animator.time));
     });
@@ -122,6 +128,10 @@ export class Players {
       })),
       PLAYER_SIZE * 0.62,
     );
+  }
+
+  messes(): (Mess | null)[] {
+    return this.actors.map(({ model, mess }) => (model.mesh.parent?.visible ? mess : null));
   }
 
   dispose(): void {

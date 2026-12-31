@@ -63,6 +63,24 @@ it('gives back every geometry, material and instance when the match ends', () =>
   expect(match.world.scene.children).toEqual([]);
 });
 
+it('gives everything back when it is restarted with a gull in the air and somebody stained', () => {
+  const match = build();
+  match.run.skipOverview();
+  play(match, 6);
+  const { state } = match.run;
+  Object.assign(state.gulls[0], { phase: 'falling', ticksLeft: 10, x: state.players[0].x, z: state.players[0].z });
+  state.players[1].stainTicks = 100;
+  play(match, 0.1);
+  match.world.react({ type: 'gullMisses', player: 0 });
+  play(match, 0.1);
+  const resources = resourcesOf(match.world.scene);
+  const freed = new Set<unknown>();
+  for (const item of resources) (item as Mesh['geometry']).addEventListener('dispose', () => freed.add(item));
+  match.world.dispose();
+  expect([...resources].filter((item) => !freed.has(item))).toEqual([]);
+  expect(match.world.scene.children).toEqual([]);
+});
+
 it.each(['porto', 'redes'] as const)('lights %s and paints its sea with its own look, not with that of another place', (map) => {
   const { light, sea } = lookOf(map);
   const seaMade = vi.spyOn(Sea.prototype, 'update');

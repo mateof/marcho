@@ -18,6 +18,16 @@ export function playPipes(instrument: Instrument, step: number): void {
   instrument.tone({ from: JIG[step % JIG.length], length: isStrong ? 0.19 : 0.14, volume: isStrong ? 0.13 : 0.09, type: 'sawtooth' });
 }
 
+const LAUGH = [[980, 620], [1080, 660], [1020, 600], [880, 520]] as const;
+
+export function playGullLaugh(instrument: Instrument, pan: number, delay = 0): void {
+  LAUGH.forEach(([from, to], index) => instrument.tone({ from, to, length: 0.13, volume: 0.17, type: 'sawtooth', delay: delay + index * 0.15, pan }));
+}
+
+export function playGullWhistle(instrument: Instrument, seconds: number, until: AbortSignal): void {
+  instrument.tone({ from: 1900, to: 480, length: seconds, volume: 0.15, type: 'sine', until });
+}
+
 const OWN_SOUNDS: Partial<Record<SimEvent['type'], Own>> = {
   jump: (instrument) => {
     instrument.tone({ from: 260, to: 620, length: 0.16, volume: 0.2 });
@@ -45,6 +55,16 @@ const OWN_SOUNDS: Partial<Record<SimEvent['type'], Own>> = {
   gesture: chime([494, 440], 0.09, 0.14),
   greet: chime([587, 784], 0.12, 0.2, 0.2),
   chaserDefeated: chime([392, 523, 659, 784], 0.09, 0.22, 0.32),
+  splat: (instrument) => {
+    instrument.tone({ from: 230, to: 70, length: 0.16, volume: 0.42, type: 'sine' });
+    instrument.hiss({ from: 1100, to: 260, length: 0.2, volume: 0.3 });
+    playGullLaugh(instrument, 0, 0.22);
+  },
+  gullMisses: (instrument) => {
+    instrument.tone({ from: 180, to: 70, length: 0.12, volume: 0.22, type: 'sine' });
+    instrument.tone({ from: 720, to: 360, length: 0.34, volume: 0.14, type: 'sawtooth', delay: 0.16 });
+  },
+  cleaned: (instrument) => [0, 0.14].forEach((delay) => instrument.hiss({ from: 700, to: 2400, length: 0.09, volume: 0.16, delay })),
   lookout: chime([440, 587, 740, 880], 0.12, 0.16, 0.5),
   bite: (instrument) => {
     instrument.tone({ from: 240, to: 110, length: 0.2, volume: 0.36, type: 'sawtooth' });

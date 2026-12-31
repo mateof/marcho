@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createBot, seatInputs } from '../../src/sim/ai/bots';
 import { observe } from '../../src/sim/ai/view';
 import { lengthOf } from '../../src/sim/math';
+import { stepGulls } from '../../src/sim/gulls';
 import { createMatch, skipOverview, stepMatch } from '../../src/sim/match';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { GULLS, LOOKOUT, MATCH, MAZE, PLAYER, TICK_RATE } from '../../src/sim/tuning';
@@ -75,6 +76,11 @@ describe('the calendar of the gulls', () => {
       ticks.slice(1).forEach((tick, index) => expect(Math.abs(tick - ticks[index] - 25 * TICK_RATE)).toBeLessThanOrEqual(2 * TICK_RATE));
       expect(passesOf(level)).toEqual(ticks);
     }
+  });
+
+  it('changes with the seed, so that nobody learns it by heart', () => {
+    const calendars = Array.from({ length: 20 }, (_, seed) => passesOf(generateLevel('normal', seed + 1, 0)).join());
+    expect(new Set(calendars).size).toBe(calendars.length);
   });
 
   it('has none in the first race of all on easy, and some from the second on', () => {
@@ -229,6 +235,31 @@ describe('a gull leaves in peace', () => {
     arena.run(STILL, 10);
     makeBusy(arena, arena.player);
     expect(arena.run(STILL, 1)).toContainEqual({ type: 'gullLeaves', player: 0 });
+  });
+
+  describe.each(['fixed', 'falling'] as const)('without hitting, once %s,', (phase) => {
+    it.each(busy)('whoever ends up %s under the shadow', (_, makeBusy) => {
+      const arena = arenaWith(null);
+      callGull(arena);
+      arena.run(STILL, GULLS.followTicks + 1 + (phase === 'falling' ? GULLS.fixedTicks.normal : 0));
+      expect(arena.state.gulls[0].phase).toBe(phase);
+      makeBusy(arena, arena.player);
+      const events = arena.run(STILL, landing('normal'));
+      expect(events).toContainEqual({ type: 'gullMisses', player: 0 });
+      expect(events.filter(({ type }) => type === 'splat')).toEqual([]);
+    });
+  });
+
+  it('whoever has a neighbour on the move two cells away or less', () => {
+    for (const [cells, isAttacked] of [[-2, false], [1, false], [2, false], [3, true]] as const) {
+      const { level, state, player } = arenaWith(null);
+      player.x += 4 * MAZE.cell;
+      state.movers = [{ hazard: 0, x: player.x + cells * MAZE.cell, z: player.z, facingX: 1, facingZ: 0, isActive: true }];
+      state.sky.passesLeft = 1;
+      state.sky.nextAt = state.tick;
+      stepGulls(level, state);
+      expect(state.events.some(({ type }) => type === 'gullWarns'), `${cells} cells`).toBe(isAttacked);
+    }
   });
 
   it('whoever is two cells or less from a hazard, or would be when it fell', () => {

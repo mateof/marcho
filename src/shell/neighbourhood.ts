@@ -3,10 +3,12 @@ import { shownAs } from '../render/maps';
 import { hazardPose, type HazardStage, hazardTick, isHazardCalm, mechanicOf } from '../sim/hazards';
 import { lengthOf } from '../sim/math';
 import { centreX, centreZ } from '../sim/space';
-import { DOGS, PIPER } from '../sim/tuning';
+import { DOGS, GULLS, PIPER, TICK_RATE } from '../sim/tuning';
 import type { Carried, Hazard, Level, MatchState, PlayerState } from '../sim/types';
 
 export type UseMeaning = 'shout' | 'greet' | 'playIt' | 'throw' | 'gesture';
+
+const BRAKING_TICKS = 0.35 * TICK_RATE + 8;
 
 export const SHOUTS_NEEDED = DOGS.shoutsToFree;
 
@@ -32,6 +34,11 @@ function isNear(level: Level, player: PlayerState, cell: number, reach: number):
 
 export function isHunting({ target, mode }: MatchState['chaser'], seat: number): boolean {
   return target === seat && ['warning', 'chasing', 'biting'].includes(mode);
+}
+
+export function isDodgedByBraking({ players: [player], gulls: [gull] }: MatchState): boolean {
+  const covered = lengthOf(player.vx, player.vz) * BRAKING_TICKS;
+  return lengthOf(gull.x - player.x, gull.z - player.z) - covered > GULLS.radius;
 }
 
 function canScareDogs(level: Level, { chaser }: MatchState, player: PlayerState): boolean {

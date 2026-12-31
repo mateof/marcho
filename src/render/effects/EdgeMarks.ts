@@ -6,7 +6,7 @@ import { PALETTE } from '../core/palette';
 export interface EdgeMark {
   x: number;
   z: number;
-  kind: 'exit' | 'chaser' | 'mover';
+  kind: 'exit' | 'chaser' | 'mover' | 'gull';
 }
 
 export interface Point {
@@ -23,8 +23,8 @@ const MOST = 8;
 const UNIT = 19;
 export const MARK_REACH = UNIT * 1.35;
 const SLIDE = 4;
-const KINDS = { exit: 0, chaser: 1, mover: 2 } as const;
-const COLOURS = { exit: PALETTE.maize, chaser: PALETTE.danger, mover: PALETTE.lilac } as const;
+const KINDS = { exit: 0, chaser: 1, mover: 2, gull: 3 } as const;
+const COLOURS = { exit: PALETTE.maize, chaser: PALETTE.danger, mover: PALETTE.lilac, gull: PALETTE.cal } as const;
 
 function pointAlong({ left, top, width, height }: Area, walked: number): Point {
   const around = (width + height) * 2;
@@ -98,6 +98,10 @@ varying vec3 vTint;
 flat varying float vKind;
 float fill(float edge) { return 1.0 - smoothstep(-fwidth(edge), fwidth(edge), edge); }
 float arrow(vec2 p) { return max(abs(p.x) * 0.86 + p.y * 0.5 - 0.62, -p.y - 0.28); }
+float wings(vec2 p) {
+  float along = abs(p.x) / 0.6;
+  return max((abs(p.y + 0.14 - 0.24 * sin(min(along, 1.0) * 3.0)) - 0.15 * sqrt(max(0.0, 1.0 - along))) * 0.7, abs(p.x) - 0.6);
+}
 void main() {
   float body = min(length(vSpot) - 0.72, arrow(vSpot - vec2(0.0, 0.62)));
   float alpha = fill(body - 0.14);
@@ -107,7 +111,9 @@ void main() {
     ? max(abs(vSign.x) - 0.3, abs(vSign.y) - 0.38)
     : vKind < 1.5
       ? min(max(abs(vSign.x) - 0.13 - vSign.y * 0.08, abs(vSign.y - 0.14) - 0.32), length(vSign + vec2(0.0, 0.4)) - 0.14)
-      : min(length(vSign - vec2(0.0, 0.06)) - 0.34, max(abs(vSign.x) - 0.42, abs(vSign.y + 0.28) - 0.1));
+      : vKind > 2.5
+        ? wings(vSign)
+        : min(length(vSign - vec2(0.0, 0.06)) - 0.34, max(abs(vSign.x) - 0.42, abs(vSign.y + 0.28) - 0.1));
   color = mix(color, ink, fill(sign));
   gl_FragColor = vec4(color, alpha);
   #include <tonemapping_fragment>

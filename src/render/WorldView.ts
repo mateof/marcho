@@ -3,7 +3,7 @@ import { createCharacterMaterial } from '../characters/characterMaterial';
 import { lengthOf } from '../sim/math';
 import { centreX, centreZ } from '../sim/space';
 import { LOOKOUT, MATCH, MAZE, RULES } from '../sim/tuning';
-import type { Level, MatchState, Mover, PackMember, SimEvent } from '../sim/types';
+import type { Gull, Level, MatchState, Mover, PackMember, SimEvent } from '../sim/types';
 import { Chaser } from './actors/Chaser';
 import { Helpers } from './actors/Helpers';
 import { type Entrant, type Place, placeOf, Players } from './actors/Players';
@@ -20,13 +20,16 @@ import { type EdgeMark, EdgeMarks } from './effects/EdgeMarks';
 import { GroundEffects } from './effects/GroundEffects';
 import { markPixels, OwnMark } from './effects/OwnMark';
 import { PaintTracks } from './effects/PaintTracks';
-import { CONFETTI, DUST, KNOCK, Particles, SPLASH, WOOL } from './effects/Particles';
+import { CONFETTI, CREAM, DUST, KNOCK, Particles, SPLASH, WOOL } from './effects/Particles';
 import { Pickups } from './effects/Pickups';
 import { Vignette } from './effects/Vignette';
 import { Cloakroom } from './hazards/Cloakroom';
 import { isOnTheRoad, MOVER_HEARD, poseOfHazard } from './hazards/clock';
 import { HazardStage } from './hazards/HazardStage';
 import { journeyAt, shotAt } from './journey';
+import { isAiming } from './lambona/flight';
+import { RING } from './lambona/FallMarks';
+import { Lambonas } from './lambona/Lambonas';
 import { lookOf, type MapLook, type PlazaLook, shownAs } from './maps';
 import { buildCoast } from './maze/coast';
 import { type Decal, Decals } from './maze/Decals';
@@ -67,6 +70,7 @@ export interface Snapshot {
   chaser: PackMember;
   pack: readonly PackMember[];
   movers: readonly Mover[];
+  gulls: readonly Gull[];
 }
 
 export interface WorldOptions {
@@ -109,6 +113,7 @@ export class WorldView {
   private readonly floor: Floor;
   private readonly sea: Sea;
   private readonly gulls: Gulls;
+  private readonly lambonas: Lambonas;
   private readonly exits: Exits;
   private readonly decals: Decals;
   private readonly guide: Decals;
@@ -160,6 +165,7 @@ export class WorldView {
     this.floor = new Floor(level, zones);
     this.sea = new Sea(half, sea);
     this.gulls = new Gulls(level, toy);
+    this.lambonas = new Lambonas(level, entrants.length, toy, this.vision);
     this.exits = new Exits(level);
     const coast = buildCoast(half, level.seed, zones).map((stretch) => new Mesh(this.owned.keep(stretch), toy));
     const landmarks = buildLandmarks(level, this.look, groundAt).map((stretch) => new Mesh(this.owned.keep(stretch), toy));
@@ -188,7 +194,7 @@ export class WorldView {
     this.strides = entrants.map(() => 0);
     this.veil = this.createVeil();
     this.scene.add(
-      ...coast, ...landmarks, this.sea.mesh, this.gulls.mesh, this.floor.mesh, this.walls.group, this.signpost.group, this.exits.group, this.decals.mesh, this.guide.mesh, this.hazards.group, this.threads.mesh,
+      ...coast, ...landmarks, this.sea.mesh, this.gulls.mesh, this.lambonas.group, this.floor.mesh, this.walls.group, this.signpost.group, this.exits.group, this.decals.mesh, this.guide.mesh, this.hazards.group, this.threads.mesh,
       this.players.group, this.chaser.group, this.helpers.group, this.pickups.group, this.particles.mesh, this.chatter.group, this.groundEffects.group, this.vignette.mesh, this.edges.mesh, this.veil,
     );
   }
@@ -229,13 +235,16 @@ export class WorldView {
     const snapshot = this.last;
     if (!snapshot) return;
     this.chatter.react(event, snapshot);
-    const { places, chaser } = snapshot;
+    const { places, chaser, gulls } = snapshot;
+    this.lambonas.react(event, gulls);
     const spot = (player: number, height = 0.1): { x: number; y: number; z: number } => ({ x: places[player].x, y: height, z: places[player].z });
     if (event.type === 'land') this.puff(event.player, 1.4);
     else if (event.type === 'stun' || event.type === 'shove') {
       this.particles.burst({ ...KNOCK, ...spot(event.player, 1.6) });
       if (event.player === 0) this.shake = SHAKE_SECONDS;
     } else if (event.type === 'reel') this.particles.burst({ ...WOOL, ...spot(event.player, 1), count: 12 });
+    else if (event.type === 'splat') this.particles.burst({ ...CREAM, ...spot(event.player, 2) });
+    else if (event.type === 'gullMisses') this.particles.burst({ ...CREAM, x: gulls[event.player].x, y: 0.2, z: gulls[event.player].z });
     else if (event.type === 'pickup' || event.type === 'loaf') this.particles.burst({ ...KNOCK, ...spot(event.player, 1.2), count: 6, speed: 1.6 });
     else if (event.type === 'finish') {
       const { x, z } = placeOf(snapshot.state.players[event.player], event.player);
@@ -251,7 +260,7 @@ export class WorldView {
   update(snapshot: Snapshot, delta: number): void {
     this.last = snapshot;
     this.seconds += delta;
-    const { state, tick, places, chaser, pack, movers } = snapshot;
+    const { state, tick, places, chaser, pack, movers, gulls } = snapshot;
     const journey = journeyAt(tick, this.isReduced);
     const isOverview = journey.descent <= 0;
     const me = places[0];
@@ -264,6 +273,7 @@ export class WorldView {
       ...(this.vision.sees(chaser.x, chaser.z) ? [{ x: chaser.x, z: chaser.z, reach: 0.6 }] : []),
       ...this.hazards.update(state, movers, this.seconds, delta, Math.min(1, Math.max(0, (journey.descent - STILL_FAR) / (GROWN_BY - STILL_FAR)))),
       ...this.helpers.update(state, this.seconds, delta),
+      ...gulls.filter(isAiming).map(({ x, z }) => ({ x, z, reach: RING })),
     ];
     if (this.ownMark) {
       this.ownMark.sprite.visible = tick < -MATCH.countdownTicks;
@@ -272,6 +282,8 @@ export class WorldView {
     this.signpost.group.visible = !isOverview;
     this.walls.update(isOverview ? [] : bodies, delta, { x: me.x, z: me.z, reach: this.rig.shot.distance < DETAIL_WITHIN ? DETAIL_REACH : -Infinity, camera: this.rig.camera, tilt: this.rig.shot.tilt });
     this.players.update(state, places, delta);
+    this.lambonas.isStill = this.isReduced;
+    this.lambonas.update(gulls, state, this.players.messes(), this.seconds);
     this.chaser.update(state, [chaser, ...pack], delta);
     this.threads.update(state, places);
     this.pickups.update(state, places, this.seconds, delta, isOverview);
@@ -359,7 +371,7 @@ export class WorldView {
     this.hasFarShadow = isFar;
   }
 
-  private marks({ state, chaser, movers, places: [me] }: Snapshot): EdgeMark[] {
+  private marks({ state, chaser, movers, gulls, places: [me] }: Snapshot): EdgeMark[] {
     const marks: EdgeMark[] = [];
     if (state.chaser.target === 0 && (state.chaser.mode === 'warning' || state.chaser.mode === 'chasing')) marks.push({ x: chaser.x, z: chaser.z, kind: 'chaser' });
     for (const mover of movers) {
@@ -367,6 +379,8 @@ export class WorldView {
       const isTraveller = this.level.hazards[hazard].track.length > 0;
       if (isTraveller && isOnTheRoad(mover, poseOfHazard(this.level, state, hazard)) && lengthOf(x - me.x, z - me.z) <= MOVER_HEARD) marks.push({ x, z, kind: 'mover' });
     }
+    const lambona = gulls[0].phase === 'following' ? this.lambonas.whereOwnIs() : null;
+    if (lambona) marks.push({ x: lambona.x, z: lambona.z, kind: 'gull' });
     if (state.tick >= BEACONS_LIT_AT) marks.push(...this.level.exits.map((exit): EdgeMark => ({ ...exitPlace(this.level, exit, 0), kind: 'exit' })));
     return marks.filter(({ x, z }) => !this.vision.sees(x, z));
   }
@@ -412,7 +426,7 @@ export class WorldView {
 
   dispose(): void {
     for (const part of [
-      this.walls, this.signpost, this.floor, this.sea, this.gulls, this.exits, this.decals, this.guide, this.hazards, this.players, this.threads, this.chaser, this.helpers, this.pickups, this.particles, this.chatter, this.groundEffects, this.vignette, this.edges, this.owned,
+      this.walls, this.signpost, this.floor, this.sea, this.gulls, this.lambonas, this.exits, this.decals, this.guide, this.hazards, this.players, this.threads, this.chaser, this.helpers, this.pickups, this.particles, this.chatter, this.groundEffects, this.vignette, this.edges, this.owned,
     ]) part.dispose();
     this.ownMark?.dispose();
     this.paintTracks?.dispose();

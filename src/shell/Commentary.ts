@@ -4,9 +4,10 @@ import type { Language } from '../i18n/languages';
 import { MESSAGES, type Messages } from '../i18n/messages';
 import { neighbourText } from '../i18n/neighbours';
 import { shownAs } from '../render/maps';
-import { MATCH, TICK_RATE } from '../sim/tuning';
+import { lengthOf } from '../sim/math';
+import { GULLS, MATCH, TICK_RATE } from '../sim/tuning';
 import type { Level, MatchState, SimEvent } from '../sim/types';
-import { kindOf } from './neighbourhood';
+import { isHunting, kindOf } from './neighbourhood';
 
 export type Tone = 'plain' | 'good' | 'alert';
 
@@ -15,6 +16,7 @@ export interface Notice {
   detail?: string;
   tone: Tone;
   isInBubble?: boolean;
+  yieldsToAlerts?: boolean;
 }
 
 const PLAYER = 0;
@@ -37,6 +39,10 @@ export class Commentary {
   hint(kind: string): Notice | null {
     const text = neighbourText(kind, this.language);
     return text && { text: text.hint, detail: text.name, tone: 'plain' };
+  }
+
+  gullWarning(): Notice {
+    return { text: this.messages.gullWarning, detail: this.messages.lambona, tone: 'alert' };
   }
 
   rivalNear({ hazards }: Level): Notice {
@@ -102,6 +108,10 @@ export class Commentary {
           isInBubble: true,
         };
       }
+      case 'splat':
+        return { text: messages.gullHit, detail: messages.lambona, tone: 'alert' };
+      case 'gullMisses':
+        return this.isCloseShave(state) ? { text: messages.gullMissed, detail: messages.lambona, tone: 'good', yieldsToAlerts: true } : null;
       case 'lookout':
         return { text: messages.lookout, tone: 'good' };
       case 'finish':
@@ -110,6 +120,11 @@ export class Commentary {
       default:
         return null;
     }
+  }
+
+  private isCloseShave({ players: [player], gulls: [gull], chaser }: MatchState): boolean {
+    if (player.mode !== 'running' || isHunting(chaser, PLAYER)) return false;
+    return lengthOf(player.x - gull.x, player.z - gull.z) < GULLS.radius * 2;
   }
 
   private readRival(event: Extract<SimEvent, { player: number }>, state: MatchState): Notice | null {

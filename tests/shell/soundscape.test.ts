@@ -5,7 +5,8 @@ import { Soundscape } from '../../src/shell/Soundscape';
 import { HAZARD_VARIANTS } from '../../src/sim/hazards';
 import { createMatch } from '../../src/sim/match';
 import { generateLevel } from '../../src/sim/maze/generate';
-import { PIPER } from '../../src/sim/tuning';
+import { landsAfter } from '../../src/sim/gulls';
+import { PIPER, TICK_RATE } from '../../src/sim/tuning';
 import type { Hazard, Level, MatchState } from '../../src/sim/types';
 import { installFakeAudio } from '../support/fakeAudio';
 
@@ -72,6 +73,62 @@ describe('Soundscape', () => {
     state.tick = 700;
     sound.follow(state, level);
     expect(heard).not.toHaveBeenCalled();
+  });
+
+  it('laughs from the side the gull comes from, once each pass, and whistles until it lands', () => {
+    const { level, state } = comingFrom(90);
+    const audio = new GameAudio();
+    const tone = vi.spyOn(audio, 'tone');
+    sound = new Soundscape(audio);
+    sound.begin();
+    const pans = [2, 1].map((passesLeft) => {
+      state.sky.passesLeft = passesLeft;
+      state.gulls[0].phase = 'following';
+      tone.mockClear();
+      sound.follow(state, level);
+      const calls = tone.mock.calls.length;
+      expect(calls).toBeGreaterThan(0);
+      sound.follow(state, level);
+      expect(tone).toHaveBeenCalledTimes(calls);
+      state.gulls[0].phase = 'away';
+      sound.follow(state, level);
+      return tone.mock.calls[0][0].pan ?? 0;
+    });
+    expect(Math.sign(pans[0])).toBe(-Math.sign(pans[1]));
+    tone.mockClear();
+    sound.hear({ type: 'gullFixes', player: 1 }, level);
+    expect(tone).not.toHaveBeenCalled();
+    sound.hear({ type: 'gullFixes', player: 0 }, level);
+    const [{ from, to = from, length }] = tone.mock.calls[0];
+    expect(to).toBeLessThan(from);
+    expect(length).toBeCloseTo(landsAfter(level) / TICK_RATE);
+  });
+
+  it('laughs again in the race that starts with the gull of the last one still coming', () => {
+    const { level, state } = comingFrom(90);
+    const audio = new GameAudio();
+    const tone = vi.spyOn(audio, 'tone');
+    sound = new Soundscape(audio);
+    sound.begin();
+    state.gulls[0].phase = 'following';
+    sound.follow(state, level);
+    tone.mockClear();
+    sound.begin();
+    sound.follow(state, level);
+    expect(tone).toHaveBeenCalled();
+  });
+
+  it('stops whistling when its own gull gives up, and not when that of a rival does', () => {
+    const { level } = comingFrom(90);
+    const audio = new GameAudio();
+    const tone = vi.spyOn(audio, 'tone');
+    sound = new Soundscape(audio);
+    sound.hear({ type: 'gullFixes', player: 0 }, level);
+    const { until } = tone.mock.calls[0][0];
+    sound.hear({ type: 'gullLeaves', player: 1 }, level);
+    expect(until?.aborted).toBe(false);
+    sound.hear({ type: 'gullLeaves', player: 0 }, level);
+    expect(until?.aborted).toBe(true);
   });
 
   it('plays the bagpipes note by note, so that they stop with the race', () => {
