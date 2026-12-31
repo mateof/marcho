@@ -4,12 +4,19 @@ import { areaOf } from '../../src/render/CameraRig';
 import { EdgeMarks, MARK_REACH } from '../../src/render/effects/EdgeMarks';
 import { Particles, WOOL } from '../../src/render/effects/Particles';
 import { Vignette } from '../../src/render/effects/Vignette';
+import { lookOf } from '../../src/render/maps';
+import { Sea } from '../../src/render/maze/Sea';
 import { groundInRace, WorldView } from '../../src/render/WorldView';
 import { MATCH } from '../../src/sim/tuning';
 import { MatchRun } from '../../src/game/MatchRun';
 import { generateLevel } from '../../src/sim/maze/generate';
 import type { SimEvent } from '../../src/sim/types';
 import { stubCanvas } from '../support/blankCanvas';
+
+vi.mock('../../src/render/maps', async (original) => {
+  const { TRIALS, withTrialLooks } = await import('../support/trialMaps');
+  return withTrialLooks(await original<typeof import('../../src/render/maps')>(), TRIALS);
+});
 
 beforeEach(stubCanvas);
 afterEach(() => vi.unstubAllGlobals());
@@ -54,6 +61,19 @@ it('gives back every geometry, material and instance when the match ends', () =>
   const forgotten = [...resources].filter((item) => !freed.has(item));
   expect(forgotten.map((item) => `${item.type} ${'name' in item ? item.name : ''}`)).toEqual([]);
   expect(match.world.scene.children).toEqual([]);
+});
+
+it.each(['porto', 'redes'] as const)('lights %s and paints its sea with its own look, not with that of another place', (map) => {
+  const { light, sea } = lookOf(map);
+  const seaMade = vi.spyOn(Sea.prototype, 'update');
+  const match = build({ map });
+  play(match, 0.1);
+  const sun = match.world.scene.children.find((child) => child instanceof DirectionalLight)!;
+  const { mesh } = seaMade.mock.contexts[0] as Sea;
+  expect(sun.color.getHex()).toBe(light.sun);
+  expect(mesh.material.uniforms.deep.value.getHex()).toBe(sea.deep);
+  match.world.dispose();
+  seaMade.mockRestore();
 });
 
 it('hides the rivals that are out of sight and leaves their thread', () => {

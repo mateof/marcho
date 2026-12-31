@@ -1,8 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { levelFor, MatchRun } from '../../src/game/MatchRun';
 import type { MatchSetup } from '../../src/game/contract';
 import { fingerprint } from '../../src/sim/fingerprint';
 import { MATCH } from '../../src/sim/tuning';
+
+vi.mock('../../src/sim/maps', async (original) => {
+  const { TRIALS, withTrialRules } = await import('../support/trialMaps');
+  return withTrialRules(await original<typeof import('../../src/sim/maps')>(), TRIALS);
+});
 
 const setup: MatchSetup = {
   map: 'porto',
@@ -17,6 +22,12 @@ describe('a match in motion', () => {
   it('brings the neighbours of its round', () => {
     const chasers = [0, 1].map((round) => levelFor({ ...setup, round }).chaser);
     expect(chasers).toEqual(['xabaril', 'cans']);
+  });
+
+  it('plays on the map that was chosen, with its own rules', () => {
+    const [porto, redes] = (['porto', 'redes'] as const).map((map) => levelFor({ ...setup, map }));
+    expect([porto.map, redes.map]).toEqual(['porto', 'redes']);
+    expect([porto.chaser, redes.chaser]).toEqual(['cans', 'xabaril']);
   });
 
   it('plays the same race whatever the frame rate', () => {

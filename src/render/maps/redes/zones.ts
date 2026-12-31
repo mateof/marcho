@@ -14,7 +14,7 @@ const beached = (color: number, turn: number): Landmark => landmark(3.8, 5.6, (s
 
 const cores: ZoneLook = {
   place: 'cores',
-  tones: { wall: 0xa0462a, floor: 0xf8ebd3 },
+  tones: { wall: 0xa0462a },
   floor: { joints: 0xf8ebd3, paint: pressedSand },
   shore: [[0, 0, 0xe6d2ac], [1.4, 0, 0xeddab6], [5, 0, 0xead6b0], [9.2, 0, 0xdcc6a0], [9.5, 0.02, 0xb3a9b4], [9.7, -2, 0x6d6478]],
   isWild: false,
@@ -31,7 +31,7 @@ const cores: ZoneLook = {
 
 const beiramar: ZoneLook = {
   place: 'beiramar',
-  tones: { wall: 0x744d49, floor: 0xd9e8e5 },
+  tones: { wall: 0x744d49 },
   floor: { joints: 0xb9cfcb, paint: wetSlabs },
   shore: [[0, 0, 0xc6d8d4], [1.4, 0, 0xd2e2de], [4.6, -0.05, 0xe6dcc0], [8, -0.4, 0xdccda6], [10.6, -0.85, 0xb7a988], [13.5, -2, 0x4f8f90]],
   isWild: true,
@@ -49,7 +49,7 @@ const beiramar: ZoneLook = {
 
 const praza: ZoneLook = {
   place: 'praza',
-  tones: { wall: 0x8f4a3a, floor: 0xf5e8e4 },
+  tones: { wall: 0x8f4a3a },
   floor: { joints: 0xdcc8c4, paint: squareTiles },
   shore: [[0, 0, 0xe0cdc8], [1.4, 0, 0xecdad4], [5, 0, 0xe8d5cf], [9.2, 0, 0xdbc6c0], [9.5, 0.02, 0xb3a9b4], [9.7, -2, 0x6d6478]],
   isWild: false,
@@ -66,7 +66,7 @@ const praza: ZoneLook = {
 
 const hortas: ZoneLook = {
   place: 'hortas',
-  tones: { wall: 0x6b6034, floor: 0xe6e6bc },
+  tones: { wall: 0x6b6034 },
   floor: { joints: 0xe6e6bc, paint: troddenGrass },
   shore: [[0, 0, 0xcfd096], [1.4, 0, 0xb0c07c], [5, 0.05, 0x98b06c], [9, -0.1, 0x86a062], [10.6, -0.7, 0x8a7f66], [12.5, -2, 0x4f6a62]],
   isWild: true,

@@ -19,12 +19,15 @@ const TRIAL_WALLS = [0x2f6f8f, 0x8a3f5c, 0x56684a, 0x7a4b2a, 0x3f4f9a, 0x5b4460]
 
 function trialLook(map: MapId): MapLook {
   const order = MAP_IDS.indexOf(map);
-  const [first, ...others] = porto.zones;
+  const [first, second, third, fourth] = porto.zones;
+  const wall = TRIAL_WALLS[order - 1];
   return {
     ...porto,
     miniature: `<path d="M8 56V28l24-18 24 18v28z" fill="hsl(${order * 51} 70% 60%)"/>`,
     postcard: `trial-${map}.webp`,
-    zones: [{ ...first, tones: { ...first.tones, wall: TRIAL_WALLS[order - 1] } }, ...others],
+    light: { ...porto.light, sun: wall },
+    sea: { ...porto.sea, deep: wall },
+    zones: [{ ...second, tones: { wall } }, third, fourth, first],
   };
 }
 

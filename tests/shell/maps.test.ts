@@ -2,6 +2,8 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { LANGUAGES } from '../../src/i18n/languages';
 import { mapText } from '../../src/i18n/maps';
 import { Shell } from '../../src/shell/Shell';
+import { neighbourName } from '../../src/i18n/neighbours';
+import { castFor } from '../../src/sim/cast';
 import { fingerprint } from '../../src/sim/fingerprint';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { MAP_IDS, type MapId } from '../../src/sim/types';
@@ -121,6 +123,26 @@ it('races on the chosen map, keeps its time apart and stays there for the rematc
   expect(view.setups.map(({ map }) => map)).toEqual(['corme', 'corme']);
 });
 
+it('introduces while it loads the neighbours of the chosen map', () => {
+  open({ settings: { map: 'redes' } });
+  find('.home .primary').click();
+  const [{ difficulty, round }] = view.setups;
+  const [own, others] = (['redes', 'porto'] as const).map((map) => castFor(difficulty, round, map).map((id) => neighbourName(id, 'gl')));
+  expect(own).not.toEqual(others);
+  expect(overlay.querySelectorAll('.loading .cast li').map(({ textContent }) => textContent)).toEqual(own);
+});
+
+it('moves the strip until the chosen map is in the middle', () => {
+  overlay.querySelectorAll('.card')[1].click();
+  const row = overlay.querySelector('.maps .choice-row')!;
+  Object.assign(row, { clientWidth: 200, scrollLeft: 0 });
+  cards().forEach((card, index) => Object.assign(card.closest('label')!, { offsetLeft: index * 80, offsetWidth: 72 }));
+  choose('redes');
+  expect(row.scrollLeft + 100).toBe(6 * 80 + 36);
+  choose('coruna');
+  expect(row.scrollLeft + 100).toBe(2 * 80 + 36);
+});
+
 it('goes from the results to the strip of maps, and from there to the card of the race', async () => {
   find('.home .primary').click();
   await race(1800);
@@ -204,6 +226,28 @@ it('shows the drawing of the map when its postcard cannot load', () => {
   expect(postcard.children.map(({ tag }) => tag)).toEqual(['svg', 'img']);
   postcard.children[1].dispatchEvent(new Event('error'));
   expect(postcard.children.map(({ tag }) => tag)).toEqual(['svg']);
+});
+
+it('asks again for a postcard that failed when the screen opens, but not every time that something changes', () => {
+  const openRace = (): void => overlay.querySelectorAll('.card')[1].click();
+  const tags = (screen: string): string[] => find(`${screen} .postcard`).children.map(({ tag }) => tag);
+  const failIn = (screen: string): void => void find(`${screen} .postcard`).children[1].dispatchEvent(new Event('error'));
+  openRace();
+  failIn('.race');
+  overlay.querySelectorAll('input[name="difficulty"]')[2].click();
+  expect(tags('.race')).toEqual(['svg']);
+  send(page.window, 'keydown', { code: 'Escape' });
+  openRace();
+  expect(tags('.race')).toEqual(['svg', 'img']);
+  const [, picture] = find('.race .postcard').children;
+  send(page.window, 'keydown', { code: 'Escape' });
+  openRace();
+  expect(find('.race .postcard').children[1]).toBe(picture);
+  find('.race .primary').click();
+  failIn('.loading');
+  send(page.window, 'keydown', { code: 'Escape' });
+  find('.home .primary').click();
+  expect(tags('.loading')).toEqual(['svg', 'img']);
 });
 
 it.each(LANGUAGES)('writes a line for each map in %s and leaves the nicknames in Galician', (language) => {

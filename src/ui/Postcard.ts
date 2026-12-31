@@ -13,10 +13,16 @@ export function miniatureOf(map: MapChoice): SVGSVGElement {
 export class Postcard {
   readonly root = element('div', { class: 'postcard', 'aria-hidden': 'true' });
   private shown: MapChoice | null = null;
+  private hasFailed = false;
+
+  forgetFailure(): void {
+    if (this.hasFailed) this.shown = null;
+  }
 
   show(map: MapChoice): void {
     if (map === this.shown) return;
     this.shown = map;
+    this.hasFailed = false;
     if (map === 'random') {
       this.root.style.removeProperty('--ground');
       this.root.replaceChildren(miniatureOf(map));
@@ -24,7 +30,10 @@ export class Postcard {
     }
     const { postcard, zones } = lookOf(map);
     const picture = element('img', { alt: '', src: postcard });
-    picture.addEventListener('error', () => picture.remove());
+    picture.addEventListener('error', () => {
+      picture.remove();
+      this.hasFailed = true;
+    });
     this.root.style.setProperty('--ground', `#${zones[0].tones.wall.toString(16).padStart(6, '0')}`);
     this.root.replaceChildren(miniatureOf(map), picture);
   }

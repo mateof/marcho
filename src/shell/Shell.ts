@@ -298,6 +298,7 @@ export class Shell {
     const opener = document.activeElement;
     if (opener instanceof HTMLElement) this.openers.set(id, opener);
     this.stack.push(id);
+    if (id === 'race') this.race.retryPostcard();
     this.show();
   }
 

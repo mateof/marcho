@@ -1,5 +1,5 @@
 import { readdirSync } from 'node:fs';
-import { DataTexture } from 'three';
+import { DataTexture, DirectionalLight } from 'three';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { CHASER_CALLS, KIND_WARNINGS } from '../../src/audio/kindSounds';
 import { clipsOf } from '../../src/characters/cast';
@@ -61,10 +61,15 @@ it.each(DRAWN_MAPS)('names the four zones of %s in every language and never repe
   for (const language of LANGUAGES) for (const place of places) expect(PLACES[language][place], place).toBeTruthy();
 });
 
+it('keeps the four zones of Porto in their order, because the seed counts on it', () => {
+  expect(lookOf('porto').zones.map(({ place }) => place)).toEqual(['corredoira', 'praia', 'peirao', 'praza']);
+});
+
 it.each(DRAWN_MAPS)('builds the world of %s from its own look', (map) => {
   const steps = WorldView.assemble({ level: generateLevel('easy', 3, 0, map), entrants: [{ role: 'maruxa' }], atlas: new DataTexture(), speech: null });
   let step = steps.next();
   while (!step.done) step = steps.next();
-  expect(step.value.scene.children.length).toBeGreaterThan(20);
+  const sun = step.value.scene.children.find((child) => child instanceof DirectionalLight)!;
+  expect(sun.color.getHex()).toBe(lookOf(map).light.sun);
   step.value.dispose();
 });

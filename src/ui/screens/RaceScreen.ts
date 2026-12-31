@@ -79,6 +79,10 @@ export class RaceScreen {
     this.rivals.set(rivals);
   }
 
+  retryPostcard(): void {
+    this.postcard.forgetFailure();
+  }
+
   focusMap(): void {
     this.strip?.focus();
   }
