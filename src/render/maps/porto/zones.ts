@@ -19,7 +19,7 @@ const hoist = (side: number): Landmark => ({ width: 6.4, out: 5, build: (shape, 
 
 const corredoira: ZoneLook = {
   place: 'corredoira',
-  tones: { wall: 0x56684a, floor: 0xd9c79a },
+  tones: { wall: 0x56684a },
   walls: { near: { run: corredoiraRun, post: corredoiraPost }, far: distant.corredoira },
   floor: { joints: 0xd9c79a, paint: earth },
   shore: [[0, 0, 0xcdb988], [1.4, 0, 0x9aa86a], [5, 0.05, 0x8a9e5c], [9, -0.1, 0x7a8f55], [10.6, -0.7, 0x77705a], [12.5, -2, 0x4f5a5a]],
@@ -38,7 +38,7 @@ const corredoira: ZoneLook = {
 
 const praia: ZoneLook = {
   place: 'praia',
-  tones: { wall: 0x0e5c6b, floor: 0xe0b27a },
+  tones: { wall: 0x0e5c6b },
   walls: { near: { run: praiaRun, post: praiaPost }, far: distant.praia },
   floor: { joints: 0xe0b27a, paint: sand },
   shore: [[0, 0, 0xe0b27a], [1.4, 0, 0xe4b983], [5, -0.05, 0xeac592], [9, -0.4, 0xe3bb87], [11.6, -0.85, 0xc39d72], [14.5, -2, 0x3f8f96]],
@@ -49,7 +49,7 @@ const praia: ZoneLook = {
 
 const peirao: ZoneLook = {
   place: 'peirao',
-  tones: { wall: 0x2f6f8f, floor: 0xdcebea },
+  tones: { wall: 0x2f6f8f },
   walls: { near: { run: peiraoRun, post: peiraoPost }, far: distant.peirao },
   floor: { joints: 0xb7ccd0, paint: slabs },
   shore: [[0, 0, 0xc9dbdb], [1.4, 0, 0xd3e2e1], [5, 0, 0xc6d8d8], [9.4, 0, 0xb4c9cd], [9.6, 0.02, 0x8397a5], [9.7, -2, 0x43586b]],
@@ -67,7 +67,7 @@ const peirao: ZoneLook = {
 
 const praza: ZoneLook = {
   place: 'praza',
-  tones: { wall: 0x8a3f5c, floor: 0xebdcc8 },
+  tones: { wall: 0x8a3f5c },
   walls: { near: { run: prazaRun, post: prazaPost }, far: distant.praza },
   floor: { joints: 0xd2bba2, paint: cobbles },
   shore: [[0, 0, 0xdcc7b0], [1.4, 0, 0xe8d6c0], [5, 0, 0xe3cfb8], [9.4, 0, 0xd8c1aa], [9.6, 0.02, 0xb58a83], [9.7, -2, 0x5b4460]],

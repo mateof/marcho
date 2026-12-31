@@ -8,7 +8,7 @@ import { ZONES_PER_MAP, zoneOnSide } from '../../src/render/maze/zones';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { PLAYABLE_MAPS } from '../../src/sim/maps';
 import { DIFFICULTIES } from '../../src/sim/types';
-import { type BufferGeometry, Color, InstancedMesh, PerspectiveCamera } from 'three';
+import { type BufferGeometry, Color, InstancedMesh, PerspectiveCamera, Triangle } from 'three';
 
 const wall = (z: number, along: 'x' | 'z' = 'x'): WallPiece => ({ x: 0, z, shape: 'run', along, zone: 3, variant: 0 });
 const EVERY_ZONE = PLAYABLE_MAPS.flatMap((map) => lookOf(map).zones.map((zone) => [`${zone.place} of ${map}`, zone] as const));
@@ -16,6 +16,20 @@ const luminance = (color: number): number => {
   const { r, g, b } = new Color(color);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
+
+function paintOf(geometry: BufferGeometry): number {
+  const solid = geometry.index ? geometry.toNonIndexed() : geometry;
+  const [places, colours] = [solid.getAttribute('position'), solid.getAttribute('color')];
+  const face = new Triangle();
+  let [area, light] = [0, 0];
+  for (let start = 0; start < places.count; start += 3) {
+    face.setFromAttributeAndIndices(places, start, start + 1, start + 2);
+    const size = face.getArea();
+    area += size;
+    for (const corner of [0, 1, 2]) light += (size / 3) * (0.2126 * colours.getX(start + corner) + 0.7152 * colours.getY(start + corner) + 0.0722 * colours.getZ(start + corner));
+  }
+  return light / area;
+}
 
 describe.each(DIFFICULTIES)('the walls of a level on %s', (difficulty) => {
   const pieces = layWalls(generateLevel(difficulty, 5));
@@ -107,7 +121,10 @@ it('gives each side its own zone whatever the seed', () => {
   }
 });
 
-it.each(EVERY_ZONE)('keeps the walls of %s three times darker than its floor', (_, { tones: { wall: dark, floor } }) => {
-  expect((luminance(floor) + 0.05) / (luminance(dark) + 0.05)).toBeGreaterThanOrEqual(3);
+it.each(EVERY_ZONE)('keeps the walls of %s three times darker than the paint of its floor', (_, { walls, floor }) => {
+  for (const variant of [0, 1, 2]) {
+    const dark = paintOf(walls.near.run(variant));
+    expect((luminance(floor.joints) + 0.05) / (dark + 0.05)).toBeGreaterThanOrEqual(3);
+  }
   expect(WALL.height).toBeGreaterThan(1);
 });

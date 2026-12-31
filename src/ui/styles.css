@@ -855,6 +855,7 @@ button {
 
 .maps input:checked + span .map-picture {
   border-color: var(--ink);
+  color: var(--ink);
   background: var(--corn);
   outline: 2px solid var(--corn);
 }

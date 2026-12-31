@@ -51,6 +51,7 @@ export class LoadingScreen {
   begin(map: MapId, cast: readonly string[], showPortrait: (image: HTMLImageElement, id: string) => void): void {
     this.hasFailed = false;
     this.map = map;
+    this.postcard.forgetFailure();
     this.postcard.show(map);
     this.tipIndex = (this.tipIndex + 1) % TIPS.length;
     this.guests = cast.map((id) => ({ id, name: element('span') }));

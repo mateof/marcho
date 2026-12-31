@@ -21,7 +21,7 @@ type ShoreRing = readonly [out: number, y: number, color: number];
 
 export interface ZoneLook {
   place: Place;
-  tones: { wall: number; floor: number };
+  tones: { wall: number };
   walls: { near: WallShapes; far: WallShapes };
   floor: { joints: number; paint(pen: Pen, chance: Chance): void };
   shore: readonly [ShoreRing, ShoreRing, ShoreRing, ShoreRing, ShoreRing, ShoreRing];
