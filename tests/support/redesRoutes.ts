@@ -5,7 +5,7 @@ import { generateLevel } from '../../src/sim/maze/generate';
 import { spreadOf } from '../../src/sim/maze/placeHazards';
 import type { Difficulty, Level } from '../../src/sim/types';
 
-const WALKED_LEVELS = 40;
+const WALKED_LEVELS = 80;
 const CASTS = ROUND_CYCLE / 2;
 const TURNS = Array.from({ length: CASTS }, (_, turn) => turn);
 const MOST_SPREAD: Partial<Record<Difficulty, number>> = { normal: 0.12, hard: 0.15 };
