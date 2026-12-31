@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mazes</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./mazes.css" />
+  </head>
+  <body>
+    <canvas id="map" aria-label="Map of the maze"></canvas>
+    <aside>
+      <form id="controls">
+        <label>Difficulty
+          <select id="difficulty">
+            <option>easy</option>
+            <option selected>normal</option>
+            <option>hard</option>
+          </select>
+        </label>
+        <label>Seed <input id="seed" type="number" min="1" step="1" value="1" /></label>
+        <button type="button" id="previous">Previous</button>
+        <button type="button" id="next">Next</button>
+        <button type="button" id="broken">Next broken</button>
+        <label class="wide">Tick <output id="tick"></output><input id="time" type="range" /></label>
+        <button type="button" id="play">Play</button>
+        <label>Speed
+          <select id="speed">
+            <option value="1">1x</option>
+            <option value="4">4x</option>
+            <option value="16">16x</option>
+          </select>
+        </label>
+        <button type="button" id="finish">Run to the end</button>
+      </form>
+      <p id="problems" role="status"></p>
+      <table>
+        <caption>Routes</caption>
+        <thead><tr><th>Route</th><th>Cells</th><th>Hazards</th><th>Easy, s</th><th>Normal, s</th><th>Hard, s</th></tr></thead>
+        <tbody id="routes"></tbody>
+      </table>
+      <table>
+        <caption>Rivals</caption>
+        <thead><tr><th>Skill</th><th>State</th><th>Time, s</th><th>Exit</th><th>Setbacks</th></tr></thead>
+        <tbody id="rivals"></tbody>
+      </table>
+      <dl>
+        <dt>Maze</dt><dd id="levelHash"></dd>
+        <dt>Race</dt><dd id="raceHash"></dd>
+      </dl>
+      <ul id="legend"></ul>
+    </aside>
+    <script type="module" src="./mazes.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { createBot, seatInputs } from '../../src/sim/ai/bots';
+import { fingerprint } from '../../src/sim/fingerprint';
+import { createMatch, phaseOf, skipOverview, standingsOf, stepMatch } from '../../src/sim/match';
+import { generateLevel } from '../../src/sim/maze/generate';
+import { MATCH, PLAYER, RULES } from '../../src/sim/tuning';
+import type { MatchState } from '../../src/sim/types';
+import { arenaWith, EASTWARDS, startAt, STILL } from '../support/arena';
+
+describe('the start', () => {
+  it('shows the whole maze, drops, counts down and only then listens to the players', () => {
+    const level = generateLevel('normal', 1);
+    const state = createMatch(level, { players: 1 });
+    const { x } = state.players[0];
+    const phases = new Map<string, number>();
+    while (phaseOf(state) !== 'race') {
+      phases.set(phaseOf(state), (phases.get(phaseOf(state)) ?? 0) + 1);
+      stepMatch(level, state, [EASTWARDS]);
+    }
+    expect([...phases]).toEqual([
+      ['overview', RULES.normal.overviewTicks],
+      ['descent', MATCH.descentTicks],
+      ['countdown', MATCH.countdownTicks],
+    ]);
+    expect(state.events).toEqual([{ type: 'go' }]);
+    expect(state.players[0].x - x).toBeLessThan(PLAYER.speed);
+  });
+
+  it('already has the chestnuts in place while the whole maze is on show', () => {
+    const { tick, weapons } = createMatch(generateLevel('normal', 1), { players: 1 });
+    expect(weapons.every(({ readyAt }) => readyAt <= tick)).toBe(true);
+  });
+
+  it('can skip the overview but not the countdown', () => {
+    const state = createMatch(generateLevel('normal', 1), { players: 1 });
+    skipOverview(state);
+    expect(phaseOf(state)).toBe('descent');
+  });
+
+  it('gives each player another spot of the ring in the next round, all as far from the centre', () => {
+    const level = generateLevel('normal', 1);
+    const spots = [0, 1, 2, 3].map((round) => createMatch(level, { players: 4, round }).players);
+    expect(new Set(spots.map(([first]) => `${first.x},${first.z}`)).size).toBe(4);
+    for (const { x, z } of spots.flat()) expect(Math.abs(x) + Math.abs(z)).toBeCloseTo(PLAYER.startRing);
+  });
+});
+
+describe('the end', () => {
+  it('gives the others 20 seconds once somebody is out', () => {
+    const level = arenaWith(null).level;
+    const state = startAt(level, 2);
+    let finishedAt = 0;
+    while (!state.over) {
+      stepMatch(level, state, [EASTWARDS, STILL]);
+      if (state.events.some(({ type }) => type === 'finish')) finishedAt = state.tick;
+    }
+    expect(state.tick - finishedAt).toBe(MATCH.courtesyTicks);
+    expect(standingsOf(level, state).map(({ player, place }) => [player, place])).toEqual([[0, 1], [1, 2]]);
+  });
+
+  it('stops at the time limit and ranks by the cells left to an exit', () => {
+    const { level } = arenaWith(null);
+    const state = startAt(level, 2);
+    state.tick = MATCH.limitTicks - 100;
+    while (!state.over) stepMatch(level, state, [STILL, EASTWARDS]);
+    expect(state.tick).toBe(MATCH.limitTicks);
+    const [first, second] = standingsOf(level, state);
+    expect(first).toMatchObject({ player: 1, place: 1, finishedAt: null });
+    expect(second.cellsLeft).toBeGreaterThan(first.cellsLeft);
+  });
+});
+
+it('carries on the same after the state travels as JSON', () => {
+  const level = generateLevel('normal', 9);
+  const bots = [0, 1, 2].map((seat) => createBot(level, 'normal', seat));
+  const seats = JSON.parse(JSON.stringify(bots)) as typeof bots;
+  const state = createMatch(level, { players: 3 });
+  skipOverview(state);
+  const play = (current: MatchState, minds: typeof bots, ticks: number): void => {
+    for (let tick = 0; tick < ticks; tick++) stepMatch(level, current, seatInputs(level, current, minds, STILL));
+  };
+  play(state, bots, 900);
+  const copy = JSON.parse(JSON.stringify(state)) as MatchState;
+  const minds = JSON.parse(JSON.stringify(bots)) as typeof bots;
+  expect(seats).not.toEqual(minds);
+  play(state, bots, 900);
+  play(copy, minds, 900);
+  expect(fingerprint(copy)).toBe(fingerprint(state));
+});

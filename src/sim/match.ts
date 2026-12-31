@@ -1,0 +1,91 @@
+import { createChaser, stepChaser } from './chaser';
+import { distancesFrom } from './maze/distances';
+import { createPlayer, stepPlayer } from './player';
+import { cellAt } from './space';
+import { MATCH, RULES } from './tuning';
+import type { Level, MatchPhase, MatchState, PlayerInput } from './types';
+import { collectWeapons, useWeapon } from './weapons';
+
+export const IDLE_INPUT: PlayerInput = { x: 0, z: 0, jump: false, act: false };
+
+export interface MatchOptions {
+  players: number;
+  round?: number;
+}
+
+const DROP_AT = -(MATCH.descentTicks + MATCH.countdownTicks);
+
+export function createMatch(level: Level, options: MatchOptions): MatchState {
+  const { players, round = 0 } = options;
+  const tick = DROP_AT - RULES[level.difficulty].overviewTicks;
+  return {
+    tick,
+    endsAt: MATCH.limitTicks,
+    over: false,
+    players: Array.from({ length: players }, (_, index) => createPlayer(level.size, index + round)),
+    chaser: createChaser(level),
+    weapons: level.weapons.map(() => ({ readyAt: tick })),
+    events: [],
+  };
+}
+
+export function skipOverview(state: MatchState): void {
+  state.tick = Math.max(state.tick, DROP_AT);
+}
+
+export function phaseOf(state: MatchState): MatchPhase {
+  if (state.over) return 'over';
+  if (state.tick >= 0) return 'race';
+  if (state.tick >= -MATCH.countdownTicks) return 'countdown';
+  return state.tick >= DROP_AT ? 'descent' : 'overview';
+}
+
+export function stepMatch(level: Level, state: MatchState, inputs: readonly PlayerInput[]): void {
+  state.events = [];
+  if (state.over) return;
+  state.tick += 1;
+  if (state.tick < 0) return;
+  if (state.tick === 0) state.events.push({ type: 'go' });
+  state.players.forEach((player, index) => {
+    const input = inputs[index] ?? IDLE_INPUT;
+    const acts = input.act && !player.actHeld && player.mode === 'running';
+    stepPlayer(level, state, index, input);
+    if (acts && player.mode === 'running') useWeapon(state, index);
+  });
+  collectWeapons(level, state);
+  stepChaser(level, state);
+  if (state.events.some(({ type }) => type === 'finish')) {
+    state.endsAt = Math.min(state.endsAt, state.tick + MATCH.courtesyTicks);
+  }
+  if (state.tick < state.endsAt && state.players.some(({ mode }) => mode !== 'out')) return;
+  state.over = true;
+  state.events.push({ type: 'over' });
+}
+
+export interface Standing {
+  player: number;
+  place: number;
+  exit: number | null;
+  finishedAt: number | null;
+  cellsLeft: number;
+}
+
+export function standingsOf(level: Level, state: MatchState): Standing[] {
+  const { steps } = distancesFrom(
+    level,
+    level.exits.map(({ cell }) => cell),
+  );
+  const rows = state.players.map(({ x, z, exit, finishedAt }, player) => ({
+    player,
+    place: 1,
+    exit,
+    finishedAt,
+    cellsLeft: finishedAt === null ? steps[cellAt(level.size, x, z)] : 0,
+  }));
+  const isAhead = (a: Standing, b: Standing): boolean =>
+    a.finishedAt === b.finishedAt
+      ? a.cellsLeft < b.cellsLeft
+      : (a.finishedAt ?? Infinity) < (b.finishedAt ?? Infinity);
+  for (const row of rows) row.place = 1 + rows.filter((other) => isAhead(other, row)).length;
+  return rows.sort((a, b) => a.place - b.place || a.player - b.player);
+}
