@@ -1,7 +1,10 @@
 import { lengthOf } from '../math';
-import type { Level, MatchState } from '../types';
+import { isCarried } from '../setbacks';
+import { cellAt } from '../space';
+import type { Level, MatchState, PlayerState } from '../types';
 import { canBeHit } from './blows';
 import { endEffect, grant } from './effects';
+import { brokenFloor } from './lines';
 import { CLOUD, EFFECTS, WARN_TICKS } from './tables';
 import type { Blow, Cloud, Threat, Tricks } from './types';
 
@@ -95,16 +98,22 @@ function wetTheFloor(state: MatchState, tricks: Tricks): void {
   }
 }
 
+function leavePuddle(level: Level, { puddles }: Tricks, holder: PlayerState): void {
+  const { x, z } = holder;
+  if (isCarried(holder) || brokenFloor(level).includes(cellAt(level.size, x, z))) return;
+  if (puddles.every((puddle) => lengthOf(puddle.x - x, puddle.z - z) >= CLOUD.puddleGap)) puddles.push({ x, z, ticksLeft: CLOUD.puddleTicks });
+}
+
 export function drift(level: Level, state: MatchState, tricks: Tricks): Blow[] {
   wetTheFloor(state, tricks);
   const { cloud } = tricks;
   if (cloud === null) return [];
-  const { x, z, mode, effects } = state.players[cloud.holder];
+  const holder = state.players[cloud.holder];
   cloud.ticksLeft -= 1;
-  if (cloud.ticksLeft <= 0 || effects.drizzled === 0 || mode === 'out') {
+  if (cloud.ticksLeft <= 0 || holder.effects.drizzled === 0 || holder.mode === 'out') {
     tricks.cloud = null;
     return [];
   }
-  if (tricks.puddles.every((puddle) => lengthOf(puddle.x - x, puddle.z - z) >= CLOUD.puddleGap)) tricks.puddles.push({ x, z, ticksLeft: CLOUD.puddleTicks });
+  leavePuddle(level, tricks, holder);
   return passItOn(level, state, tricks, cloud);
 }

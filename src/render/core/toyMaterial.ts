@@ -13,7 +13,6 @@ totalEmissiveRadiance += duskColor * diffuseColor.rgb * (1.0 - above) * 0.2;
 `;
 
 const LOWEST_ROOF = '0.3';
-const LOWEST_TERRACE = '0.6';
 
 const COATS = `
 attribute float paint;
@@ -22,17 +21,14 @@ attribute vec3 tiles;
 attribute vec2 fold;`;
 
 const PAINT = `
-float paved = fold.x * step(${LOWEST_TERRACE}, fold.y) * step(${LOWEST_ROOF}, position.y);
-vec3 terrace = mix(tiles, vec3(0.5, 0.2, 0.125), paved);
-vColor.rgb = mix(vColor.rgb, vec3(1.0), step(1.5, paint) * paved);
-vColor.rgb *= mix(mix(vec3(1.0), coat, step(0.5, paint)), terrace, step(1.5, paint));`;
+vColor.rgb *= mix(mix(vec3(1.0), coat, step(0.5, paint)), tiles, step(1.5, paint));`;
 
 const LEVEL = `
-objectNormal = mix(objectNormal, vec3(0.0, 1.0, 0.0), step(1.5, paint) * step(${LOWEST_ROOF}, position.y) * fold.x);`;
+objectNormal = mix(objectNormal, vec3(0.0, 1.0, 0.0), step(1.5, paint) * step(${LOWEST_ROOF}, position.y) * step(0.0, fold.y) * fold.x);`;
 
 const FOLD = `
 float lid = fold.y + mix((paint - 2.0) * 0.025, 0.07, step(abs(paint - 1.25), 0.1));
-transformed.y = mix(transformed.y, min(transformed.y, lid), fold.x);`;
+transformed.y = mix(transformed.y, fold.y < 0.0 ? -transformed.y * fold.y : min(transformed.y, lid), fold.x);`;
 
 export interface ToyOptions {
   dips?: boolean;

@@ -1,5 +1,5 @@
 import { lengthOf } from '../math';
-import { isPlaza, type Side, SIDES, STEP_X, STEP_Z } from '../maze/grid';
+import { isPlaza, opposite, type Side, SIDES, STEP_X, STEP_Z } from '../maze/grid';
 import { cellAt } from '../space';
 import type { Level, MatchState } from '../types';
 import { canBeHit, isFairVictim } from './blows';
@@ -14,7 +14,7 @@ function isDownTheLine(level: Level, state: MatchState, from: number, to: number
   const here = cellAt(size, self.x, self.z);
   const there = cellAt(size, other.x, other.z);
   if (here < 0 || there < 0) return false;
-  return sides.some((side) => isStraightWalk(level, here, there, side, reach));
+  return sides.some((side) => isStraightWalk(level, here, there, side, reach) && isStraightWalk(level, there, here, opposite(side), reach));
 }
 
 export function armTargetOf(level: Level, state: MatchState, index: number): number | null {

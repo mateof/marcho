@@ -3,6 +3,7 @@ import { GULLS, PLAYER } from '../../sim/tuning';
 import { INK_HEAD, inkUniform } from '../core/ink';
 import { Owned } from '../core/Owned';
 import { PALETTE } from '../core/palette';
+import type { Lie } from '../maze/ground';
 
 export const RING = GULLS.radius + PLAYER.radius;
 const REACH = 1.9;
@@ -16,11 +17,13 @@ export interface FallMark {
   filled: number;
   alpha: number;
   sway: number;
+  lie: Lie;
 }
 
 const VERTEX = `
 attribute vec4 place;
 attribute vec4 look;
+attribute vec3 lie;
 varying vec2 vSpot;
 flat varying vec4 vLook;
 flat varying float vAlpha;
@@ -28,7 +31,7 @@ void main() {
   vSpot = position.xz * ${(REACH * 2).toFixed(2)};
   vLook = look;
   vAlpha = place.z;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(place.x + vSpot.x, ${HEIGHT}, place.y + vSpot.y, 1.0);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(place.x + vSpot.x, ${HEIGHT} + lie.x + dot(lie.yz, vSpot), place.y + vSpot.y, 1.0);
 }`;
 
 const FRAGMENT = `
@@ -84,17 +87,20 @@ export class FallMarks {
   readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>;
   private readonly owned = new Owned();
   private readonly places: InstancedBufferAttribute;
+  private readonly lies: InstancedBufferAttribute;
   private readonly looks: InstancedBufferAttribute;
 
   constructor(most: number) {
     this.places = new InstancedBufferAttribute(new Float32Array(most * 4), 4);
     this.looks = new InstancedBufferAttribute(new Float32Array(most * 4), 4);
+    this.lies = new InstancedBufferAttribute(new Float32Array(most * 3), 3);
     const plane = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const geometry = this.owned.keep(new InstancedBufferGeometry());
     geometry.setIndex(plane.index);
     geometry.setAttribute('position', plane.getAttribute('position'));
     geometry.setAttribute('place', this.places);
     geometry.setAttribute('look', this.looks);
+    geometry.setAttribute('lie', this.lies);
     geometry.instanceCount = 0;
     const uniforms = { ...inkUniform(), cream: { value: new Color(PALETTE.cal) } };
     const material = this.owned.keep(new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, uniforms }));
@@ -105,13 +111,15 @@ export class FallMarks {
   }
 
   update(marks: readonly FallMark[]): void {
-    marks.forEach(({ x, z, kind, settled, filled, alpha, sway }, index) => {
+    marks.forEach(({ x, z, kind, settled, filled, alpha, sway, lie }, index) => {
       this.places.setXYZW(index, x, z, alpha, 0);
+      this.lies.setXYZ(index, lie.y, lie.alongX, lie.alongZ);
       this.looks.setXYZW(index, kind === 'shadow' ? 0 : 1, settled, filled, sway);
     });
     this.mesh.geometry.instanceCount = marks.length;
     this.mesh.visible = marks.length > 0;
     this.places.needsUpdate = true;
+    this.lies.needsUpdate = true;
     this.looks.needsUpdate = true;
   }
 

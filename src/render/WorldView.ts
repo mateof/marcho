@@ -2,13 +2,14 @@ import { Color, DirectionalLight, HemisphereLight, Matrix4, Mesh, PlaneGeometry,
 import { createCharacterMaterial } from '../characters/characterMaterial';
 import { lengthOf } from '../sim/math';
 import { centreX, centreZ } from '../sim/space';
-import { LOOKOUT, MATCH, MAZE, RULES } from '../sim/tuning';
+import { LOOKOUT, MATCH, MAZE, RELIEF, RULES } from '../sim/tuning';
 import { isComingAt } from '../sim/tricks/shells';
 import type { TrickBody } from '../sim/tricks/types';
 import type { Gull, Level, MatchState, Mover, PackMember, SimEvent } from '../sim/types';
 import { Chaser } from './actors/Chaser';
 import { Helpers } from './actors/Helpers';
 import { type Entrant, type Place, placeOf, Players } from './actors/Players';
+import { COVERS_ORDER } from './actors/Silhouette';
 import { Threads } from './actors/Threads';
 import { type Area, CAMERA_TILT, CameraRig, easeJourney, frameCircle, frameGround, frameRectangle, MAP_TILT, raceWindow, type Shot } from './CameraRig';
 import { Owned } from './core/Owned';
@@ -39,8 +40,9 @@ import { type Decal, Decals } from './maze/Decals';
 import { BEACONS_LIT_AT, exitPlace, Exits, UPRIGHT_ROOM } from './maze/Exits';
 import { Floor } from './maze/Floor';
 import { buildLandmarks } from './maze/landmarks';
-import { groundOf } from './maze/ground';
+import { type GroundAt, groundOf, slopesOf } from './maze/ground';
 import { Gulls } from './maze/Gulls';
+import { ReliefView } from './maze/ReliefView';
 import { RideStage } from './maze/RideStage';
 import { Sea } from './maze/Sea';
 import { Signpost } from './maze/Signpost';
@@ -67,6 +69,8 @@ const STEP_SECONDS = 0.26;
 const SHAKE_SECONDS = 0.28;
 const STILL_FAR = 0.72;
 const GROWN_BY = 0.86;
+const CAMERA_LAG = 0.3;
+const SOAKING = 3;
 
 export interface Snapshot {
   state: MatchState;
@@ -87,13 +91,15 @@ export interface WorldOptions {
   showcaseRadius?: number;
 }
 
-function decalsOf({ size, hazards, territory, lookouts, exits }: Level, plaza: PlazaLook): Decal[] {
+function decalsOf(level: Level, plaza: PlazaLook): Decal[] {
+  const { map, size, chaser, hazards, territory, lookouts, exits } = level;
   const at = (cell: number): { x: number; z: number } => ({ x: centreX(size, cell), z: centreZ(size, cell) });
   const square = (side: number): { width: number; depth: number } => ({ width: side, depth: side });
   return [
+    ...slopesOf(level).map(({ x, z, turn }): Decal => ({ kind: 'uphill', x, z, turn, width: 1.15, depth: 1.15, color: PALETTE.cal, when: 'always' })),
     { kind: plaza.kind, x: 0, z: 0, ...square(plaza.side), color: plaza.color, when: 'always' },
     ...territory.cells.map((cell): Decal => ({ kind: 'stripes', ...at(cell), ...square(MAZE.cell), color: PALETTE.danger, when: 'overview' })),
-    { kind: 'paw', ...at(territory.den), ...square(3.1), color: PALETTE.cal, when: 'overview' },
+    { kind: shownAs(map, chaser) === 'evaristo' ? 'suitcase' : 'paw', ...at(territory.den), ...square(3.1), color: PALETTE.cal, when: 'overview' },
     ...hazards.map(({ cell }): Decal => ({ kind: 'dot', ...at(cell), ...square(2.2), color: PALETTE.ember, when: 'overview' })),
     ...lookouts.map((cell): Decal => ({ kind: 'eye', ...at(cell), ...square(2.5), color: PALETTE.cal, when: 'always' })),
     ...hazards.flatMap((hazard) => hazard.track.map((cell): Decal => ({ kind: 'track', ...at(cell), ...square(2.2), color: PALETTE.lilac, when: 'race' }))),
@@ -110,7 +116,7 @@ export function groundInRace({ size, difficulty }: Pick<Level, 'size' | 'difficu
 export class WorldView {
   readonly scene = new Scene();
   readonly rig = new CameraRig();
-  readonly vision = new Vision();
+  readonly vision: Vision;
   isReduced = false;
   private readonly owned = new Owned();
   private readonly sun = new DirectionalLight();
@@ -120,6 +126,10 @@ export class WorldView {
   private readonly sea: Sea;
   private readonly gulls: Gulls;
   private readonly lambonas: Lambonas;
+  private readonly relief: ReliefView | null;
+  private readonly groundAt: GroundAt;
+  private readonly deepest: number;
+  private readonly highest: number;
   private readonly exits: Exits;
   private readonly decals: Decals;
   private readonly guide: Decals;
@@ -135,7 +145,7 @@ export class WorldView {
   private readonly groundEffects: GroundEffects;
   private readonly paintTracks: PaintTracks | null;
   private readonly tricks: TrickStage;
-  private readonly rides = new RideStage();
+  private readonly rides: RideStage;
   private readonly edges = new EdgeMarks();
   private readonly vignette = new Vignette();
   private readonly ink = new InkLayer();
@@ -147,6 +157,8 @@ export class WorldView {
   private ground = 0;
   private lead = { x: 0, z: 0 };
   private shake = 0;
+  private eyeHeight: number | null = null;
+  private readonly isDropping: boolean[];
   private readonly strides: number[];
   private last: Snapshot | null = null;
   private hasFarShadow = false;
@@ -169,22 +181,29 @@ export class WorldView {
     const cloakroom = new Cloakroom(cast);
     const walls = layWalls(level);
     const groundAt = groundOf(level);
-    this.walls = this.look.town ? new TownView(layTown(level, this.look.town.coats), this.look.town, groundAt) : new WallView(walls, this.look.zones);
-    this.signpost = new Signpost(walls, toy);
+    this.groundAt = groundAt;
+    this.vision = new Vision(groundAt);
+    this.deepest = Math.min(0, ...level.heights) * RELIEF.levelHeight;
+    this.highest = Math.max(0, ...level.heights) * RELIEF.levelHeight;
+    this.walls = this.look.town ? new TownView(layTown(level, this.look.town.coats), this.look.town, groundAt) : new WallView(walls, this.look.zones, groundAt);
+    this.relief = ReliefView.for(level, this.walls.footings, toy);
+    this.signpost = new Signpost(level, walls, this.walls.footings, toy);
     this.floor = new Floor(level, zones);
     this.sea = new Sea(half, sea);
     this.gulls = new Gulls(level, toy);
     this.lambonas = new Lambonas(level, entrants.length, toy, this.vision);
     this.exits = new Exits(level);
-    const coast = buildCoast(half, level.seed, zones).map((stretch) => new Mesh(this.owned.keep(stretch), toy));
+    const coast = buildCoast(half, level.seed, zones, groundAt).map((stretch) => new Mesh(this.owned.keep(stretch), toy));
     const landmarks = buildLandmarks(level, this.look, groundAt).map((stretch) => new Mesh(this.owned.keep(stretch), toy));
     for (const stretch of coast) stretch.receiveShadow = true;
     for (const stretch of landmarks) stretch.castShadow = true;
-    this.decals = new Decals(decalsOf(level, plaza));
+    for (const cover of [this.walls.group, ...landmarks]) cover.renderOrder = COVERS_ORDER;
+    this.decals = new Decals(decalsOf(level, plaza), groundAt);
     const long = level.exits.find(({ kind }) => kind === 'long')?.path ?? [];
     const guided = level.difficulty === 'easy' ? long.slice(0, Math.ceil(long.length / 4)) : [];
     this.guide = new Decals(
       guided.map((cell): Decal => ({ kind: 'path', x: centreX(level.size, cell), z: centreZ(level.size, cell), width: MAZE.cell * 1.62, depth: MAZE.cell * 1.62, color: PALETTE.ember, when: 'overview' })),
+      groundAt,
     );
     this.hazards = new HazardStage(level, this.vision, { cloakroom, toy });
     this.players = new Players(entrants, cast, level, this.vision);
@@ -192,17 +211,20 @@ export class WorldView {
     this.chaser = new Chaser(level, cloakroom, this.vision);
     this.helpers = new Helpers(level, cloakroom, this.vision);
     this.pickups = new Pickups(level, entrants.length, toy, this.vision);
-    this.tricks = new TrickStage(level, toy, this.vision);
+    this.tricks = new TrickStage(level, toy, this.vision, groundAt);
+    this.rides = new RideStage(groundAt);
     this.particles = new Particles(toy);
     this.chatter = new Chatter(level, entrants[0].role, this.vision, this.helpers, speech);
     this.ownMark = speech && this.showcaseRadius === null ? new OwnMark(speech('you')) : null;
     if (this.ownMark) this.scene.add(this.ownMark.sprite);
     const rope = new ShapeBuilder().box([0.12, 0.12, 1], 0xb06a8f, {}, 0.04).build();
     this.groundEffects = new GroundEffects(level, entrants.length, toy, rope);
-    this.paintTracks = shownAs(level.map, 'berberechos') === 'charcos' ? new PaintTracks(entrants.length) : null;
+    this.paintTracks = shownAs(level.map, 'berberechos') === 'charcos' ? new PaintTracks(entrants.length, groundAt) : null;
     if (this.paintTracks) this.scene.add(this.paintTracks.mesh);
     this.strides = entrants.map(() => 0);
+    this.isDropping = entrants.map(() => false);
     this.veil = this.createVeil();
+    if (this.relief) this.scene.add(this.relief.group);
     this.scene.add(
       ...coast, ...landmarks, this.sea.mesh, this.gulls.mesh, this.lambonas.group, this.floor.mesh, this.walls.group, this.signpost.group, this.exits.group, this.decals.mesh, this.guide.mesh, this.hazards.group, this.threads.mesh,
       this.players.group, this.chaser.group, this.helpers.group, this.pickups.group, this.particles.mesh, this.chatter.group, this.groundEffects.group, this.tricks.group, this.rides.group, this.vignette.mesh, this.ink.mesh, this.edges.mesh, this.veil,
@@ -249,23 +271,24 @@ export class WorldView {
     this.lambonas.react(event, gulls);
     this.tricks.react(event, snapshot);
     this.rides.react(event, snapshot);
-    const spot = (player: number, height = 0.1): { x: number; y: number; z: number } => ({ x: places[player].x, y: height, z: places[player].z });
+    const spot = (player: number, height = 0.1): { x: number; y: number; z: number; floor: number } => this.above(places[player], height);
     if (event.type === 'land') this.puff(event.player, 1.4);
+    else if (event.type === 'splash') this.particles.burst({ ...SPLASH, ...spot(event.player), count: SPLASH.count * SOAKING, rise: 3.6 });
     else if (event.type === 'stun' || event.type === 'shove') {
       this.particles.burst({ ...KNOCK, ...spot(event.player, 1.6) });
       if (event.player === 0) this.shake = SHAKE_SECONDS;
     } else if (event.type === 'reel') this.particles.burst({ ...WOOL, ...spot(event.player, 1), count: 12 });
     else if (event.type === 'splat') this.particles.burst({ ...CREAM, ...spot(event.player, 2) });
-    else if (event.type === 'gullMisses') this.particles.burst({ ...CREAM, x: gulls[event.player].x, y: 0.2, z: gulls[event.player].z });
+    else if (event.type === 'gullMisses') this.particles.burst({ ...CREAM, ...this.above(gulls[event.player], 0.2) });
     else if (event.type === 'pickup' || event.type === 'loaf') this.particles.burst({ ...KNOCK, ...spot(event.player, 1.2), count: 6, speed: 1.6 });
     else if (event.type === 'finish') {
-      const { x, z } = placeOf(snapshot.state.players[event.player], event.player);
+      const out = placeOf(snapshot.state.players[event.player], event.player);
       if (this.isReduced) return;
-      this.particles.burst({ ...CONFETTI, x, y: 1.8, z });
+      this.particles.burst({ ...CONFETTI, ...this.above(out, 1.8) });
       this.gulls.scare(event.exit, this.seconds);
     } else if (event.type === 'chaserDefeated') {
       const at = { x: chaser.x, z: chaser.z };
-      this.pickups.throwFrom(event.player, places[event.player], at, () => this.particles.burst({ ...(shownAs(this.level.map, this.level.chaser) === 'xabaril' ? WOOL : KNOCK), ...at, y: 0.9 }));
+      this.pickups.throwFrom(event.player, places[event.player], at, () => this.particles.burst({ ...(shownAs(this.level.map, this.level.chaser) === 'xabaril' ? WOOL : KNOCK), ...this.above(at, 0.9) }));
     }
   }
 
@@ -289,10 +312,12 @@ export class WorldView {
     ];
     if (this.ownMark) {
       this.ownMark.sprite.visible = tick < -MATCH.countdownTicks;
-      this.ownMark.update(me, markPixels(...this.rig.size) * this.rig.unitsPerPixel);
+      this.ownMark.update(me, markPixels(...this.rig.size) * this.rig.unitsPerPixel, this.groundAt(me.x, me.z));
     }
     this.signpost.group.visible = !isOverview;
     this.walls.update(isOverview ? [] : bodies, delta, { x: me.x, z: me.z, reach: this.rig.shot.distance < DETAIL_WITHIN ? DETAIL_REACH : -Infinity, camera: this.rig.camera, tilt: this.rig.shot.tilt });
+    this.relief?.update(me, this.seconds, this.isReduced);
+    this.land(state);
     this.players.update(state, places, delta);
     this.lambonas.isStill = this.isReduced;
     this.lambonas.update(gulls, state, this.players.messes(), this.seconds);
@@ -319,7 +344,7 @@ export class WorldView {
     this.gulls.update(this.isReduced ? 0 : this.seconds);
     this.edges.update(me, this.rig, isOverview || this.showcaseRadius !== null ? [] : this.marks(snapshot));
     this.ink.isStill = this.isReduced;
-    this.ink.update(state, me, this.rig, delta);
+    this.ink.update(state, this.above(me, 0), this.rig, delta);
     this.vignette.share = this.showcaseRadius === null ? easeJourney(journey.descent) : 0;
     this.veil.visible = journey.fade > 0;
     this.veil.material.uniforms.share.value = journey.fade;
@@ -352,7 +377,9 @@ export class WorldView {
     const sway = this.isReduced ? 0 : (this.shake / SHAKE_SECONDS) * 0.22 * Math.sin(this.shake * 70);
     const { rig, showcaseRadius } = this;
     const [width, height] = rig.size;
-    const at = { x: places[0].x + this.lead.x + sway, z: places[0].z + this.lead.z, tilt: CAMERA_TILT };
+    const ground = this.groundAt(places[0].x, places[0].z);
+    this.eyeHeight = this.eyeHeight === null ? ground : this.eyeHeight + (ground - this.eyeHeight) * (1 - Math.exp(-delta / CAMERA_LAG));
+    const at = { x: places[0].x + this.lead.x + sway, z: places[0].z + this.lead.z, tilt: CAMERA_TILT, height: this.eyeHeight };
     if (showcaseRadius !== null) rig.show({ ...at, distance: frameCircle(showcaseRadius, rig.aspect) }, rig.freeCentre, 1);
     else {
       const below = { ...at, distance: frameGround(this.ground, { width, height }) };
@@ -369,7 +396,7 @@ export class WorldView {
     const ground = isFar ? [-edge, edge].flatMap((x) => [-edge, edge].map((z) => new Vector3(x, 0, z))) : this.rig.groundCorners().map((corner) => corner.sub(focus));
     const axes = [new Vector3(), new Vector3(), new Vector3()] as const;
     new Matrix4().lookAt(SUN_FROM, new Vector3(), new Vector3(0, 1, 0)).extractBasis(...axes);
-    const corners = [...ground, ...ground.map((corner) => corner.clone().setY(TALLEST))];
+    const corners = [this.deepest, this.highest + TALLEST].flatMap((height) => ground.map((corner) => corner.clone().setY(height - focus.y)));
     const [across, up, deep] = axes.map((axis) => {
       const reaches = corners.map((corner) => corner.dot(axis));
       return { least: Math.floor(Math.min(...reaches)) - SHADOW_ROOM, most: Math.ceil(Math.max(...reaches)) + SHADOW_ROOM };
@@ -405,9 +432,16 @@ export class WorldView {
     return marks.filter(({ x, z }) => !this.vision.sees(x, z));
   }
 
+  private land({ players }: MatchState): void {
+    players.forEach(({ fall }, index) => {
+      if (this.isDropping[index] && fall === null) this.puff(index, 2.2);
+      this.isDropping[index] = fall?.into === 'drop';
+    });
+  }
+
   private walk({ players }: MatchState, delta: number): void {
-    players.forEach(({ vx, vz, airTicks, mode }, index) => {
-      if (mode !== 'running' || airTicks > 0 || Math.abs(vx) + Math.abs(vz) < 0.05) return;
+    players.forEach(({ vx, vz, airTicks, fall, mode }, index) => {
+      if (mode !== 'running' || fall || airTicks > 0 || Math.abs(vx) + Math.abs(vz) < 0.05) return;
       this.strides[index] += delta;
       if (this.strides[index] < STEP_SECONDS) return;
       this.strides[index] = 0;
@@ -415,12 +449,17 @@ export class WorldView {
     });
   }
 
+  private above({ x, z }: { x: number; z: number }, height: number): { x: number; y: number; z: number; floor: number } {
+    const floor = this.groundAt(x, z);
+    return { x, y: floor + height, z, floor };
+  }
+
   private puff(player: number, share: number): void {
     const { x, z } = this.placeOf(player);
     if (!this.vision.sees(x, z)) return;
     const { isWet } = this.look.zones[zoneAt(this.level.seed, x, z)];
     const kind = isWet ? SPLASH : DUST;
-    this.particles.burst({ ...kind, x, y: 0.12, z, count: kind.count * share });
+    this.particles.burst({ ...kind, ...this.above({ x, z }, 0.12), count: kind.count * share });
   }
 
   private placeOf(player: number): Place {
@@ -448,6 +487,7 @@ export class WorldView {
     for (const part of [
       this.walls, this.signpost, this.floor, this.sea, this.gulls, this.lambonas, this.exits, this.decals, this.guide, this.hazards, this.players, this.threads, this.chaser, this.helpers, this.pickups, this.particles, this.chatter, this.groundEffects, this.tricks, this.rides, this.vignette, this.ink, this.edges, this.owned,
     ]) part.dispose();
+    this.relief?.dispose();
     this.ownMark?.dispose();
     this.paintTracks?.dispose();
     this.sun.shadow.map?.dispose();

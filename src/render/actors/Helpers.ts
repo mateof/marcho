@@ -7,6 +7,7 @@ import type { Helper, Level, MatchState, SimEvent } from '../../sim/types';
 import { BODY_ROOM, type Vision } from '../core/Vision';
 import type { Cloakroom } from '../hazards/Cloakroom';
 import { StagedClip } from '../hazards/StagedClip';
+import { groundOf } from '../maze/ground';
 import type { Standing } from '../maze/WallLowering';
 import { showTrinkets } from '../shadelessTrinkets';
 
@@ -39,12 +40,14 @@ export class Helpers {
     cloakroom: Cloakroom,
     private readonly vision: Vision,
   ) {
+    const groundAt = groundOf(level);
     this.actors = level.helpers.map(({ kind, cell }) => {
       const model = cloakroom.single(kind);
       const trinkets = new TrinketModels(cloakroom.material);
       const holder = new Group();
       holder.scale.setScalar(SIZE);
-      holder.position.set(centreX(level.size, cell) - ASIDE, 0, centreZ(level.size, cell) - ASIDE);
+      const [x, z] = [centreX(level.size, cell) - ASIDE, centreZ(level.size, cell) - ASIDE];
+      holder.position.set(x, groundAt(x, z), z);
       holder.add(model.mesh, trinkets.group);
       this.group.add(holder);
       return { kind, cell, model, trinkets, holder, staged: new StagedClip(model, clipsOf(kind)), clip: 'idle', until: 0, since: 0, heading: 0 };

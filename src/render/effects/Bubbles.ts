@@ -1,4 +1,5 @@
 import type { BubbleId, Place } from '../../i18n/bubbles';
+import type { GroundAt } from '../maze/ground';
 import { CanvasTexture, Group, SRGBColorSpace, Sprite, SpriteMaterial } from 'three';
 
 export type Speech = (id: BubbleId, place?: Place) => string;
@@ -67,7 +68,10 @@ export class Bubbles {
   private readonly textures = new Map<string, CanvasTexture>();
   private bubbles: Bubble[] = [];
 
-  constructor(private readonly speech: Speech | null) {}
+  constructor(
+    private readonly speech: Speech | null,
+    private readonly groundAt: GroundAt = () => 0,
+  ) {}
 
   say(id: BubbleId, follow: Bubble['follow'], { lasts = LASTS, isHeld = () => false, arrow = '', place, speaker = id, isSmallTalk = false }: SayOptions = {}): boolean {
     const text = this.speech?.(id, place);
@@ -112,7 +116,7 @@ export class Bubbles {
       const grown = this.isStill ? 1 : Math.min(1, bubble.seconds * 7);
       const { width, height } = sprite.material.map?.image as HTMLCanvasElement;
       sprite.scale.set(((WORLD_HEIGHT * width) / height) * grown, WORLD_HEIGHT * grown, 1);
-      sprite.position.set(x, 3.3, z);
+      sprite.position.set(x, this.groundAt(x, z) + 3.3, z);
       sprite.material.opacity = Math.min(1, (lasts - bubble.seconds) / FADES);
       return true;
     });

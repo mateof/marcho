@@ -122,7 +122,7 @@ it('gives each side its own zone whatever the seed', () => {
   }
 });
 
-it.each(EVERY_ZONE)('keeps the walls of %s three times darker than the paint of its floor', (_, zone) => {
+it.each(EVERY_ZONE)('keeps the walls of %s, or its roofs where there are houses, three times darker than the paint of its floor', (_, zone) => {
   const darks = 'walls' in zone ? [0, 1, 2].map((variant) => paintOf(zone.walls.near.run(variant))) : [luminance(zone.tones.wall)];
   for (const dark of darks) expect((luminance(zone.floor.joints) + 0.05) / (dark + 0.05)).toBeGreaterThanOrEqual(3);
   expect(WALL.height).toBeGreaterThan(1);

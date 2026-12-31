@@ -99,7 +99,7 @@ export class InkLayer {
     this.mesh.visible = false;
   }
 
-  update({ players, tricks }: MatchState, me: { x: number; z: number }, { camera, size: [width, height], unitsPerPixel }: CameraRig, delta: number): void {
+  update({ players, tricks }: MatchState, me: { x: number; y: number; z: number }, { camera, size: [width, height], unitsPerPixel }: CameraRig, delta: number): void {
     const { inked } = players[OWN].effects;
     const coming = tricks?.threats.find(({ trick, victim }) => trick === 'tinta' && victim === OWN);
     const share = inked > 0 ? 1 : coming ? PEEKS * (1 - coming.ticksLeft / WARN_TICKS.tinta) : 0;
@@ -113,7 +113,7 @@ export class InkLayer {
     const step = this.isStill ? 1 : Math.min(1, delta * SPLASHES_IN);
     this.grown += (share - this.grown) * step;
     this.drained = this.isStill ? 0 : this.drained + (1 - left - this.drained) * step;
-    const { x, y } = new Vector3(me.x, 0, me.z).project(camera);
+    const { x, y } = new Vector3(me.x, me.y, me.z).project(camera);
     const { uniforms } = this.mesh.material;
     blotsOn(width, height, this.grown, this.drained).forEach((blot, index) => this.blots[index].set(blot.x, blot.y, blot.radius));
     uniforms.clearing.value.set(((x + 1) / 2) * width, ((1 - y) / 2) * height, (CLEAR_CELLS * MAZE.cell) / unitsPerPixel);

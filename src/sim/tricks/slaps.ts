@@ -5,6 +5,7 @@ import { cellAt } from '../space';
 import type { Level, MatchState, PlayerState } from '../types';
 import { canBeHit, isFairVictim } from './blows';
 import { grant, isHelpless } from './effects';
+import { isLevelWay } from './lines';
 import { SLAP } from './tables';
 import type { Blow, Tricks } from './types';
 
@@ -13,7 +14,7 @@ const HALF_OF_A_RIGHT_ANGLE = Math.sqrt(0.5);
 type Spot = Pick<PlayerState, 'x' | 'z'>;
 
 export function isAtHand(
-  { size, passages }: { size: number; passages: ArrayLike<number> },
+  grid: { size: number; passages: ArrayLike<number> },
   from: Spot & Pick<PlayerState, 'facingX' | 'facingZ'>,
   to: Spot,
   reach: number,
@@ -22,10 +23,10 @@ export function isAtHand(
   const gapZ = to.z - from.z;
   const distance = lengthOf(gapX, gapZ);
   if (distance > reach || gapX * from.facingX + gapZ * from.facingZ < distance * HALF_OF_A_RIGHT_ANGLE) return false;
-  const here = cellAt(size, from.x, from.z);
-  const there = cellAt(size, to.x, to.z);
+  const here = cellAt(grid.size, from.x, from.z);
+  const there = cellAt(grid.size, to.x, to.z);
   if (here < 0 || there < 0) return false;
-  return here === there || SIDES.some((side) => neighbour(size, here, side) === there && ((passages[here] >> side) & 1) === 1);
+  return here === there || SIDES.some((side) => neighbour(grid.size, here, side) === there && isLevelWay(grid, here, side));
 }
 
 export function slapTargetOf(level: Level, state: MatchState, index: number): number | null {

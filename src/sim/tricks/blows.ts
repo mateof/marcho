@@ -1,10 +1,12 @@
 import { mechanicOf } from '../hazards';
 import { stepsTo } from '../maze/distances';
 import { nextRandom } from '../random';
+import { placeInStream } from '../ground';
 import { isExposed, placeInHazard } from '../setbacks';
 import { cellAt } from '../space';
 import type { Level, MatchState, PlayerState } from '../types';
 import { grant, isHarmed } from './effects';
+import { STREAM } from '../tuning';
 import { TRICK_LIMITS, TRICKS } from './tables';
 import type { Blow, TrickId, Tricks, Verdict } from './types';
 
@@ -23,11 +25,15 @@ function isAmongHazards(level: Level, { x, z }: PlayerState, cell: number): bool
   });
 }
 
+function isOverWater(level: Level, { x, z }: PlayerState, cell: number): boolean {
+  return level.streams.some((stream) => stream.kind === 'leap' && stream.cell === cell && Math.abs(placeInStream(level, stream, x, z).along) < STREAM.reach);
+}
+
 export function isFairVictim(level: Level, state: MatchState, index: number): boolean {
   const player = state.players[index];
   if (state.tick < TRICK_LIMITS.calmTicks || !isExposed(player) || player.bittenTicks > 0) return false;
   const cell = cellAt(level.size, player.x, player.z);
-  return cell >= 0 && !isAmongHazards(level, player, cell) && !isNearAnExit(level, cell);
+  return cell >= 0 && !isAmongHazards(level, player, cell) && !isOverWater(level, player, cell) && !isNearAnExit(level, cell);
 }
 
 function hasHadEnough(state: MatchState, { hits }: Tricks, victim: number, trick: TrickId): boolean {

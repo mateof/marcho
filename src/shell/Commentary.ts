@@ -9,7 +9,7 @@ import { shownAs } from '../render/maps';
 import { lengthOf } from '../sim/math';
 import { GULLS, MATCH, TICK_RATE } from '../sim/tuning';
 import type { Level, MatchState, SimEvent } from '../sim/types';
-import { isHunting, kindOf } from './neighbourhood';
+import { type GroundAhead, isHunting, kindOf } from './neighbourhood';
 
 export type Tone = 'plain' | 'good' | 'alert';
 
@@ -36,6 +36,7 @@ const USED: Partial<Record<ItemId, keyof Messages>> = { queimada: 'queimadaOn', 
 const WARNED: Partial<Record<TrickId, keyof Messages>> = { vieira: 'vieiraWarns', tinta: 'tintaWarns', polbo: 'polboWarns', orballo: 'orballo' };
 const LANDED: Partial<Record<TrickId, keyof Messages>> = { chestnut: 'scalded', loaf: 'scalded', fire: 'scalded', platano: 'platanoHit', polbo: 'polboHit' };
 const FIRE_SEEN = 6;
+const GROUND_HINTS: Record<GroundAhead, keyof Messages> = { drop: 'dropAhead', uphill: 'uphillAhead', leap: 'streamAhead' };
 const ARROWS = ['→', '↓', '←', '↑'];
 
 export class Commentary {
@@ -63,6 +64,10 @@ export class Commentary {
 
   handsFull(): Notice {
     return { text: this.messages.handsFull, detail: this.messages.basketHow, tone: 'plain' };
+  }
+
+  groundHint(ground: GroundAhead): Notice {
+    return { text: this.messages[GROUND_HINTS[ground]], tone: 'plain' };
   }
 
   gullWarning(): Notice {
@@ -102,7 +107,7 @@ export class Commentary {
       }
       case 'chaserDefeated':
         this.isChased = false;
-        return { text: messages.chaserBeaten, tone: 'good' };
+        return { text: shownAs(level.map, level.chaser) === 'evaristo' ? messages.evaristoBeaten : messages.chaserBeaten, tone: 'good' };
       case 'bite':
         return { text: chaser?.hit ?? messages.chaserBehind, tone: 'alert' };
       case 'shout':
@@ -148,6 +153,8 @@ export class Commentary {
         return this.readTrick(event);
       case 'trickMisses':
         return event.why === 'spared' ? null : { text: messages.gullMissed, tone: 'good', yieldsToAlerts: true };
+      case 'splash':
+        return { text: messages.streamAhead, tone: 'alert' };
       case 'splat':
         return { text: messages.gullHit, detail: messages.lambona, tone: 'alert' };
       case 'gullMisses':

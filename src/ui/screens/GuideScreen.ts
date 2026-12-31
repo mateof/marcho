@@ -6,7 +6,8 @@ import { NEIGHBOUR_IDS, type NeighbourId, neighbourText } from '../../i18n/neigh
 import type { Bindings, PadAction } from '../../input/bindings';
 import { type GamepadFamily, labelsInUse } from '../../input/gamepadNames';
 import type { InputDevice } from '../../input/InputHub';
-import { homesOf, NEIGHBOUR_GROUPS, VERBS, verbsFor } from '../../shell/neighbours';
+import { homesOf, mapsWithSlopes, NEIGHBOUR_GROUPS, VERBS, verbsFor } from '../../shell/neighbours';
+import type { MapId } from '../../sim/types';
 import { element, icon, ICONS, setText } from '../dom';
 import { STEP_IDS, stepDrawing, type StepId } from '../drawings/steps';
 import { ITEM_IDS } from '../../sim/tricks/types';
@@ -24,6 +25,7 @@ const STEP_TEXTS: Record<StepId, readonly [title: keyof Messages, text: keyof Me
   run: ['stepRun', 'stepRunText'],
   thread: ['stepThread', 'stepThreadText'],
   jump: ['stepJump', 'stepJumpText'],
+  ground: ['stepGround', 'stepGroundText'],
   gull: ['stepGull', 'stepGullText'],
   escape: ['stepEscape', 'stepEscapeText'],
 };
@@ -40,6 +42,7 @@ export class GuideScreen {
   private readonly sheet: Sheet;
   private readonly tabs: Tabs<Tab>;
   private readonly steps = STEP_IDS.map((id) => ({ id, title: element('h3'), text: element('p') }));
+  private readonly slopes = element('p', { class: 'homes' });
   private readonly devices = element('div', { class: 'devices' });
   private readonly note = element('p', { class: 'note' });
   private readonly basketHow = element('p');
@@ -60,7 +63,7 @@ export class GuideScreen {
     const panels: Record<Tab, HTMLElement> = {
       goal: createScrollArea(
         'panel',
-        element('ol', { class: 'steps' }, ...this.steps.map(({ id, title, text }) => element('li', { class: 'step', 'data-row': true }, stepDrawing(id), element('div', {}, title, text)))),
+        element('ol', { class: 'steps' }, ...this.steps.map(({ id, title, text }) => element('li', { class: 'step', 'data-row': true }, stepDrawing(id), element('div', {}, title, ...(id === 'ground' ? [this.slopes] : []), text)))),
       ),
       controls: createScrollArea('panel', element('div', { class: 'controls-page' }, this.devices, this.note)),
       fair: createScrollArea('panel', element('div', { class: 'fair-page' }, this.basketHow, this.fair.root)),
@@ -96,6 +99,7 @@ export class GuideScreen {
     }
     setText(this.basketHow, messages.basketHow);
     this.fair.translate(language);
+    setText(this.slopes, fill(messages.neighbourHomes, { homes: this.namesOf(mapsWithSlopes()) }));
     setText(this.note, messages.visualNote);
     this.done.say(messages.done);
     this.refreshControls();
@@ -139,6 +143,10 @@ export class GuideScreen {
     );
   }
 
+  private namesOf(maps: readonly MapId[]): string {
+    return maps.map((map) => mapText(map, this.language).name).join(', ');
+  }
+
   private refreshNeighbours(): void {
     const messages = MESSAGES[this.language];
     this.neighbours.replaceChildren(
@@ -156,7 +164,7 @@ export class GuideScreen {
   private neighbourCard(id: NeighbourId, messages: Messages): HTMLElement {
     const text = neighbourText(id, this.language);
     const verbs = verbsFor(id).map((verb) => element('span', { class: `verb verb-${verb}` }, icon(ICONS[VERBS[verb].icon]), messages[VERBS[verb].label]));
-    const homes = homesOf(id).map((map) => mapText(map, this.language).name).join(', ');
+    const homes = this.namesOf(homesOf(id));
     return element(
       'li',
       { class: 'neighbour', 'data-row': true },
@@ -166,7 +174,7 @@ export class GuideScreen {
         {},
         element('h4', {}, text?.name ?? id),
         element('p', { class: 'neighbour-line' }, text?.line ?? ''),
-        element('p', { class: 'neighbour-homes' }, fill(messages.neighbourHomes, { homes })),
+        element('p', { class: 'homes' }, fill(messages.neighbourHomes, { homes })),
         element('p', {}, text?.how ?? ''),
         element('p', { class: 'verbs' }, ...verbs),
       ),

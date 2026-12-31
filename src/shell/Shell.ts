@@ -43,7 +43,7 @@ import { type Outcome, ResultsScreen } from '../ui/screens/ResultsScreen';
 import { SettingsScreen } from '../ui/screens/SettingsScreen';
 import { type Hands, TouchControls } from '../ui/TouchControls';
 import { Commentary } from './Commentary';
-import { hazardsAround, helpersAround, isDodgedByBraking, meaningOfUse, type UseMeaning } from './neighbourhood';
+import { groundAhead, hazardsAround, helpersAround, isDodgedByBraking, meaningOfUse, type UseMeaning } from './neighbourhood';
 import { randomOutfit, type Slot, withPiece } from './outfits';
 import { freshSeed, pickMap, planMatch } from './plan';
 import { ScreenStack } from './ScreenStack';
@@ -379,7 +379,7 @@ export class Shell {
   private playNew(): void {
     const { map, difficulty } = this.settings;
     const place = pickMap(map, this.mazeSeen?.map ?? null);
-    void this.play(planMatch(this.store.profile, place, freshSeed(), this.store.takeRound(difficulty)));
+    void this.play(planMatch(this.store.profile, place, freshSeed(), this.store.takeRound(difficulty, place)));
   }
 
   private playAgain(): void {
@@ -566,6 +566,8 @@ export class Shell {
       this.hud.say(notice);
       return;
     }
+    const ground = groundAhead(level, player);
+    if (ground && this.store.noteHint(ground)) this.hud.say(this.commentary.groundHint(ground));
   }
 
   private teachTricks(state: MatchState, level: Level, meaning: UseMeaning): void {

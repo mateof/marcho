@@ -1,5 +1,6 @@
 import { isSolid } from '../sim/maze/blocks';
-import { EAST, isOpen, neighbour, NORTH, SIDES, SOUTH, STEP_X, STEP_Z } from '../sim/maze/grid';
+import { isWalled } from '../render/maze/wallLayout';
+import { EAST, isOpen, neighbour, NORTH, sideBetween, SIDES, SOUTH, STEP_X, STEP_Z } from '../sim/maze/grid';
 import { centreX, centreZ } from '../sim/space';
 import { MAZE } from '../sim/tuning';
 import type { Level } from '../sim/types';
@@ -13,6 +14,13 @@ const BLOCK = '#a694cb';
 const SEAM = 0.15;
 const PLAZA = '#6a4fa8';
 const EXIT = '#fff6e3';
+const SLOPE = '#c9b8ec';
+const WATER = '#5cc6d8';
+const STAIRS = [0.42, 0.72, 1.02];
+const STAIR_GAP = 0.62;
+const TEETH = 4;
+const TOOTH = 0.85;
+const WAVES = 2;
 
 type Pen = CanvasRenderingContext2D;
 
@@ -40,11 +48,10 @@ function drawWalls(pen: Pen, level: Level): void {
   pen.beginPath();
   for (let cell = 0; cell < level.open.length; cell++) {
     for (const side of SIDES) {
-      const isExit = level.exits.some((exit) => exit.cell === cell && exit.side === side);
       const beyond = neighbour(level.size, cell, side);
       const isDrawnByTheOther = side !== EAST && side !== SOUTH && beyond >= 0;
       const isInsideBlock = beyond >= 0 && isSolid(level, cell) && isSolid(level, beyond);
-      if (isExit || isDrawnByTheOther || isInsideBlock || isOpen(level, cell, side)) continue;
+      if (isDrawnByTheOther || isInsideBlock || !isWalled(level, cell, side)) continue;
       const x = centreX(level.size, cell) + STEP_X[side] * half;
       const z = centreZ(level.size, cell) + STEP_Z[side] * half;
       const isLevel = side === SOUTH || side === NORTH;
@@ -56,6 +63,83 @@ function drawWalls(pen: Pen, level: Level): void {
   pen.lineWidth = 0.9;
   pen.lineCap = 'round';
   pen.stroke();
+}
+
+type Place = (along: number, across: number) => readonly [x: number, z: number];
+
+const placeFrom =
+  (x: number, z: number, wayX: number, wayZ: number): Place =>
+  (along, across) => [x + wayX * along - wayZ * across, z + wayZ * along + wayX * across];
+
+function drawSlopes(pen: Pen, level: Level): void {
+  const { size, heights } = level;
+  pen.beginPath();
+  for (let cell = 0; cell < heights.length; cell++) {
+    for (const side of [EAST, SOUTH]) {
+      const beyond = neighbour(size, cell, side);
+      if (beyond < 0 || !isOpen(level, cell, side) || heights[beyond] === heights[cell]) continue;
+      const up = Math.sign(heights[beyond] - heights[cell]);
+      const [middleX, middleZ] = [(centreX(size, cell) + centreX(size, beyond)) / 2, (centreZ(size, cell) + centreZ(size, beyond)) / 2];
+      const place = placeFrom(middleX, middleZ, STEP_X[side] * up, STEP_Z[side] * up);
+      STAIRS.forEach((half, stair) => {
+        pen.moveTo(...place((stair - 1) * STAIR_GAP, -half));
+        pen.lineTo(...place((stair - 1) * STAIR_GAP, half));
+      });
+    }
+  }
+  pen.strokeStyle = SLOPE;
+  pen.lineWidth = 0.3;
+  pen.lineCap = 'butt';
+  pen.stroke();
+}
+
+function drawDrops(pen: Pen, { size, drops }: Level): void {
+  pen.fillStyle = EXIT;
+  for (const { from, to } of drops) {
+    const side = sideBetween(size, from, to);
+    const place = placeFrom((centreX(size, from) + centreX(size, to)) / 2, (centreZ(size, from) + centreZ(size, to)) / 2, STEP_X[side], STEP_Z[side]);
+    const half = MAZE.corridor / 2;
+    pen.beginPath();
+    pen.moveTo(...place(-0.4, -half));
+    for (let tooth = 0; tooth < TEETH; tooth++) {
+      const from = -half + (tooth / TEETH) * MAZE.corridor;
+      pen.lineTo(...place(0.05, from));
+      pen.lineTo(...place(TOOTH, from + MAZE.corridor / TEETH / 2));
+      pen.lineTo(...place(0.05, from + MAZE.corridor / TEETH));
+    }
+    pen.lineTo(...place(-0.4, half));
+    pen.fill();
+  }
+}
+
+function drawStreams(pen: Pen, { size, streams }: Level): void {
+  const half = MAZE.corridor / 2;
+  pen.lineCap = 'butt';
+  for (const { cell, axis, kind } of streams) {
+    const place = placeFrom(centreX(size, cell), centreZ(size, cell), axis === 'x' ? 1 : 0, axis === 'x' ? 0 : 1);
+    pen.beginPath();
+    for (let wave = 0; wave < WAVES; wave++) {
+      for (let step = 0; step <= 8; step++) {
+        const spot = place((wave - (WAVES - 1) / 2) * 0.85 + Math.sin((step / 8) * Math.PI * 4) * 0.2, (step / 4 - 1) * half);
+        if (step) pen.lineTo(...spot);
+        else pen.moveTo(...spot);
+      }
+    }
+    pen.strokeStyle = WATER;
+    pen.lineWidth = 0.42;
+    pen.stroke();
+    if (kind === 'leap') continue;
+    pen.beginPath();
+    for (const across of [-0.62, 0.62]) {
+      pen.moveTo(...place(-1.25, across));
+      pen.lineTo(...place(1.25, across));
+    }
+    pen.strokeStyle = EXIT;
+    pen.lineWidth = 0.4;
+    pen.setLineDash(kind === 'ford' ? [0.5, 0.42] : []);
+    pen.stroke();
+    pen.setLineDash([]);
+  }
 }
 
 function drawExits(pen: Pen, level: Level): void {
@@ -112,6 +196,9 @@ export function drawMazeMap(canvas: HTMLCanvasElement, level: Level, pixels: num
   pen.fillRect(-MAZE.cell * 1.5, -MAZE.cell * 1.5, MAZE.cell * 3, MAZE.cell * 3);
   drawBlocks(pen, level);
   drawWalls(pen, level);
+  drawSlopes(pen, level);
+  drawStreams(pen, level);
+  drawDrops(pen, level);
   drawExits(pen, level);
   for (let seat = threads.length - 1; seat >= 0; seat--) strokeThread(pen, level, seat, threads.length, threads[seat], share);
 }

@@ -79,7 +79,11 @@ npm run balance
 
 `UPCOMING_MAPS`, in `src/sim/maps/index.ts`, lists the maps that already have rules and a look but cannot be chosen in the game. It is empty now: Porto Marchar and Redes can be played. The tools open any map, listed or not: `/tools/world/?map=redes&play`, `/tools/mazes/?map=redes`, `/tools/postcard/?map=redes&seed=9&out=3` and `npm run balance 300 redes`. Taking a map out of the list publishes it.
 
-A map with a `town` in its look has houses instead of walls. `layTown` turns the walls and the solid cells of the maze into buildings, always from the seed, and `TownView` draws the nearest ones in detail for as long as the triangles last. `groundOf(level)`, in `src/render/maze/ground.ts`, is the only place that says how high the ground is for the houses and the landmarks.
+A map with a `town` in its look has houses instead of walls. `layTown` turns the walls and the solid cells of the maze into buildings, always from the seed, and `TownView` draws the nearest ones in detail for as long as the triangles last. `groundOf(level)`, in `src/render/maze/ground.ts`, is the only place that says how high the ground is: everything that is drawn on it, from the houses to the shadows, asks there. `Place.height` is the height above that ground, so a jump is the same on a slope.
+
+`ReliefView` draws what the relief adds: the lip and the wall of each drop, with its nets at the foot, and the water, the banks and the crossing of each stream. It does not exist on a level map. A drop is open on one side only, so `isWalled(level, cell, side)`, in `src/render/maze/wallLayout.ts`, is what says whether to draw a wall, and never `passages` alone.
+
+Which way is up has to be clear at a glance: the floor is lighter the higher it is, stairs have dark risers and light treads, and each slope carries an arrow that points uphill (`slopesOf`). `Silhouette` shows the own player, in their colour, through the walls and the relief that cover them; those are drawn first, with `COVERS_ORDER`. The floor skips the pixels the silhouette has painted (`SILHOUETTE_STENCIL`), so the street above a drop does not hide whoever is at its foot.
 
 The `guises` of a look change how a neighbour looks, is called and sounds in that map, and never how it behaves: in Redes the tide takes the place of the barnacles, wet paint of the cockles, Moncho paints and don Evaristo chases instead of the boar. Each one has its own text in `src/i18n/neighbours.ts` and its own card in the guide, which says in which maps every neighbour lives.
 
@@ -103,7 +107,7 @@ Call `stepMatch` 60 times per second (`TICK_RATE`). The drawing reads `level` an
 
 **Blocks.** The rules of each map include the `MazeRules` of `src/sim/maze/rules.ts`: the length of the long route, the share of dead ends that become loops and how many cells of each remaining dead end are filled. Porto Marchar uses `THIN_WALLS`, which fills nothing. `BLOCKS` fills up to 4 cells, about an eighth of the maze, and `DENSE_BLOCKS` up to 6, about a fifth. `isSolid(level, cell)` tells a filled cell, whose four sides are shut, so a building can take the whole of it and join the solid cells beside it. Nobody and nothing is ever in one, and every other cell can be reached from the centre.
 
-**Relief.** The rules of a map may ask for `relief` (`GENTLE_RELIEF`, `HILLY_RELIEF` or `STEEP_RELIEF`) and `streams` (`BROOK`). Porto Marchar has neither, so its `heights` are all 0 and its lists are empty.
+**Relief.** The rules of a map may ask for `relief` (`GENTLE_RELIEF`, `HILLY_RELIEF` or `STEEP_RELIEF`) and `streams` (`BROOK`). Redes uses `GENTLE_RELIEF` with `BROOK`; Porto Marchar has neither, so its `heights` are all 0 and its lists are empty.
 
 `level.heights[cell]` is a whole number of levels of `RELIEF.levelHeight` metres, 0 at the plaza and negative below it. Two cells side by side, with or without a wall between them, differ in one level at most, except at a drop. Between two open cells one level is a slope and does not change the pace. The plaza, the territory, the last three cells of each route, the cells of every standing hazard and those of every stream are flat; the `track` of a convoy may climb.
 
@@ -123,7 +127,7 @@ Streams come after the four routes are evened out, so their cost is left out of 
 
 **Exits.** `level.exits` has the four: `kind` (`long`, `middle` or `short`), `knots` (1 to 3, the danger to show on the map), `path` from the centre and the indexes of its `hazards`.
 
-**Who is there.** `round` counts the races played in a row, from 0, and chooses with the difficulty the eight neighbours of the maze: `level.cast`. In Porto Marchar any three rounds in a row bring all nineteen; on easy, from the third on, because the first two have no peliqueiro. The tables are in the rules of each map, in `src/sim/maps`.
+**Who is there.** `round` counts the races played on the same map and difficulty, from 0, and chooses with the difficulty the eight neighbours of the maze: `level.cast`. In Porto Marchar any three rounds in a row bring all nineteen; on easy, from the third on, because the first two have no peliqueiro. The tables are in the rules of each map, in `src/sim/maps`.
 
 **Input.** `x` and `z` go from -127 to 127. `jump`, `act` and `item` are the state of the button; the simulation finds the press.
 
@@ -244,13 +248,15 @@ Only one blow a tick lands on each victim, the nearest, and only one on whoever 
 
 Nothing hits without a warning of at least twenty ticks: the slap has 21, a shell spins 20 in the hand, and what goes through `threats` has its own in `WARN_TICKS`. The cloud that jumps from one head to another, the skins and the puddles do not warn, because they are in sight all along.
 
+**On uneven ground.** Slaps, fire and the arm of the octopus need ground that can be walked both ways, so nobody reaches from the top of a drop to its foot, and jumping down during the warning is an escape. A shell does fall, warns whoever is below, and bounces off the wall if it comes back; whoever jumps down with one in the hand keeps it. Nothing touches a player in the air over a stream that has to be jumped, who would end up in it. No basket, skin or puddle is ever at the edge or the foot of a drop or in a stream that has to be jumped, and no basket or puddle in any stream (`brokenFloor`).
+
 **Tables**, in `src/sim/tricks/tables.ts`. `EFFECTS` has how long each effect lasts, its `pace`, its `grip` and whether it takes the controls away (`isHelpless`). The one of the flame counts as a shield for as long as it lasts, in `shieldLeft`. Of the `gift` effects, or of the `harm` ones, only one at a time. Hurries never add up: the biggest counts, a greeting included, and none may go above 1.5. Among the slow ones, the heaviest. `TRICKS` says which effect each trick gives and how it is avoided. `ITEMS` has the group and the weights of each item and whether it `isFar`, for everybody and once every twelve seconds. `TRICK_LIMITS` has the caps.
 
 **The fair.** `fairOf`, in `src/sim/tricks/fair.ts`, chooses the items of a race from its map, its difficulty and its round: the first two easy races have the simplest three, and after them each block of three races goes through the three rows of `FAIR_ROWS` in a shuffled order, each with the speciality of its map.
 
 **The baskets.** Three on each way out and two off them, the same for everybody but opened by each player on their own: `openedBy` has who has already taken theirs. Running over one with the hand empty gives an item, with more weight for the ones that suit whoever is ahead or behind. With the hand full it stays there.
 
-**What to draw.** `src/render/tricks` has plain shapes for now, one for each item. Each thing is in the state for as long as it lasts, and the events are for what happens once:
+**What to draw.** `src/render/tricks` has plain shapes for now, one for each item. `TrickStage` adds the height of the ground in `put` and nowhere else, tilts what lies on the floor with the slope and, for what flies between two players, goes from the height of one to the height of the other. Each thing is in the state for as long as it lasts, and the events are for what happens once:
 
 | Thing | State | Events |
 | --- | --- | --- |
@@ -271,7 +277,7 @@ Nothing hits without a warning of at least twenty ticks: the slap has 21, a shel
 
 A threat is in `tricks.threats` from its warning until it happens: `trick`, `by`, `victim`, `x`, `z` and `ticksLeft`. `WARN_TICKS` has how long each warning is.
 
-The stains on the screen of who is inked are in `src/render/effects/InkLayer.ts`, over the vignette and under the marks at the edge and the bubbles. They never cover more than 35 % of it nor the two cells around the player. `EdgeMarks` has a mark for the shell that comes and another for the cloud. The cream outline that a hazard should show under the ink is still to be drawn.
+The stains on the screen of who is inked are in `src/render/effects/InkLayer.ts`, over the vignette and under the marks at the edge and the bubbles. They never cover more than 35 % of it nor the two cells around the player. The rivals see less too, and may let a danger pass until they shake it off: over 200 splashes for each difficulty, half in Porto Marchar and half in Redes, the ink costs them a median of 77 ticks on easy, 109 on normal and 29 on hard. It is accepted that it costs so little on hard. `EdgeMarks` has a mark for the shell that comes and another for the cloud. The cream outline that a hazard should show under the ink is still to be drawn.
 
 **Where to plug in.** The shared files (`types.ts`, `player.ts`, `match.ts`, `gulls.ts`, `view.ts`, `driver.ts`, `MatchRun.ts`, `WorldView.ts`, `messages.ts`) already call them:
 

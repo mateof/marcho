@@ -58,6 +58,10 @@ export function homesOf(id: NeighbourId): MapId[] {
   });
 }
 
+export function mapsWithSlopes(): MapId[] {
+  return PLAYABLE_MAPS.filter((map) => rulesOf(map).relief !== null);
+}
+
 export function verbsFor(id: string): readonly Verb[] {
   return Object.hasOwn(HOW_TO_PASS, id) ? HOW_TO_PASS[id as NeighbourId] : [];
 }

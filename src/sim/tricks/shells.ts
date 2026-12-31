@@ -43,7 +43,7 @@ export function spinLeft({ ticksLeft }: Pick<TrickBody, 'ticksLeft'>): number {
 
 function spin(level: Level, shell: TrickBody, thrower: PlayerState): void {
   Object.assign(shell, rollingFrom(level, thrower));
-  if (!hasFreeHand(thrower)) shell.ticksLeft = 0;
+  if (!hasFreeHand(thrower) && thrower.fall?.into !== 'drop') shell.ticksLeft = 0;
 }
 
 function bounce(level: Level, shell: TrickBody): void {

@@ -1,17 +1,21 @@
-import { DataTexture, type InstancedMesh, Mesh, type Object3D, type ShaderMaterial } from 'three';
+import { DataTexture, type InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, type Object3D, type ShaderMaterial, Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MatchRun } from '../../src/game/MatchRun';
 import { EdgeMarks } from '../../src/render/effects/EdgeMarks';
 import { type Blot, blotsOn, InkLayer, isUnderInk } from '../../src/render/effects/InkLayer';
 import { OwnMark } from '../../src/render/effects/OwnMark';
 import { Vignette } from '../../src/render/effects/Vignette';
-import { WorldView } from '../../src/render/WorldView';
+import type { Vision } from '../../src/render/core/Vision';
+import type { GroundAt } from '../../src/render/maze/ground';
+import type { PropId } from '../../src/render/tricks/shapes';
+import { TrickStage } from '../../src/render/tricks/TrickStage';
+import { type Snapshot, WorldView } from '../../src/render/WorldView';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { grant } from '../../src/sim/tricks/effects';
 import { SHELL } from '../../src/sim/tricks/tables';
-import { ITEM_IDS, type Threat } from '../../src/sim/tricks/types';
+import { ITEM_IDS, type ItemId, type Threat } from '../../src/sim/tricks/types';
 import { stubCanvas } from '../support/blankCanvas';
-import { ALL_TRICKS, bodyAt } from '../support/trickArena';
+import { ALL_TRICKS, bodyAt, trickArena } from '../support/trickArena';
 
 const SCREENS = [[320, 568], [360, 640], [390, 844], [844, 390], [1280, 800], [1920, 1080]] as const;
 const GRID = 90;
@@ -182,5 +186,99 @@ describe('the plain shapes of the tricks', () => {
       me.effects[effect] = 0;
     }
     match.world.dispose();
+  });
+});
+
+describe('the tricks on a slope', () => {
+  const slope: GroundAt = (x) => x / 2;
+  const cliff: GroundAt = (x) => (x < 1 ? 2 : 0);
+
+  function onGround(groundAt: GroundAt): { snapshot: Snapshot; partsOf: (id: ItemId | PropId) => Matrix4[]; draw: (extras?: Partial<Snapshot>) => void } {
+    const { level, state } = trickArena(2);
+    state.tricks!.baskets = [];
+    const stage = new TrickStage(level, new MeshBasicMaterial(), { sees: () => true } as unknown as Vision, groundAt);
+    const places = [{ x: 0, z: 0, height: 0 }, { x: 6, z: 0, height: 0 }];
+    const snapshot: Snapshot = { state, tick: 0, places, chaser: { x: 0, z: 0, facingX: 0, facingZ: 1 } as Snapshot['chaser'], pack: [], movers: [], gulls: [], bodies: [] };
+    const partsOf = (id: ItemId | PropId): Matrix4[] => {
+      const mesh = stage['meshes'].get(id)!;
+      return Array.from({ length: mesh.count }, (_, index) => {
+        const matrix = new Matrix4();
+        mesh.getMatrixAt(index, matrix);
+        return matrix;
+      });
+    };
+    return { snapshot, partsOf, draw: (extras = {}) => stage.update({ ...snapshot, ...extras }, 0, 1 / 60) };
+  }
+
+  const placeOf = (matrix: Matrix4): Vector3 => new Vector3().setFromMatrixPosition(matrix);
+
+  it('stretch the arm along the ground, without gaps from one end to the other', () => {
+    const { snapshot, partsOf, draw } = onGround(slope);
+    snapshot.state.tricks!.threats = [threat('polbo', { by: 0, victim: 1, ticksLeft: 0 })];
+    draw();
+    const ends = partsOf('arm').map((piece) => [-0.5, 0.5].map((end) => new Vector3(0, 0, end).applyMatrix4(piece)));
+    expect(ends[0][0].distanceTo(new Vector3(0, 0.3, 0))).toBeLessThan(0.001);
+    expect(ends.at(-1)![1].distanceTo(new Vector3(6, 3.3, 0))).toBeLessThan(0.001);
+    ends.slice(1).forEach(([start], piece) => expect(start.distanceTo(ends[piece][1])).toBeLessThan(0.001));
+    for (const { x, y } of ends.flat()) expect(y).toBeCloseTo(slope(x, 0) + 0.3);
+  });
+
+  it('fly from the height of whoever throws to the height of the ring, whatever the ground does between them', () => {
+    const { snapshot, partsOf, draw } = onGround(cliff);
+    const heightAt = (ticksLeft: number): number => {
+      snapshot.state.tricks!.threats = [threat('chestnut', { by: 0, victim: 1, x: 6, ticksLeft })];
+      draw();
+      return placeOf(partsOf('thrown')[0]).y;
+    };
+    const heights = Array.from({ length: 36 }, (_, tick) => heightAt(36 - tick));
+    expect(heights[0]).toBeGreaterThan(4);
+    expect(heights.at(-1)).toBeLessThan(0.8);
+    heights.slice(1).forEach((height, tick) => expect(Math.abs(height - heights[tick])).toBeLessThan(0.35));
+  });
+
+  it('lay flat on the slope what is on the floor, and keep upright what is in the hand', () => {
+    const { snapshot, partsOf, draw } = onGround(slope);
+    snapshot.state.tricks!.puddles = [{ x: 2, z: 0, ticksLeft: 100 }];
+    snapshot.state.players[0].item = 'platano';
+    draw({ bodies: [bodyAt(3, 0)] });
+    const uprightOf = (matrix: Matrix4): number => new Vector3(0, 1, 0).transformDirection(matrix).y;
+    const [puddle] = partsOf('puddle');
+    const rim = new Vector3(0.9, 0, 0).applyMatrix4(puddle);
+    expect(rim.y - slope(rim.x, 0)).toBeCloseTo(0.04);
+    const [held, dropped] = partsOf('platano').map(uprightOf);
+    expect(held).toBeCloseTo(1);
+    expect(dropped).toBeLessThan(0.95);
+  });
+
+  it('drop the scallop from an edge little by little', () => {
+    const { partsOf, draw } = onGround(cliff);
+    const heights = Array.from({ length: 30 }, (_, frame) => {
+      draw({ bodies: [{ ...bodyAt(frame * SHELL.speed, 0), trick: 'vieira', vx: SHELL.speed }] });
+      return placeOf(partsOf('vieira')[0]).y;
+    });
+    expect(heights[0]).toBeCloseTo(2 + SHELL.radius + 0.1);
+    expect(heights.at(-1)).toBeCloseTo(SHELL.radius + 0.1);
+    heights.slice(1).forEach((height, frame) => expect(heights[frame] - height).toBeLessThan(0.3));
+  });
+
+  it('keep the cloud over the head of whoever is in the air', () => {
+    const { snapshot, partsOf, draw } = onGround(cliff);
+    snapshot.state.tricks!.cloud = { by: 1, holder: 0, from: null, staysUntil: 0, ticksLeft: 100 };
+    draw();
+    const [resting] = partsOf('orballo').map(placeOf);
+    draw({ places: [{ ...snapshot.places[0], height: 1.5 }, snapshot.places[1]] });
+    expect(placeOf(partsOf('orballo')[0]).y - resting.y).toBeCloseTo(1.5);
+  });
+
+  it('leave clear of ink the player who is up on a hill, not the street below', () => {
+    const { rig } = race().world;
+    const ink = new InkLayer();
+    const { state } = trickArena(2);
+    grant(state.players[0], 'inked');
+    const at = { x: rig.focus.x, y: 3, z: rig.focus.z };
+    ink.update(state, at, rig, 1);
+    const { y } = new Vector3(at.x, at.y, at.z).project(rig.camera);
+    expect(ink.mesh.material.uniforms.clearing.value.y).toBeCloseTo(((1 - y) / 2) * rig.size[1]);
+    expect(ink.mesh.material.uniforms.clearing.value.y).toBeLessThan(rig.size[1] / 2 - 20);
   });
 });

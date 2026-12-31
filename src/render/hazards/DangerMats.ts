@@ -6,23 +6,29 @@ import { MAZE } from '../../sim/tuning';
 import type { Hazard } from '../../sim/types';
 import { INK_HEAD, inkUniform } from '../core/ink';
 import { Owned } from '../core/Owned';
+import { type GroundAt, SLOPE_FROM } from '../maze/ground';
 
 const HEIGHT = 0.025;
 const DEPTH = MAZE.corridor - 0.12;
 const LONGEST = 9.4;
 const RISE_TICKS = 9;
+const LEVEL_REACH = MAZE.cell + SLOPE_FROM;
+const LIFTED_REACH = MAZE.cell * 1.499;
 
 const VERTEX = `
 attribute vec2 size;
 attribute vec3 threat;
+attribute vec2 lift;
 varying vec2 vSpot;
 flat varying vec2 vSize;
 flat varying vec3 vThreat;
 void main() {
-  vSpot = (uv * 2.0 - 1.0) * size * 0.5;
+  float along = sign(position.x) * (abs(position.x) > 0.4 ? size.x * 0.5 : min(size.x * 0.5, ${LEVEL_REACH.toFixed(2)}));
+  float past = max(0.0, abs(along) - ${LEVEL_REACH.toFixed(2)}) / ${(LIFTED_REACH - LEVEL_REACH).toFixed(4)};
+  vSpot = vec2(along, (uv.y * 2.0 - 1.0) * size.y * 0.5);
   vSize = size * 0.5;
   vThreat = threat;
-  gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(along / size.x, past * (along < 0.0 ? lift.x : lift.y), position.z, 1.0);
 }`;
 
 const FRAGMENT = `
@@ -62,27 +68,33 @@ export class DangerMats {
   private readonly owned = new Owned();
   private readonly threats: InstancedBufferAttribute;
 
-  constructor(size: number, hazards: readonly Hazard[]) {
-    const geometry = this.owned.keep(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
+  constructor(size: number, hazards: readonly Hazard[], groundAt: GroundAt) {
+    const geometry = this.owned.keep(new PlaneGeometry(1, 1, 3, 1).rotateX(-Math.PI / 2));
     const material = this.owned.keep(
       new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     );
     Object.assign(material.uniforms, inkUniform());
     const sizes = new InstancedBufferAttribute(new Float32Array(hazards.length * 2), 2);
+    const lifts = new InstancedBufferAttribute(new Float32Array(hazards.length * 2), 2);
     this.threats = new InstancedBufferAttribute(new Float32Array(hazards.length * 3), 3);
     this.mesh = this.owned.keep(new InstancedMesh(geometry, material, Math.max(1, hazards.length)));
     this.mesh.count = hazards.length;
     const matrix = new Matrix4();
     hazards.forEach(({ cell, axis, variant }, index) => {
+      const [x, z] = [centreX(size, cell), centreZ(size, cell)];
+      const y = groundAt(x, z);
+      const riseAt = (end: number): number => (axis === 'x' ? groundAt(x + end, z) : groundAt(x, z - end)) - y;
       const length = Math.min(LONGEST, Math.max(0.7, mechanicOf(variant).reach * 2));
       matrix
         .makeRotationY(axis === 'x' ? 0 : Math.PI / 2)
         .scale(new Vector3(length, 1, DEPTH))
-        .setPosition(centreX(size, cell), HEIGHT, centreZ(size, cell));
+        .setPosition(x, y + HEIGHT, z);
       this.mesh.setMatrixAt(index, matrix);
       sizes.setXY(index, length, DEPTH);
+      lifts.setXY(index, riseAt(-LIFTED_REACH), riseAt(LIFTED_REACH));
     });
     geometry.setAttribute('size', sizes);
+    geometry.setAttribute('lift', lifts);
     geometry.setAttribute('threat', this.threats);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 1;

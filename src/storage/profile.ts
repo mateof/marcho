@@ -39,6 +39,8 @@ export interface SavedGamepad {
 
 export type Records = Record<Difficulty, number | null>;
 
+export type Rounds = Record<Difficulty, number>;
+
 type LaterMap = Exclude<MapId, 'porto'>;
 
 export interface Profile {
@@ -48,7 +50,8 @@ export interface Profile {
   records: Records;
   mapRecords: Partial<Record<LaterMap, Records>>;
   trickRecords: Partial<Record<MapId, Records>>;
-  rounds: Record<Difficulty, number>;
+  rounds: Rounds;
+  mapRounds: Partial<Record<LaterMap, Rounds>>;
   hintsSeen: string[];
   gamepads: SavedGamepad[];
 }
@@ -86,9 +89,13 @@ function parseRecords(value: unknown): Records {
   return byDifficulty(value, (time) => (typeof time === 'number' && Number.isFinite(time) && time > 0 ? time : null));
 }
 
-function parseMapRecords<Map extends MapId>(value: unknown, maps: readonly Map[]): Partial<Record<Map, Records>> {
+function parseRounds(value: unknown): Rounds {
+  return byDifficulty(value, (round) => (Number.isSafeInteger(round) && (round as number) >= 0 ? (round as number) : 0));
+}
+
+function byMap<Map extends MapId, T>(value: unknown, maps: readonly Map[], parse: (value: unknown) => T): Partial<Record<Map, T>> {
   const saved = asObject(value);
-  return Object.fromEntries(maps.filter((id) => Object.hasOwn(saved, id)).map((id) => [id, parseRecords(saved[id])])) as Partial<Record<Map, Records>>;
+  return Object.fromEntries(maps.filter((id) => Object.hasOwn(saved, id)).map((id) => [id, parse(saved[id])])) as Partial<Record<Map, T>>;
 }
 
 function parseGamepads(value: unknown): SavedGamepad[] {
@@ -132,9 +139,10 @@ export function parseProfile(text: string | null, language: Language): Profile {
     character: parsePerson(saved.character),
     outfits: Object.fromEntries(PERSON_IDS.map((id) => [id, parseOutfit(outfits[id], id)])) as Record<PersonId, Outfit>,
     records: parseRecords(saved.records),
-    mapRecords: parseMapRecords(saved.mapRecords, LATER_MAPS),
-    trickRecords: parseMapRecords(saved.trickRecords, MAP_IDS),
-    rounds: byDifficulty(saved.rounds, (value) => (Number.isSafeInteger(value) && (value as number) >= 0 ? (value as number) : 0)),
+    mapRecords: byMap(saved.mapRecords, LATER_MAPS, parseRecords),
+    trickRecords: byMap(saved.trickRecords, MAP_IDS, parseRecords),
+    rounds: parseRounds(saved.rounds),
+    mapRounds: byMap(saved.mapRounds, LATER_MAPS, parseRounds),
     hintsSeen: hints.filter((hint): hint is string => typeof hint === 'string').slice(0, MOST_HINTS),
     gamepads: parseGamepads(saved.gamepads),
   };
@@ -185,9 +193,10 @@ export class ProfileStore {
     this.save();
   }
 
-  takeRound(difficulty: Difficulty): number {
-    const round = this.profile.rounds[difficulty];
-    this.profile.rounds[difficulty] = round + 1;
+  takeRound(difficulty: Difficulty, map: MapId = 'porto'): number {
+    const rounds = map === 'porto' ? this.profile.rounds : (this.profile.mapRounds[map] ??= parseRounds(null));
+    const round = rounds[difficulty];
+    rounds[difficulty] = round + 1;
     this.save();
     return round;
   }
