@@ -23,6 +23,7 @@ export const dorinda: Person = {
   name: 'Dorinda',
   trade: 'meiga',
   skin: FACE.skin,
+  hair: { color: HAIR, streak: STREAK },
   outfit: { head: 'witch', body: 'witch', extra: 'lantern', shoes: 'boots', thread: 'net' },
   head(sculpt) {
     new FaceSculptor(sculpt, FACE).head().nose().mouths('even');

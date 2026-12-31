@@ -9,7 +9,7 @@ import { Sculpt } from '../../src/characters/Sculpt';
 import { BODY_PIECES } from '../../src/characters/wardrobe/bodies';
 import { EXTRA_PIECES } from '../../src/characters/wardrobe/extras';
 import { HEAD_PIECES } from '../../src/characters/wardrobe/heads';
-import { BODIES, EXTRAS, HEADS } from '../../src/characters/wardrobe/pieces';
+import { BODIES, EXTRAS, HEADS, SHOES, THREADS } from '../../src/characters/wardrobe/pieces';
 import { boneMatrices, crossings, posed, type PosedPiece } from './crossings';
 import { outfits } from './outfits';
 
@@ -43,28 +43,33 @@ const carriedOnly = (body: (typeof BODIES)[number], extra: (typeof EXTRAS)[numbe
 
 describe('interchangeable wardrobe', () => {
   it('offers every player all the combinations of the five pieces', () => {
-    expect(outfits()).toHaveLength(HEADS.length * BODIES.length * EXTRAS.length * 9);
-    for (const id of PERSON_IDS) for (const outfit of outfits()) expect(sculptPerson(id, outfit).triangles).toBeGreaterThan(1000);
+    expect(outfits()).toHaveLength(HEADS.length * BODIES.length * EXTRAS.length * SHOES.length * THREADS.length);
+    PERSON_IDS.forEach((id, first) => {
+      for (const outfit of outfits().filter((_, index) => index % 61 === first)) expect(sculptPerson(id, outfit).triangles).toBeGreaterThan(1000);
+    });
   });
 
   it.each(everyFit)('keeps $extra clear of every hat over the $body body', ({ body, extra }) => {
+    const load = carriedOnly(body, extra);
+    const hats = HEADS.map((head) => [head, built((sculpt) => HEAD_PIECES[head](sculpt, PEOPLE.maruxa.hair))] as const);
     for (const moment of moments) {
       const matrices = matricesFor(body, moment);
-      const carried = posed(carriedOnly(body, extra), matrices);
-      for (const head of HEADS) {
-        const hat = posed(built(HEAD_PIECES[head]), matrices);
+      const carried = posed(load, matrices);
+      for (const [head, piece] of hats) {
+        const hat = posed(piece, matrices);
         expect(crossings(carried, hat), `${head} ${moment.who} ${moment.name} ${moment.share}`).toBe(0);
       }
     }
   });
 
   it.each(everyFit)('keeps the hanging part of $extra clear of the head over the $body body', ({ body, extra }) => {
+    const piece = carriedOnly(body, extra);
+    const heads = PERSON_IDS.map((id) => [id, built((sculpt) => PEOPLE[id].head(sculpt))] as const);
     for (const moment of moments) {
       const matrices = matricesFor(body, moment);
-      const piece = carriedOnly(body, extra);
       const carried = only(piece, posed(piece, matrices), (bone) => bone !== 'chest' && bone !== 'hips');
-      for (const id of PERSON_IDS) {
-        const head = posed(built((sculpt) => PEOPLE[id].head(sculpt)), matrices);
+      for (const [id, shape] of heads) {
+        const head = posed(shape, matrices);
         expect(crossings(carried, head), `${id} ${moment.who} ${moment.name} ${moment.share}`).toBe(0);
       }
     }

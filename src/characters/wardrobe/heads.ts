@@ -2,8 +2,11 @@ import { Color, Matrix4, Vector3 } from 'three';
 import { HEAD, type Point } from '../rig';
 import { type Finish, loftSurface, type Sculpt } from '../Sculpt';
 import { printed } from '../prints';
-import type { HeadId, Piece } from './pieces';
+import { onHead } from '../face';
+import { mix } from '../math';
+import type { HeadId, HeadPiece } from './pieces';
 
+const TAU = Math.PI * 2;
 const CROWN = { x: 0.345, z: 0.318 };
 
 function worn(back: number, tilt = 0): Matrix4 {
@@ -28,7 +31,7 @@ function brim(sculpt: Sculpt, place: Matrix4, height: number, inner: number, rim
   sculpt.grid({ ...finish, color: ({ u }) => new Color(lining).multiplyScalar(Math.round(u * columns) % 2 ? 0.86 : 1.06), shade: 0.2, glow: 0.34, bone: 'head', place, columns, rows: 1, at: (u, v) => side(true)(u, 1 - v) });
 }
 
-const straw: Piece = (sculpt) => {
+const straw: HeadPiece = (sculpt) => {
   const place = worn(0.5, 0.06);
   const light = new Color(0xffdf8e);
   const dark = new Color(0xd8a548);
@@ -60,7 +63,7 @@ const straw: Piece = (sculpt) => {
   flower([0.18, 0.2, 0.275]);
 };
 
-const witch: Piece = (sculpt) => {
+const witch: HeadPiece = (sculpt) => {
   const place = worn(0.42, -0.1);
   const violet = new Color(0x6a3fa8);
   const deep = new Color(0x442474);
@@ -97,7 +100,7 @@ const witch: Piece = (sculpt) => {
   sculpt.blob([0.51, 0.37, -0.13], [0.045, 0.045, 0.045], 5, 2, { bone: 'head', place, color: 0xffd257, glow: 0.35 });
 };
 
-const beanie: Piece = (sculpt) => {
+const beanie: HeadPiece = (sculpt) => {
   const place = worn(0.42, 0.05);
   const wool = new Color(0xd6452f);
   const dark = new Color(0x9c2a26);
@@ -145,4 +148,90 @@ const beanie: Piece = (sculpt) => {
   });
 };
 
-export const HEAD_PIECES: Record<HeadId, Piece> = { straw, witch, beanie };
+const kerchief: HeadPiece = (sculpt) => {
+  const cloth = new Color(0xf6b93a);
+  const deep = new Color(0xd98a24);
+  const edge = (around: number): number => {
+    const side = Math.abs(around);
+    return side < 0.95 ? 0.62 - side * side * 0.24 : mix(0.4, -0.5, Math.min(1, (side - 0.95) / 0.6));
+  };
+  sculpt.grid({
+    columns: 14,
+    rows: 4,
+    bone: 'head',
+    color: ({ u, v }) => (v < 0.3 ? new Color(0xb52b3f) : cloth.clone().lerp(deep, (Math.round(u * 14) % 2) * 0.35)),
+    at: (u, v) => {
+      const around = Math.PI - u * TAU;
+      const row = v * 4;
+      const share = Math.max(0, row - 1) / 3;
+      return onHead(around, mix(edge(around), Math.PI / 2, share), Math.min(1, row) * (0.066 + Math.max(0, Math.abs(around) - 1.4) * (1 - share) * 0.03));
+    },
+  });
+  const tail = (outside: boolean) => (u: number, v: number): Vector3 => {
+    const side = (outside ? u : 1 - u) * 2 - 1;
+    return new Vector3(side * 0.17 * v, 1.03 + v * 0.125, -0.388 + side * side * 0.05 * v + (outside ? -0.012 : 0.004));
+  };
+  for (const outside of [true, false]) sculpt.grid({ columns: 2, rows: 2, bone: 'head', color: ({ v }) => (v < 0.2 ? new Color(0xb52b3f) : cloth.clone()), at: tail(!outside) });
+  sculpt.blob([0, 1.075, -0.392], [0.04, 0.03, 0.028], 6, 3, { bone: 'head', color: 0xd98a24 });
+};
+
+const bun: HeadPiece = (sculpt, { color, streak }) => {
+  const place = worn(0.5);
+  const base = new Color(color);
+  const other = new Color(streak);
+  sculpt.loft({ sides: 12, bone: 'head', place, color: 0xf6c21c, stations: [{ at: [0, 0.225, 0], x: 0.232, z: 0.216 }, { at: [0, 0.262, 0], x: 0.228, z: 0.212 }, { at: [0, 0.295, 0], x: 0.16, z: 0.15 }] });
+  sculpt.loft({
+    sides: 9,
+    bone: 'head',
+    place,
+    color: ({ u, v }) => base.clone().lerp(other, ((Math.round(u * 9) + Math.round(v * 5)) % 2) * 0.6),
+    stations: [
+      { at: [0, 0.27, 0], x: 0.11, z: 0.11 },
+      { at: [0, 0.33, 0], x: 0.158, z: 0.15 },
+      { at: [0, 0.41, 0], x: 0.17, z: 0.162 },
+      { at: [0, 0.49, 0], x: 0.12, z: 0.115 },
+      { at: [0, 0.52, 0], x: 0, z: 0 },
+    ],
+  });
+  sculpt.loft({
+    sides: 5,
+    bone: 'head',
+    place,
+    front: [0, 0, 1],
+    color: ({ v }) => new Color(v < 0.15 ? 0xff7a8a : v < 0.8 ? 0xffc22e : v < 0.95 ? 0xf3d2a4 : 0x2a1830),
+    stations: [{ at: [-0.3, 0.28, 0.02], x: 0.022, z: 0.022 }, { at: [-0.25, 0.305, 0.02], x: 0.022, z: 0.022 }, { at: [0.22, 0.545, 0.02], x: 0.022, z: 0.022 }, { at: [0.29, 0.58, 0.02], x: 0, z: 0 }],
+  });
+};
+
+const monteira: HeadPiece = (sculpt) => {
+  const place = worn(0.34, 0.08);
+  const velvet = new Color(0xc4262e);
+  const dark = new Color(0x7a1526);
+  sculpt.loft({
+    sides: 10,
+    bone: 'head',
+    place,
+    color: ({ u, v }) => velvet.clone().lerp(dark, (Math.round(u * 10) % 2) * 0.3 + (v > 0.8 ? 0.2 : 0)),
+    stations: [
+      { at: [0, 0.08, 0], x: 0.36, z: 0.333 },
+      { at: [0, 0.23, 0], x: 0.315, z: 0.31 },
+      { at: [0, 0.36, 0.01], x: 0.17, z: 0.275 },
+      { at: [0, 0.45, 0.02], x: 0.045, z: 0.235 },
+      { at: [0, 0.455, 0.02], x: 0, z: 0.05 },
+    ],
+  });
+  for (const side of [-1, 1]) {
+    const flap = (outside: boolean) => (u: number, v: number): Vector3 => {
+      const along = (outside === side > 0 ? 1 - u : u) * 2 - 1;
+      const turn = along * 1.25;
+      const tall = (1 - Math.abs(along) ** 1.5) * 0.12;
+      const out = 0.018 + v * 0.03 + (outside ? 0.014 : 0);
+      return new Vector3(side * Math.cos(turn) * (CROWN.x + out), 0.055 + v * (0.05 + tall), Math.sin(turn) * (CROWN.z + out));
+    };
+    for (const outside of [true, false]) sculpt.grid({ columns: 6, rows: 1, bone: 'head', place, color: ({ v }) => new Color(outside && v > 0.5 ? 0xe0a92e : 0x2a1a30), at: flap(outside) });
+  }
+  sculpt.blob([0, 0.47, 0.2], [0.055, 0.055, 0.055], 6, 4, { bone: 'head', place, color: 0xffc22e });
+  sculpt.blob([0, 0.465, -0.17], [0.045, 0.045, 0.045], 6, 3, { bone: 'head', place, color: 0x5fb04a });
+};
+
+export const HEAD_PIECES: Record<HeadId, HeadPiece> = { straw, witch, beanie, kerchief, bun, monteira };

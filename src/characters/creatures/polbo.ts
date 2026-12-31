@@ -96,13 +96,13 @@ const pot = (sculpt: Sculpt): void => {
 
 const mantle = (sculpt: Sculpt): void => {
   sculpt.grid({
-    columns: 14,
-    rows: 7,
+    columns: 12,
+    rows: 6,
     bone: ({ y }) => {
       const share = Math.min(1, Math.max(0, (y - 0.95) / 0.35));
       return [['head', 1 - share], ['crown', share]];
     },
-    color: ({ y, u }) => SKIN.clone().lerp(DARK, Math.max(0, y - 1.0) * 1.1 + (Math.round(u * 14) % 3 === 0 ? 0.12 : 0)),
+    color: ({ y, u }) => SKIN.clone().lerp(DARK, Math.max(0, y - 1.0) * 1.1 + (Math.round(u * 12) % 3 === 0 ? 0.12 : 0)),
     at: (u, v) => {
       const turn = u * TAU;
       const rise = (v - 0.5) * Math.PI;
@@ -130,7 +130,7 @@ export function sculptPolbo(detail?: Detail): Sculpt {
   });
   tentacle(sculpt, 'cover', [[-0.2, 0.36, 0.2], [-0.27, 0.47, 0.32], [-0.31, 0.6, 0.41], [-0.27, 0.74, 0.445], [-0.17, 0.83, 0.455], [-0.08, 0.84, 0.46], [-0.05, 0.79, 0.475], [-0.09, 0.765, 0.485], [-0.115, 0.79, 0.485]], 0.082, [0, 0, 1]);
   for (const [x, z, size, rise] of [[0.27, 0.17, 0.066, 0.49], [0.15, 0.31, 0.055, 0.47], [-0.03, 0.34, 0.07, 0.5], [0.33, 0.02, 0.05, 0.48], [0.07, 0.36, 0.036, 0.57], [0.29, 0.25, 0.03, 0.6]]) {
-    sculpt.hidden('prop', [x, 0.36, z], (piece) => piece.blob([x, rise, z], [size, size, size], 6, 4, { bone: 'stand', color: 0xc9fbff, glow: 0.3, shade: 0.2 }));
+    sculpt.hidden('prop', [x, 0.36, z], (piece) => piece.blob([x, rise, z], [size, size, size], 5, 3, { bone: 'stand', color: 0xc9fbff, glow: 0.3, shade: 0.2 }));
   }
   return sculpt;
 }

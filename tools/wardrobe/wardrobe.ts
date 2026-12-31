@@ -1,10 +1,7 @@
 import { DoubleSide, MeshBasicMaterial } from 'three';
 import { Animator } from '../../src/characters/animation/Animator';
-import type { PlayerClip } from '../../src/characters/animation/playerClips';
-import { trinketsAt } from '../../src/characters/animation/trinkets';
 import { paintAtlas } from '../../src/characters/atlas';
-import { CLOSE_TRIANGLE_BUDGET, TRIANGLE_BUDGET } from '../../src/characters/budget';
-import { CAST, clipsOf, createCharacter, isPlayer, ROLE_IDS, type RoleId } from '../../src/characters/cast';
+import { BUDGETS, CAST, clipsOf, createCharacter, isPlayer, ROLE_IDS, type RoleId, trinketsOf } from '../../src/characters/cast';
 import type { CharacterModel } from '../../src/characters/CharacterModel';
 import { createCharacterMaterial } from '../../src/characters/characterMaterial';
 import { PEOPLE } from '../../src/characters/people';
@@ -21,13 +18,13 @@ interface Actor {
 
 const PIECES = { head: ['Cabeza', HEADS], body: ['Corpo', BODIES], extra: ['Complemento', EXTRAS], shoes: ['Calzado', SHOES], thread: ['Fío', THREADS] } as const;
 const PIECE_NAMES: Record<string, string> = {
-  straw: 'Sombreiro de palla', witch: 'De meiga', beanie: 'Gorro mariñeiro', farmer: 'Mandil', neoprene: 'Neopreno', potatoes: 'Saco de patacas', lantern: 'Farol', barnacles: 'Rede de percebes', clogs: 'Zocas', boots: 'Botas', booties: 'Escarpíns', wool: 'Lá', net: 'Rede', rope: 'Corda de barco',
+  straw: 'Sombreiro de palla', witch: 'De meiga', beanie: 'Gorro mariñeiro', kerchief: 'Pano', bun: 'Moño con lapis', monteira: 'Monteira', farmer: 'Mandil', neoprene: 'Neopreno', miller: 'Dengue e refaixo', fishwife: 'Mandil de peixeira', piper: 'Traxe de gaiteiro', potatoes: 'Saco de patacas', lantern: 'Farol', barnacles: 'Rede de percebes', sieve: 'Peneira', fish: 'Cesta de peixe', bagpipe: 'Gaita', clogs: 'Zocas', boots: 'Botas', booties: 'Escarpíns', slippers: 'Zapatos de baile', wellies: 'Botas de auga', gaiters: 'Polainas', wool: 'Lá', net: 'Rede', rope: 'Corda de barco', corn: 'Fío de millo',
 };
 const CLIP_NAMES: Record<string, string> = {
-  idle: 'Repouso', run: 'Correr', jump: 'Saltar', dizzy: 'Atordado', cheer: 'Celebrar', gesture: 'Xesto propio', stop: 'Parar', pat: 'Palmada', sure: 'Seguro', doubt: 'Dubida', asleep: 'Durmido', warning: 'Aviso', watching: 'Mirando',
+  idle: 'Repouso', run: 'Correr', jump: 'Saltar', dizzy: 'Atordado', cheer: 'Celebrar', gesture: 'Xesto propio', stop: 'Parar', pat: 'Palmada', sure: 'Seguro', doubt: 'Dubida', asleep: 'Durmido', warning: 'Aviso', watching: 'Mirando', play: 'Tocar', spin: 'Xirar', drive: 'Circular', peel: 'Sacar a pala', taut: 'Corda tensa', turnHigh: 'Volta coa escada alta', turnLow: 'Volta coa escada baixa', bow: 'Reverencia', bite: 'Morder', giveUp: 'Renderse', unravel: 'Desfacerse en la', eat: 'Comer', proud: 'Marchar orgulloso', sit: 'Sentada', raise: 'Pinzas arriba', hide: 'Agochados', out: 'Fóra', flame: 'Lapa', low: 'Raio baixo', double: 'Raio dobre', burp: 'Eructo',
 };
 const CROWD: readonly (readonly [id: RoleId, clip: string, x: number, z: number])[] = [
-  ['maruxa', 'run', -1.65, 0], ['dorinda', 'run', -0.55, 0], ['suso', 'run', 0.55, 0], ['maruxa', 'jump', 1.65, 0], ['herminia', 'stop', -1.6, -3], ['quico', 'cheer', 0, -3], ['polbo', 'watching', 1.6, -3],
+  ['maruxa', 'run', -1.2, 0.6], ['carmina', 'run', 0, 0.6], ['pura', 'jump', 1.2, 0.6], ['anxo', 'run', 0.6, 2.2], ['cans', 'run', -0.7, 2.4], ['peliqueiro', 'warning', -1.4, -2], ['balbina', 'spin', 0, -2], ['farruco', 'play', 1.4, -2], ['xabaril', 'warning', -1.3, -4.6], ['centola', 'sit', 1, -4.6],
 ];
 
 function find<T extends HTMLElement>(id: string): T {
@@ -154,13 +151,13 @@ function frame(now: number): void {
     if (animator.finished) animator.play(animator.playing);
     model.mesh.rotation.y = (Number(turn.value) * Math.PI) / 180;
     trinkets.group.rotation.y = model.mesh.rotation.y;
-    if (isPlayer(id)) trinkets.show(trinketsAt(id, animator.playing as PlayerClip, animator.time % clipsOf(id, outfit)[animator.playing].seconds));
+    trinkets.show(trinketsOf(id, animator.playing, animator.time % clipsOf(id, outfit)[animator.playing].seconds));
   }
   stage.render();
   frames++;
   if (now - since > 500) {
     const triangles = actors.map(({ model }) => (model.mesh.geometry.index?.count ?? 0) / 3);
-    facts.value = `${Math.round((frames * 1000) / (now - since))} fps · ${triangles.join(' + ')} triángulos (máximo ${switches.detailed ? CLOSE_TRIANGLE_BUDGET : TRIANGLE_BUDGET} cada un)`;
+    facts.value = `${Math.round((frames * 1000) / (now - since))} fps · ${triangles.join(' + ')} triángulos (máximo ${actors.map(({ id }) => BUDGETS[CAST[id].family][switches.detailed ? 'close' : 'race']).join(' + ')})`;
     since = now;
     frames = 0;
   }

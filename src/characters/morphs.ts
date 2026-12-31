@@ -15,4 +15,6 @@ export const MORPHS = [
   'prop',
 ] as const;
 
+export const PLAYER_MORPHS = [...MORPHS, 'patched'] as const;
+
 export type Morph = (typeof MORPHS)[number];

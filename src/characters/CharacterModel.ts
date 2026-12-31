@@ -1,19 +1,20 @@
 import { Bone, type BufferGeometry, type Material, Matrix4, Skeleton, SkinnedMesh, Vector3 } from 'three';
 import type { Pose } from './animation/pose';
 import { hand, SIDES } from './limbs';
-import { MORPHS } from './morphs';
+import { MORPHS, PLAYER_MORPHS } from './morphs';
 import { PEOPLE, type PersonId } from './people';
 import { BODY_BONES, type BoneSpec } from './rig';
 import { type Detail, Sculpt } from './Sculpt';
 import { BODY_PIECES } from './wardrobe/bodies';
 import { EXTRA_PIECES, THREAD_PIECES } from './wardrobe/extras';
 import { HEAD_PIECES } from './wardrobe/heads';
+import { sewMend } from './wardrobe/mend';
 import type { Outfit } from './wardrobe/pieces';
 import { SHOE_PIECES } from './wardrobe/shoes';
 
 export const BODY_BONE_NAMES = BODY_BONES.map(({ name }) => name);
 
-const DRAWN_BY: Partial<Record<Outfit['extra'], PersonId>> = { barnacles: 'suso' };
+const DRAWN_BY: Partial<Record<Outfit['extra'], PersonId>> = { barnacles: 'suso', bagpipe: 'anxo' };
 
 const NEGATIVE_FACES = new Set(['lookX', 'lookY', 'browSkew']);
 
@@ -22,8 +23,9 @@ export function sculptPerson(id: PersonId, outfit: Outfit = PEOPLE[id].outfit, d
   const body = BODY_PIECES[outfit.body];
   const sculpt = new Sculpt(detail);
   person.head(sculpt);
-  HEAD_PIECES[outfit.head](sculpt);
+  HEAD_PIECES[outfit.head](sculpt, person.hair);
   body.build(sculpt, person.skin);
+  sewMend(sculpt, body.mend);
   for (const side of SIDES) hand(sculpt, side, person.skin);
   SHOE_PIECES[outfit.shoes](sculpt);
   EXTRA_PIECES[outfit.extra](sculpt, body, DRAWN_BY[outfit.extra] === id);
@@ -36,8 +38,9 @@ export class CharacterModel {
   readonly mesh: SkinnedMesh<BufferGeometry, Material>;
   readonly bones: ReadonlyMap<string, Bone>;
   readonly rest: ReadonlyMap<string, Vector3>;
+  private patched = false;
 
-  constructor(sculpt: Sculpt, material: Material, specs: readonly BoneSpec[] = BODY_BONES, morphs: readonly string[] = MORPHS) {
+  constructor(sculpt: Sculpt, material: Material, specs: readonly BoneSpec[] = BODY_BONES, morphs: readonly string[] = specs === BODY_BONES ? PLAYER_MORPHS : MORPHS) {
     const geometry = sculpt.build(specs.map(({ name }) => name), morphs);
     this.mesh = new SkinnedMesh(geometry, material);
     const bones = new Map<string, Bone>();
@@ -69,6 +72,15 @@ export class CharacterModel {
     this.mesh.morphTargetInfluences[index] = share;
   }
 
+  get isPatched(): boolean {
+    return this.patched;
+  }
+
+  set isPatched(patched: boolean) {
+    this.patched = patched;
+    this.setMorph('patched', patched ? 1 : 0);
+  }
+
   show({ bones, faces, shift, stretch }: Pose): void {
     for (const [name, bone] of this.bones) {
       const turn = bones[name];
@@ -84,6 +96,7 @@ export class CharacterModel {
     }
     this.mesh.morphTargetInfluences?.fill(0);
     for (const [name, share] of Object.entries(faces)) this.setMorph(name, Math.max(NEGATIVE_FACES.has(name) ? -1 : 0, Math.min(1, share)));
+    if (this.patched) this.setMorph('patched', 1);
   }
 
   dispose(): void {

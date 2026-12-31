@@ -1,10 +1,10 @@
 import { smooth } from '../math';
 import type { PersonId } from '../people';
 import type { Point } from '../rig';
-import { DIZZY_SECONDS, JUGGLE_BEAT, JUGGLE_SECONDS, type PlayerClip, WAVE_HITS } from './playerClips';
+import { CLAPS, DIZZY_SECONDS, JUGGLE_BEAT, JUGGLE_SECONDS, KISS_SECONDS, NOTE_BEAT, type PlayerClip, SQUEAK_SECONDS, WAVE_HITS } from './playerClips';
 import { TAU } from './pose';
 
-export const TRINKET_KINDS = ['skein', 'potato', 'moth', 'splash'] as const;
+export const TRINKET_KINDS = ['skein', 'potato', 'moth', 'splash', 'puff', 'fish', 'note', 'shout'] as const;
 export type TrinketKind = (typeof TRINKET_KINDS)[number];
 
 export interface Trinket {
@@ -80,9 +80,65 @@ const wave = (seconds: number): Trinket[] => {
   return [body, ...drops];
 };
 
+export function cloud(seconds: number, start: number, from: Point, size: number, count = 5, lasts = 0.8): Trinket[] {
+  const life = seconds - start;
+  if (life <= 0 || life >= lasts) return [];
+  const share = life / lasts;
+  return Array.from({ length: count }, (_, index) => {
+    const turn = index * 2.4 + start * 5;
+    const reach = size * (0.4 + share * 1.6);
+    return {
+      kind: 'puff',
+      at: [from[0] + Math.sin(turn) * reach, from[1] + share * size * (1.4 + (index % 3) * 0.5), from[2] + Math.cos(turn) * reach * 0.7],
+      turn: [turn, turn * 2, 0],
+      size: size * smooth(0, 0.2, share) * smooth(1, 0.45, share) * (0.75 + (index % 3) * 0.2),
+    };
+  });
+}
+
+export function tune(seconds: number, from: number, to: number, mouth: Point): Trinket[] {
+  const found: Trinket[] = [];
+  for (let start = from, index = 0; start < to; start += NOTE_BEAT, index++) {
+    const life = seconds - start;
+    if (life <= 0 || life >= 1.3) continue;
+    const side = index % 2 ? 1 : -1;
+    found.push({ kind: 'note', at: [mouth[0] + side * (0.12 + life * 0.38), mouth[1] + life * 0.75, mouth[2] + Math.sin(life * 6) * 0.05], turn: [0, 0, side * Math.sin(life * 7) * 0.3], size: smooth(0, 0.15, life) * smooth(1.3, 0.95, life) });
+  }
+  return found;
+}
+
+const flour = (seconds: number): Trinket[] => {
+  const feet = [0.4, 1.2, 2, 2.8].flatMap((start, index) => cloud(seconds, start, [index % 2 ? 0.2 : -0.2, 0.08, 0.1], 0.13, 4, 0.7));
+  return [...feet, ...cloud(seconds, 1.75, [0, 0.5, 0], 0.24, 9, 1.3)];
+};
+
+const flyingFish = (seconds: number): Trinket[] => {
+  const share = (seconds - 0.6) / (KISS_SECONDS - 0.6);
+  if (share <= 0) return [];
+  const after = seconds - KISS_SECONDS;
+  if (share < 1) {
+    const arc = 4 * share * (1 - share);
+    return [{ kind: 'fish', at: [-0.44 - share * 0.03, 0.95 + share * 0.08 + arc * 1.0, 0.18 + share * 0.05], turn: [0, 0, -share * TAU + Math.PI * 0.5], size: 1 }];
+  }
+  return [{ kind: 'fish', at: [-0.47 - smooth(0.6, 1.2, after) * 0.5, 1.03 - smooth(0.6, 1.2, after) * 0.6, 0.23], turn: [0, 0, Math.PI * 0.5 + Math.sin(after * 14) * 0.18], size: smooth(1.25, 0.95, after) }];
+};
+
+const CHEERS: Record<PersonId, (seconds: number) => Trinket[]> = {
+  maruxa: juggled,
+  dorinda: moths,
+  suso: wave,
+  carmina: flour,
+  pura: flyingFish,
+  anxo: (seconds) => tune(seconds, 0.3, 2.6, [0, 1.2, 0.4]),
+};
+
+const GESTURES: Partial<Record<PersonId, (seconds: number) => Trinket[]>> = {
+  carmina: (seconds) => CLAPS.flatMap((moment) => cloud(seconds, moment, [0, 0.68, 0.46], 0.2, 7)),
+  anxo: (seconds) => tune(seconds, SQUEAK_SECONDS, SQUEAK_SECONDS + 0.1, [-0.05, 1.1, 0.45]),
+};
+
 export function trinketsAt(person: PersonId, clip: PlayerClip, seconds: number): Trinket[] {
   if (clip === 'dizzy') return skeins(seconds);
-  if (clip !== 'cheer') return [];
-  if (person === 'maruxa') return juggled(seconds);
-  return person === 'dorinda' ? moths(seconds) : wave(seconds);
+  if (clip === 'cheer') return CHEERS[person](seconds);
+  return clip === 'gesture' ? (GESTURES[person]?.(seconds) ?? []) : [];
 }

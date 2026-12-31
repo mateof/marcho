@@ -2,7 +2,7 @@ import { Color, Vector3 } from 'three';
 import { arm, belt, cloakSkin, FRONT, leg, patch, SIDES, skirtSkin, torso, torsoAt, torsoSkin } from '../limbs';
 import { printed } from '../prints';
 import type { Sculpt, Surface } from '../Sculpt';
-import type { BodyId, BodyPiece } from './pieces';
+import type { BodyId, BodyPiece, Mend } from './pieces';
 
 const TAU = Math.PI * 2;
 
@@ -34,9 +34,13 @@ const apron = (u: number, v: number, lift: number): Vector3 => {
   return new Vector3(Math.cos(turn) * (0.192 + drop * 0.075 + wave), 0.53 - drop * 0.29, Math.sin(turn) * (0.16 + drop * 0.1 + wave));
 };
 
+const REAR = FRONT + 0.4;
+const SEAT: Mend = { turn: REAR, height: 0.4, x: 0.196, z: 0.168, slope: 0, bone: 'hips' };
+
 const farmer: BodyPiece = {
   belly: 0.19,
   spine: 0.15,
+  mend: SEAT,
   build(sculpt, skin) {
     const plaid = 0xffffff;
     torso(sculpt, plaid, { from: 1, print: printed('plaid') });
@@ -65,6 +69,7 @@ const farmer: BodyPiece = {
 const witch: BodyPiece = {
   belly: 0.185,
   spine: 0.235,
+  mend: { turn: FRONT - 0.09, height: 0.36, x: 0.212, z: 0.186, slope: 0.22, bone: skirtSkin },
   build(sculpt, skin) {
     const plum = new Color(0x8a4aa6);
     const night = new Color(0x4a2a72);
@@ -123,6 +128,7 @@ const witch: BodyPiece = {
 const neoprene: BodyPiece = {
   belly: 0.18,
   spine: 0.16,
+  mend: SEAT,
   build(sculpt) {
     const rubber = new Color(0x2f4157);
     const dark = new Color(0x1f2a37);
@@ -146,4 +152,108 @@ const neoprene: BodyPiece = {
   },
 };
 
-export const BODY_PIECES: Record<BodyId, BodyPiece> = { farmer, witch, neoprene };
+const miller: BodyPiece = {
+  belly: 0.2,
+  spine: 0.225,
+  mend: { turn: REAR, height: 0.38, x: 0.236, z: 0.2, slope: 0.4, bone: skirtSkin },
+  build(sculpt, skin) {
+    const linen = 0xfff6e6;
+    const garnet = new Color(0xa8243a);
+    const velvet = new Color(0x2a1a30);
+    const petticoat = new Color(0xd8492f);
+    torso(sculpt, linen, { from: 2 });
+    skirtBell(sculpt, [[0.1, 0.325, 0.295], [0.15, 0.31, 0.28], [0.33, 0.25, 0.225], [0.48, 0.19, 0.158], [0.53, 0.176, 0.147]], ({ v, u }) => (v > 0.1 && v < 0.3 ? new Color(0xffc22e) : petticoat.clone().lerp(garnet, (Math.round(u * 14) % 2) * 0.55)), 14);
+    sculpt.grid({
+      columns: 7,
+      rows: 3,
+      bone: skirtSkin,
+      color: ({ v, u }) => (v < 0.05 || u < 0.05 || u > 0.95 ? new Color(0x6a4a86) : velvet.clone()),
+      at: (u, v) => {
+        const turn = (0.03 + u * 0.44) * TAU;
+        const drop = 1 - v;
+        const wide = 0.186 + drop ** 1.15 * 0.13;
+        return new Vector3(Math.cos(turn) * wide, 0.52 - drop * 0.34, Math.sin(turn) * wide * 0.9);
+      },
+    });
+    belt(sculpt, [0.5, 0.55], 0.022, 0xffc22e);
+    const dengue = ({ v }: { v: number }): Color => (v < 0.05 ? velvet.clone() : garnet.clone());
+    for (const middle of [FRONT, FRONT + 0.5]) patch(sculpt, [middle - 0.2, middle + 0.2], [0.6, 0.835], 0.014, 4, 3, { color: dengue });
+    for (const side of SIDES) {
+      strap(sculpt, [FRONT + side * 0.13, 0.565], [FRONT - side * 0.05, 0.79], 0.05, 0.024, 0x7d1a30, 2);
+      arm(sculpt, side, [0.064, 0.08, 0.084, 0.076, 0.052], ({ y }) => new Color(linen).lerp(new Color(0xd9cfe6), y < 0.6 ? 0.35 : 0));
+      arm(sculpt, side, [0.046, 0.034, 0.02], skin, {}, 4);
+    }
+    sculpt.blob([0, 0.775, 0.142], [0.024, 0.024, 0.014], 6, 2, { bone: 'chest', color: 0xffd257 });
+  },
+};
+
+const fishwife: BodyPiece = {
+  belly: 0.195,
+  spine: 0.15,
+  mend: SEAT,
+  build(sculpt, skin) {
+    const navy = new Color(0x2b4a86);
+    const yellow = new Color(0xf6c21c);
+    const amber = new Color(0xd99a10);
+    const rubber = ({ u, v }: { u: number; v: number }): Color => yellow.clone().lerp(amber, (v < 0.05 ? 0.7 : 0) + (Math.abs(u - 0.5) > 0.4 ? 0.35 : 0));
+    torso(sculpt, 0xffffff, { from: 1, print: printed('stripes') });
+    sculpt.blob([0, 0.42, 0], [0.18, 0.09, 0.148], 10, 2, { color: navy.getHex(), bone: 'hips' });
+    sculpt.grid({
+      columns: 9,
+      rows: 3,
+      bone: skirtSkin,
+      color: rubber,
+      shade: 0.4,
+      glow: 0.12,
+      at: (u, v) => {
+        const turn = (u * 0.5 - 0.0) * TAU;
+        const drop = 1 - v;
+        return new Vector3(Math.cos(turn) * (0.192 + drop * 0.045), 0.54 - drop * 0.38, Math.sin(turn) * (0.158 + drop * 0.075));
+      },
+    });
+    patch(sculpt, [FRONT - 0.13, FRONT + 0.13], [0.52, 0.76], 0.012, 4, 2, { color: ({ v }) => yellow.clone().lerp(amber, v > 0.95 ? 0.6 : 0) });
+    belt(sculpt, [0.51, 0.545], 0.022, 0xd99a10);
+    for (const side of SIDES) {
+      leg(sculpt, side, [[0.43, 0.09], [0.28, 0.088], [0.15, 0.078]], navy.getHex());
+      strap(sculpt, [FRONT + side * 0.1, 0.75], [FRONT + side * 0.105, 0.835], 0.036, 0.017, 0xd99a10, 2);
+      arm(sculpt, side, [0.062, 0.078, 0.076, 0.068], 0xffffff, { print: printed('stripes', 1, 0.8) });
+      arm(sculpt, side, [0.082, 0.07, 0.062, 0.03], ({ v }) => yellow.clone().lerp(amber, v < 0.1 || (v > 0.6 && v < 0.7) ? 0.7 : 0), {}, 3);
+      arm(sculpt, side, [0.036, 0.02], skin, {}, 5);
+    }
+    sculpt.blob([-0.07, 0.32, 0.214], [0.03, 0.022, 0.008], 5, 2, { bone: 'skirt', color: 0xeaf4ff });
+    sculpt.loft({ sides: 3, bone: 'skirt', front: [0, 0, 1], color: 0x5f8fd0, stations: [{ at: [-0.045, 0.32, 0.216], x: 0.004, z: 0.004 }, { at: [-0.018, 0.32, 0.216], x: 0.024, z: 0.004 }] });
+  },
+};
+
+const piper: BodyPiece = {
+  belly: 0.185,
+  spine: 0.16,
+  mend: SEAT,
+  build(sculpt, skin) {
+    const linen = 0xfff6e6;
+    const wool = new Color(0x2f3a5c);
+    const night = new Color(0x1f2540);
+    torso(sculpt, linen, { from: 1 });
+    sculpt.blob([0, 0.42, 0], [0.186, 0.096, 0.152], 10, 2, { color: night.getHex(), bone: 'hips' });
+    sculpt.grid({
+      columns: 9,
+      rows: 3,
+      bone: torsoSkin,
+      color: ({ u, v }) => (u < 0.04 || u > 0.96 || v < 0.05 ? new Color(0xffc22e) : wool.clone().lerp(night, (Math.round(u * 9) % 2) * 0.4)),
+      at: (u, v) => torsoAt(FRONT + 0.075 + u * 0.85, 0.53 + v * 0.295, 0.014),
+    });
+    belt(sculpt, [0.475, 0.555], 0.03, 0xc4262e);
+    sculpt.grid({ columns: 1, rows: 2, bone: 'skirt', color: ({ v }) => new Color(v < 0.1 ? 0xffc22e : 0xc4262e), at: (u, v) => new Vector3(-0.11 - u * 0.06, 0.29 + v * 0.22, 0.205 - v * 0.02) });
+    for (const side of SIDES) {
+      leg(sculpt, side, [[0.43, 0.092], [0.3, 0.098], [0.225, 0.088]], night.getHex());
+      leg(sculpt, side, [[0.232, 0.092], [0.21, 0.096], [0.195, 0.08]], 0xffc22e);
+      leg(sculpt, side, [[0.21, 0.07], [0.13, 0.068]], 0xfff6e6);
+      arm(sculpt, side, [0.064, 0.082, 0.088, 0.082, 0.05], linen);
+      arm(sculpt, side, [0.056, 0.036, 0.02], ({ v }) => new Color(v < 0.3 ? 0xffc22e : skin), {}, 4);
+      sculpt.blob([side * 0.055, 0.72, 0.158], [0.014, 0.014, 0.01], 4, 2, { bone: 'chest', color: 0xffc22e });
+      sculpt.blob([side * 0.062, 0.65, 0.166], [0.014, 0.014, 0.01], 4, 2, { bone: 'chest', color: 0xffc22e });
+    }
+  },
+};
+
+export const BODY_PIECES: Record<BodyId, BodyPiece> = { farmer, witch, neoprene, miller, fishwife, piper };

@@ -33,6 +33,7 @@ export interface GridSpec extends Finish {
   rows: number;
   at: Surface;
   relief?: Relief;
+  leastCuts?: number;
 }
 
 export interface Station {
@@ -63,6 +64,7 @@ export interface SculptData {
 const BLANK: readonly [number, number] = [0.02, 0.02];
 const SHADOW = new Color(0x4a3a72);
 const NOTHING = 1e-9;
+const FLAT = 1e-7;
 
 const key = (point: Vector3): string => `${Math.round(point.x * 20000)}:${Math.round(point.y * 20000)}:${Math.round(point.z * 20000)}`;
 
@@ -133,7 +135,7 @@ export class Sculpt {
     const at = drawn(spec.at);
     const morphs = Object.fromEntries(Object.entries(spec.morphs ?? {}).map(([name, surface]) => [name, surface && drawn(surface)]));
     const [across, along] = cutsFor([at, ...Object.values(morphs).filter((surface) => surface !== undefined)], columns, rows);
-    return { ...spec, at, morphs, columns: columns * across, rows: rows * along };
+    return { ...spec, at, morphs, columns: columns * Math.max(across, spec.leastCuts ?? 1), rows: rows * along };
   }
 
   grid(wanted: GridSpec): this {
@@ -187,7 +189,8 @@ export class Sculpt {
     points.forEach((where, index) => {
       const [u, v] = spots[index];
       const shape = shaped[index];
-      const normal = (smooth.get(key(shape)) ?? new Vector3(0, 0, 1)).clone().normalize();
+      const total = smooth.get(key(shape));
+      const normal = total && total.lengthSq() > FLAT * FLAT ? total.clone().normalize() : new Vector3(0, 0, 1);
       const color = paintOf(spec.color, { u, v, x: shape.x, y: shape.y, z: shape.z });
       const low = Math.max(0, 0.35 - normal.y * 0.65) * 0.42 * shade;
       color.lerp(color.clone().multiply(SHADOW), low);
@@ -271,6 +274,20 @@ export class Sculpt {
       inside.forEach((value, axis) => {
         positions[index * 3 + axis] = value;
       });
+    }
+    morphs.set(morph, deltas);
+    return this.merge(piece);
+  }
+
+  moved(morph: string, move: (point: Point) => Point, shape: (piece: Sculpt) => void): this {
+    const piece = new Sculpt(this.detail);
+    shape(piece);
+    const { positions, morphs } = piece.data;
+    const deltas = new Map<number, Point>();
+    for (let index = 0; index < positions.length / 3; index++) {
+      const from: Point = [positions[index * 3], positions[index * 3 + 1], positions[index * 3 + 2]];
+      const to = move(from);
+      deltas.set(index, [to[0] - from[0], to[1] - from[1], to[2] - from[2]]);
     }
     morphs.set(morph, deltas);
     return this.merge(piece);
