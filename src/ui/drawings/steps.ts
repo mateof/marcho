@@ -1,0 +1,26 @@
+import { sketch } from './sketch';
+
+const maze = `<path d="M8 8h42M72 8h40M8 8v64M112 8v24M112 52v20M8 72h38M66 72h46M24 24h26M66 24h30M24 24v32M96 24v32M40 40v32M40 40h14M66 40h14M80 40v20" stroke="#9d8ec2" stroke-width="6" fill="none"/>`;
+
+const runner = (x: number, y: number, lift = 0): string =>
+  `<ellipse cx="${x}" cy="${y + 15}" rx="${10 - lift / 6}" ry="3" fill="#1b1230" opacity=".5" stroke="none"/><g transform="translate(${x} ${y - lift})"><path d="M-7 10q0-12 7-12t7 12z" fill="#ff6b3d"/><path d="M-4 9l-3 5M4 9l4 4" fill="none" stroke-width="4"/><circle cy="-8" r="8" fill="#f3c6a5"/><path d="M-11-11q11-9 22 0-11-3-22 0z" fill="#e9c46a"/><circle cx="3" cy="-7" r="1.5" fill="#1b1230" stroke="none"/></g>`;
+
+const knots = (x: number, y: number, count: number, color: string): string => {
+  const beads = Array.from({ length: count }, (_, index) => `<circle cx="${(index - (count - 1) / 2) * 7}" r="2.6" fill="#1b1230" stroke="none"/>`);
+  return `<g transform="translate(${x} ${y})"><rect x="-13" y="-8" width="26" height="16" rx="8" fill="${color}"/>${beads.join('')}</g>`;
+};
+
+const STEP_DRAWINGS = {
+  look: `${maze}${knots(61, 9, 1, '#5fe3c0')}${knots(106, 42, 2, '#ffd34d')}${knots(56, 73, 3, '#ff6b3d')}`,
+  run: `<circle cx="60" cy="42" r="36" fill="#4a3576"/><path d="M34 44h14" stroke="#ff6b3d" stroke-width="5"/><path d="M60 24V10M53 16l7-7 7 7" stroke="#fff6e3" fill="none"/>${runner(62, 46)}`,
+  thread: `<path d="M8 66h40V26h34v36h18" stroke="#1b1230" stroke-width="10" fill="none"/><path d="M8 66h40V26h34v36h18" stroke="#ff6b3d" stroke-width="5" fill="none"/><path d="M8 16h16q8 0 8 8v58" stroke="#5fe3c0" stroke-width="4" stroke-dasharray="6 7" fill="none"/>${runner(100, 50)}`,
+  jump: `<path d="M8 70h104" stroke="#9d8ec2" stroke-width="5"/><path d="M42 68l5-18 5 18zM55 68l5-18 5 18zM68 68l5-18 5 18z" fill="#c4935a"/><path d="M22 58q38-64 76 0" stroke="#fff6e3" stroke-dasharray="2 7" fill="none"/>${runner(60, 48, 22)}`,
+  escape: `<path d="M62 76V26q0-15 19-15t19 15v50z" fill="#ffd34d"/><path d="M69 76V30q0-11 12-11t12 11v46z" fill="#fff6e3"/><path d="M8 50h16M4 60h18M12 40h10" stroke="#9d8ec2"/>${runner(46, 52)}<circle cx="106" cy="15" r="11" fill="#2a1d47" stroke="#fff6e3"/><path d="M106 8v7h5" stroke="#fff6e3" fill="none"/>`,
+} as const;
+
+export type StepId = keyof typeof STEP_DRAWINGS;
+export const STEP_IDS = Object.keys(STEP_DRAWINGS) as StepId[];
+
+export function stepDrawing(id: StepId): SVGSVGElement {
+  return sketch(STEP_DRAWINGS[id], 120, 84);
+}

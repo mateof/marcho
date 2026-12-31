@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="gl">
+  <head>
+    <meta charset="utf-8" />
+    <title>Marcho que teño que marchar: portada e icona</title>
+    <style>
+      body {
+        display: grid;
+        place-items: center;
+        gap: 1rem;
+        margin: 1rem;
+        background: #1b1230;
+        font-family: system-ui, sans-serif;
+      }
+      a {
+        color: #ffd34d;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="cover" width="600" height="800"></canvas>
+    <a id="save-cover" download="cover.png">cover.png</a>
+    <canvas id="icon" width="512" height="512"></canvas>
+    <a id="save-icon" download="icon.png">icon.png</a>
+    <script type="module" src="./cover.ts"></script>
+  </body>
+</html>

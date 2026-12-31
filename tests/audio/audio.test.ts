@@ -1,0 +1,106 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { playOwn } from '../../src/audio/eventSounds';
+import { GameAudio } from '../../src/audio/GameAudio';
+import { CHASER_CALLS, KIND_WARNINGS, warn } from '../../src/audio/kindSounds';
+import { BARS, type Mood, notesAt, STEPS_IN_BAR, stepSeconds } from '../../src/audio/music';
+import type { HissOptions, Instrument, ToneOptions } from '../../src/audio/sounds';
+import { NEIGHBOUR_IDS } from '../../src/i18n/neighbours';
+import type { HeardEvent } from '../../src/shell/neighbourhood';
+import { MECHANICS } from '../../src/sim/hazards';
+import { FakeAudioContext, installFakeAudio } from '../support/fakeAudio';
+
+class Recorder implements Instrument {
+  readonly played: (ToneOptions | HissOptions)[] = [];
+  tone(options: ToneOptions): void {
+    this.played.push(options);
+  }
+  hiss(options: HissOptions): void {
+    this.played.push(options);
+  }
+}
+
+describe('sounds of the neighbours', () => {
+  it('give each of the nineteen its own voice, and one to the wave', () => {
+    const voices = { ...KIND_WARNINGS, ...CHASER_CALLS };
+    const heard = [...NEIGHBOUR_IDS, 'onda'].map((id) => {
+      const recorder = new Recorder();
+      voices[id]?.(recorder, 1, 0);
+      expect(recorder.played.length, id).toBeGreaterThan(0);
+      return JSON.stringify(recorder.played);
+    });
+    expect(new Set(heard).size).toBe(heard.length);
+  });
+
+  it('warn of every hazard of the simulation', () => {
+    for (const mechanic of Object.keys(MECHANICS)) {
+      const recorder = new Recorder();
+      warn(mechanic, recorder, 1, 0);
+      if (!Object.hasOwn(KIND_WARNINGS, mechanic)) continue;
+      expect(recorder.played.length, mechanic).toBeGreaterThan(0);
+    }
+  });
+
+  it('keep quiet with somebody or something unknown', () => {
+    const recorder = new Recorder();
+    warn('toString', recorder, 1, 0);
+    playOwn('eclipse' as HeardEvent['type'], recorder);
+    expect(recorder.played).toEqual([]);
+  });
+
+  it('come from the side of the neighbour', () => {
+    const recorder = new Recorder();
+    warn('centola', recorder, 1, -0.5);
+    expect(recorder.played.every(({ pan }) => pan === -0.5)).toBe(true);
+  });
+});
+
+describe('music', () => {
+  const parts = (mood: Mood): Set<string> =>
+    new Set(Array.from({ length: BARS * STEPS_IN_BAR }, (_, step) => notesAt(step, mood)).flat().map(({ part }) => part));
+
+  it('adds a layer when chased and another one near the end', () => {
+    expect(parts('race').has('chase')).toBe(false);
+    expect(parts('chase').has('chase')).toBe(true);
+    expect(parts('final').has('bells')).toBe(true);
+    expect(parts('silent').size).toBe(0);
+  });
+
+  it('hurries up with the danger', () => {
+    expect(stepSeconds('chase')).toBeLessThan(stepSeconds('race'));
+    expect(stepSeconds('race')).toBeLessThan(stepSeconds('menu'));
+  });
+
+  it('repeats without a gap and stays in a range that small speakers play', () => {
+    expect(notesAt(0, 'race')).toEqual(notesAt(BARS * STEPS_IN_BAR, 'race'));
+    for (let step = 0; step < BARS * STEPS_IN_BAR; step++) {
+      for (const { part, pitch } of notesAt(step, 'race')) if (part === 'lead') expect(pitch).toBeGreaterThan(250);
+    }
+  });
+});
+
+describe('GameAudio', () => {
+  beforeEach(installFakeAudio);
+
+  it('makes no sound until the first gesture', () => {
+    const audio = new GameAudio();
+    audio.setMood('race');
+    audio.update();
+    audio.tone({ from: 440, length: 0.1, volume: 0.2 });
+    expect(FakeAudioContext.created).toHaveLength(0);
+    audio.unlock();
+    audio.update();
+    expect(FakeAudioContext.created[0].notes).toBeGreaterThan(0);
+  });
+
+  it('stops everything when muted or away', () => {
+    const audio = new GameAudio();
+    audio.unlock();
+    audio.setLevels(1, 1, true);
+    expect(FakeAudioContext.created[0].state).toBe('suspended');
+    audio.setLevels(1, 1, false);
+    audio.setAway(true);
+    expect(FakeAudioContext.created[0].state).toBe('suspended');
+    audio.tone({ from: 440, length: 0.1, volume: 0.2 });
+    expect(FakeAudioContext.created[0].notes).toBe(0);
+  });
+});

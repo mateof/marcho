@@ -1,0 +1,10 @@
+{
+  "formatVersion": 1,
+  "name": "Marcho que teño que marchar",
+  "description": "Carrera por salir de un laberinto gallego. Mira el plano, elige salida y corre: todo el vecindario quiere que te quedes un ratito más. Contra uno, dos o tres rivales.",
+  "version": "0.1.0",
+  "entry": "index.html",
+  "cover": "cover.png",
+  "engine": "Three.js",
+  "controls": ["keyboard", "gamepad", "touch"]
+}

@@ -1,0 +1,103 @@
+import { EAST, isOpen, neighbour, NORTH, SIDES, SOUTH, STEP_X, STEP_Z } from '../sim/maze/grid';
+import { centreX, centreZ } from '../sim/space';
+import { MAZE } from '../sim/tuning';
+import type { Level } from '../sim/types';
+import { seatStyle } from './seats';
+
+const MARGIN = 3.4;
+const INK = '#1b1230';
+const FLOOR = '#4a3576';
+const WALL = '#cfc3e8';
+const PLAZA = '#6a4fa8';
+const EXIT = '#fff6e3';
+
+type Pen = CanvasRenderingContext2D;
+
+export function touchingStretches(size: number, thread: readonly number[]): number[][] {
+  const stretches: number[][] = [];
+  thread.forEach((cell, index) => {
+    const before = thread[index - 1];
+    const goesOn = index > 0 && SIDES.some((side) => neighbour(size, before, side) === cell);
+    if (goesOn) stretches[stretches.length - 1].push(cell);
+    else stretches.push([cell]);
+  });
+  return stretches;
+}
+
+function drawWalls(pen: Pen, level: Level): void {
+  const half = MAZE.cell / 2;
+  pen.beginPath();
+  for (let cell = 0; cell < level.open.length; cell++) {
+    for (const side of SIDES) {
+      const isExit = level.exits.some((exit) => exit.cell === cell && exit.side === side);
+      const isDrawnByTheOther = side !== EAST && side !== SOUTH && neighbour(level.size, cell, side) >= 0;
+      if (isExit || isDrawnByTheOther || isOpen(level, cell, side)) continue;
+      const x = centreX(level.size, cell) + STEP_X[side] * half;
+      const z = centreZ(level.size, cell) + STEP_Z[side] * half;
+      const isLevel = side === SOUTH || side === NORTH;
+      pen.moveTo(x - (isLevel ? half : 0), z - (isLevel ? 0 : half));
+      pen.lineTo(x + (isLevel ? half : 0), z + (isLevel ? 0 : half));
+    }
+  }
+  pen.strokeStyle = WALL;
+  pen.lineWidth = 0.9;
+  pen.lineCap = 'round';
+  pen.stroke();
+}
+
+function drawExits(pen: Pen, level: Level): void {
+  for (const { cell, side, knots } of level.exits) {
+    const x = centreX(level.size, cell) + STEP_X[side] * (MAZE.cell / 2 + 1.7);
+    const z = centreZ(level.size, cell) + STEP_Z[side] * (MAZE.cell / 2 + 1.7);
+    const isLevel = side === NORTH || side === SOUTH;
+    for (let knot = 0; knot < knots; knot++) {
+      const shift = (knot - (knots - 1) / 2) * 2.4;
+      pen.beginPath();
+      pen.arc(x + (isLevel ? shift : 0), z + (isLevel ? 0 : shift), 0.95, 0, Math.PI * 2);
+      pen.fillStyle = EXIT;
+      pen.fill();
+    }
+  }
+}
+
+function strokeThread(pen: Pen, level: Level, seat: number, count: number, thread: readonly number[], share: number): void {
+  const { color, dash } = seatStyle(seat);
+  const shift = (seat - (count - 1) / 2) * 0.55;
+  const shown = thread.slice(0, Math.max(1, Math.ceil(thread.length * share)));
+  for (const [width, colour, dashes] of [[1.15, INK, []], [0.62, color, dash]] as const) {
+    pen.beginPath();
+    for (const stretch of touchingStretches(level.size, shown)) {
+      stretch.forEach((cell, index) => {
+        const x = centreX(level.size, cell) + shift;
+        const z = centreZ(level.size, cell) + shift;
+        if (index) pen.lineTo(x, z);
+        else pen.moveTo(x, z);
+      });
+    }
+    pen.strokeStyle = colour;
+    pen.lineWidth = width;
+    pen.lineCap = 'round';
+    pen.lineJoin = 'round';
+    pen.setLineDash([...dashes]);
+    pen.stroke();
+  }
+  pen.setLineDash([]);
+}
+
+export function drawMazeMap(canvas: HTMLCanvasElement, level: Level, pixels: number, threads: readonly (readonly number[])[] = [], share = 1): void {
+  if (canvas.width !== pixels) canvas.width = canvas.height = pixels;
+  const pen = canvas.getContext('2d');
+  if (!pen) return;
+  const side = level.size * MAZE.cell;
+  const scale = pixels / (side + MARGIN * 2);
+  pen.setTransform(1, 0, 0, 1, 0, 0);
+  pen.clearRect(0, 0, pixels, pixels);
+  pen.setTransform(scale, 0, 0, scale, pixels / 2, pixels / 2);
+  pen.fillStyle = FLOOR;
+  pen.fillRect(-side / 2, -side / 2, side, side);
+  pen.fillStyle = PLAZA;
+  pen.fillRect(-MAZE.cell * 1.5, -MAZE.cell * 1.5, MAZE.cell * 3, MAZE.cell * 3);
+  drawWalls(pen, level);
+  drawExits(pen, level);
+  for (let seat = threads.length - 1; seat >= 0; seat--) strokeThread(pen, level, seat, threads.length, threads[seat], share);
+}

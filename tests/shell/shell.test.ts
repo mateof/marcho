@@ -1,0 +1,360 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GameView, MatchSetup } from '../../src/game/contract';
+import { Shell } from '../../src/shell/Shell';
+import { createMatch, stepMatch } from '../../src/sim/match';
+import { generateLevel } from '../../src/sim/maze/generate';
+import type { Level, MatchState, PlayerInput, SimEvent } from '../../src/sim/types';
+import { type KeyValueStore, ProfileStore } from '../../src/storage/profile';
+import { installFakeAudio } from '../support/fakeAudio';
+import { FakeElement, type FakePage, installFakePage, send } from '../support/fakeDom';
+import { fakePad } from '../support/fakePads';
+
+vi.mock('../../src/ui/Portraits', () => ({
+  Portraits: class {
+    show(): void {}
+    rest(): void {}
+  },
+}));
+
+type EventListener = Parameters<GameView['onEvents']>[0];
+type FrameListener = Parameters<GameView['onFrame']>[0];
+
+class FakeView implements GameView {
+  readonly setups: MatchSetup[] = [];
+  readonly scenes: string[] = [];
+  paused = true;
+  failing = false;
+  input: PlayerInput | null = null;
+  level: Level = generateLevel('easy', 1);
+  state: MatchState = createMatch(this.level, { players: 3, round: 0 });
+  hear: EventListener = () => {};
+  follow: FrameListener = () => {};
+
+  async prepare(setup: MatchSetup): Promise<void> {
+    this.setups.push(setup);
+    if (this.failing) throw new Error('no maze');
+    this.state = createMatch(this.level, { players: setup.seats.length, round: 0 });
+  }
+  start(): void {
+    this.paused = false;
+  }
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+  }
+  skipOverview(): void {
+    this.scenes.push('skipped');
+  }
+  setInput(input: PlayerInput): void {
+    this.input = input;
+  }
+  onEvents(listener: EventListener): () => void {
+    this.hear = listener;
+    return () => {};
+  }
+  onFrame(listener: FrameListener): () => void {
+    this.follow = listener;
+    return () => {};
+  }
+  showBackdrop(): void {
+    this.scenes.push('backdrop');
+  }
+  showCharacter(character: string): void {
+    this.scenes.push(character);
+  }
+  resize(): void {}
+  setReducedMotion(): void {}
+  dispose(): void {}
+}
+
+let page: FakePage;
+let view: FakeView;
+let overlay: FakeElement;
+let canvas: FakeElement;
+let store: ProfileStore;
+let frames: ((now: number) => void)[];
+let now = 0;
+
+function screen(): string {
+  return overlay.dataset.screen;
+}
+
+function press(selector: string, index = 0): void {
+  const found = overlay.querySelectorAll(selector).filter((node) => node.offsetParent !== null);
+  if (!found[index]) throw new Error(`Nothing to press at ${selector}`);
+  found[index].click();
+}
+
+function key(code: string): void {
+  send(page.window, 'keydown', { code });
+  send(page.window, 'keyup', { code });
+}
+
+function pass(seconds: number): void {
+  for (let frame = 0; frame < seconds * 60; frame++) {
+    now += 1000 / 60;
+    for (const run of frames.splice(0)) run(now);
+  }
+}
+
+async function race(): Promise<void> {
+  press('.home .primary');
+  await vi.advanceTimersByTimeAsync(5000);
+  view.state.tick = 1;
+  view.follow(view.state, view.level);
+}
+
+function happen(...events: SimEvent[]): void {
+  view.hear(events, view.state, view.level);
+  view.follow(view.state, view.level);
+}
+
+function getOut(player: number, tick: number): void {
+  Object.assign(view.state.players[player], { mode: 'out', exit: 0, finishedAt: tick });
+  view.state.tick = tick;
+  happen({ type: 'finish', player, exit: 0 });
+}
+
+function open(saved: KeyValueStore | null): void {
+  view = new FakeView();
+  overlay = new FakeElement('div');
+  canvas = new FakeElement('canvas');
+  page.document.body.append(overlay);
+  store = new ProfileStore('gl', saved);
+  new Shell(view, canvas as unknown as HTMLCanvasElement, overlay as unknown as HTMLElement, store).start();
+}
+
+describe('Shell', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    page = installFakePage();
+    installFakeAudio();
+    frames = [];
+    vi.stubGlobal('requestAnimationFrame', (run: (now: number) => void) => frames.push(run));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    vi.stubGlobal('location', { reload: vi.fn() });
+    open(null);
+  });
+
+  it('opens at home with the play button ready', () => {
+    expect(screen()).toBe('home');
+    expect(page.document.activeElement?.textContent).toBe('Xogar');
+    expect(view.scenes).toEqual(['backdrop']);
+  });
+
+  it('warns that nothing is kept when there is no storage', () => {
+    expect(overlay.querySelector('.home .note')?.hidden).toBe(false);
+  });
+
+  it.each([
+    ['character', '.card', 0],
+    ['race', '.card', 1],
+    ['guide', '.home .pair button', 0],
+    ['settings', '.home .pair button', 1],
+  ])('goes to %s and comes back with Escape to the button that opened it', (id, selector, index) => {
+    const opener = overlay.querySelectorAll(selector)[index];
+    opener.focus();
+    opener.click();
+    expect(screen()).toBe(id);
+    key('Escape');
+    expect(screen()).toBe('home');
+    expect(page.document.activeElement).toBe(opener);
+  });
+
+  it('shows the chosen character and remembers it', () => {
+    press('.card');
+    const suso = overlay.querySelectorAll('input[name="person"]').find(({ attributes }) => attributes.get('value') === 'suso');
+    suso?.click();
+    expect(view.scenes.at(-1)).toBe('suso');
+    expect(store.profile.character).toBe('suso');
+  });
+
+  it('dresses by surprise and goes back to the own clothes', () => {
+    press('.card');
+    press('.tab', 1);
+    const own = { ...store.profile.outfits.maruxa };
+    press('.outfit-panel .stepper-arrow', 1);
+    expect(store.profile.outfits.maruxa).not.toEqual(own);
+    press('.outfit-panel .pair button', 1);
+    expect(store.profile.outfits.maruxa).toEqual(own);
+  });
+
+  it('changes every text with the language', () => {
+    press('.home .pair button', 1);
+    overlay.querySelectorAll('input[name="language"]').find(({ attributes }) => attributes.get('value') === 'en')?.click();
+    expect(page.document.documentElement).toMatchObject({ lang: 'en' });
+    expect(overlay.querySelector('.home .primary')?.textContent).toBe('Play');
+  });
+
+  it('races with the chosen character first and as many rivals as asked, all different', async () => {
+    store.profile.settings.rivals = '3';
+    await race();
+    expect(screen()).toBe('playing');
+    expect(view.paused).toBe(false);
+    const { seats } = view.setups[0];
+    expect(seats[0]).toMatchObject({ character: 'maruxa', skill: null });
+    expect(seats.slice(1).every(({ skill }) => skill === 'easy')).toBe(true);
+    expect(new Set(seats.map(({ character }) => character)).size).toBe(4);
+  });
+
+  it('introduces the eight neighbours while loading', async () => {
+    press('.home .primary');
+    expect(screen()).toBe('loading');
+    expect(overlay.querySelectorAll('.cast img')).toHaveLength(8);
+    await vi.advanceTimersByTimeAsync(5000);
+  });
+
+  it('forgets a match that was left while loading', async () => {
+    press('.home .primary');
+    key('Escape');
+    expect(screen()).toBe('home');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(screen()).toBe('home');
+    expect(view.paused).toBe(true);
+  });
+
+  it('offers to try again when the maze cannot be prepared', async () => {
+    const complaint = vi.spyOn(console, 'error').mockImplementation(() => {});
+    view.failing = true;
+    press('.home .primary');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(screen()).toBe('loading');
+    expect(page.document.activeElement?.textContent).toBe('Tentar de novo');
+    view.failing = false;
+    press('.loading .primary');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(screen()).toBe('playing');
+    expect(view.setups[1]).toEqual(view.setups[0]);
+    expect(complaint).toHaveBeenCalledOnce();
+    complaint.mockRestore();
+  });
+
+  it('pauses with P, opens the settings from there and comes back to the race', async () => {
+    await race();
+    key('KeyP');
+    expect(screen()).toBe('pause');
+    expect(view.paused).toBe(true);
+    press('.dialog-actions .secondary', 3);
+    expect(screen()).toBe('settings');
+    key('Escape');
+    expect(screen()).toBe('pause');
+    key('Escape');
+    expect(screen()).toBe('playing');
+    expect(view.paused).toBe(false);
+  });
+
+  it('pauses on its own when the window loses the focus', async () => {
+    await race();
+    send(page.window, 'blur');
+    expect(screen()).toBe('pause');
+  });
+
+  it('starts again in the same maze from the pause', async () => {
+    await race();
+    key('Escape');
+    press('.dialog-actions .secondary', 0);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(view.setups[1]).toEqual(view.setups[0]);
+  });
+
+  it('gives the keyboard to the race and takes it back when the player is out', async () => {
+    await race();
+    send(page.window, 'keydown', { code: 'ArrowRight' });
+    view.follow(view.state, view.level);
+    expect(view.input?.x).toBe(127);
+    getOut(0, 1800);
+    expect(view.input?.x).toBe(0);
+  });
+
+  it('shows the results after the end and keeps the best time', async () => {
+    await race();
+    getOut(0, 1800);
+    view.state.over = true;
+    happen({ type: 'over' });
+    pass(3);
+    expect(screen()).toBe('results');
+    expect(overlay.querySelector('.results h2')?.textContent).toBe('Saíches de primeiro!');
+    expect(overlay.querySelector('.record')?.hidden).toBe(false);
+    expect(store.profile.records.easy).toBe(30);
+  });
+
+  it('lets the player see the results before the rivals finish, and completes them', async () => {
+    await race();
+    getOut(0, 1800);
+    press('.hud-results');
+    expect(screen()).toBe('results');
+    expect(overlay.querySelectorAll('.time').map(({ textContent }) => textContent)).toEqual(['0:30.0', 'Correndo', 'Correndo']);
+    getOut(1, 1900);
+    expect(overlay.querySelectorAll('.time').map(({ textContent }) => textContent)).toEqual(['0:30.0', '0:31.6', 'Correndo']);
+  });
+
+  it('takes a new maze and round for the rematch, and the same ones for the same maze', async () => {
+    await race();
+    getOut(0, 1800);
+    press('.hud-results');
+    press('.trio button', 0);
+    await vi.advanceTimersByTimeAsync(5000);
+    getOut(0, 1800);
+    press('.hud-results');
+    press('.results-foot .primary');
+    await vi.advanceTimersByTimeAsync(5000);
+    const [first, same, rematch] = view.setups;
+    expect(same).toEqual(first);
+    expect([first.round, rematch.round]).toEqual([0, 1]);
+    expect(rematch.seed).not.toBe(first.seed);
+  });
+
+  it('goes from the results to choose another race', async () => {
+    await race();
+    getOut(0, 1800);
+    press('.hud-results');
+    press('.trio button', 1);
+    expect(screen()).toBe('race');
+    key('Escape');
+    expect(screen()).toBe('home');
+  });
+
+  it('plays the whole way with a gamepad', async () => {
+    const pad = fakePad();
+    page.gamepads = [pad];
+    const tap = (button: number): void => {
+      pad.hold(button);
+      pass(0.05);
+      pad.hold(button, false);
+      pass(0.05);
+    };
+    pass(0.1);
+    tap(0);
+    expect(screen()).toBe('loading');
+    await vi.advanceTimersByTimeAsync(5000);
+    view.state.tick = 1;
+    pad.axes[0] = 1;
+    view.follow(view.state, view.level);
+    expect(view.input?.x).toBe(127);
+    pad.axes[0] = 0;
+    tap(9);
+    expect(screen()).toBe('pause');
+    tap(1);
+    expect(screen()).toBe('playing');
+    getOut(0, 1800);
+    tap(0);
+    expect(screen()).toBe('results');
+    pass(1);
+    tap(0);
+    expect(screen()).toBe('loading');
+  });
+
+  it('pauses and offers to recover when the graphics are lost', async () => {
+    await race();
+    send(canvas, 'webglcontextlost');
+    expect(screen()).toBe('lost');
+    press('.dialog .primary');
+    expect(location.reload).toHaveBeenCalledOnce();
+  });
+
+  it('goes on when it hears about something it does not know', async () => {
+    await race();
+    expect(() => happen({ type: 'eclipse', player: 0 } as unknown as SimEvent)).not.toThrow();
+    stepMatch(view.level, view.state, view.state.players.map(() => ({ x: 0, z: 0, jump: false, act: false })));
+    expect(() => view.follow(view.state, view.level)).not.toThrow();
+  });
+});

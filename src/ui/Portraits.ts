@@ -1,0 +1,170 @@
+import {
+  AmbientLight,
+  Box3,
+  DirectionalLight,
+  HemisphereLight,
+  type Material,
+  PerspectiveCamera,
+  Scene,
+  Vector3,
+  WebGLRenderer,
+} from 'three';
+import { poseAt } from '../characters/animation/Animator';
+import { paintAtlas } from '../characters/atlas';
+import { CAST, clipsOf, createCharacter, isPlayer, lookOf, ROLE_IDS, type RoleId } from '../characters/cast';
+import { createCharacterMaterial } from '../characters/characterMaterial';
+import type { Outfit } from '../characters/wardrobe/pieces';
+
+export type Framing = 'face' | 'whole';
+
+export interface Sitter {
+  id: string;
+  look?: number;
+  outfit?: Outfit;
+  framing: Framing;
+}
+
+const PIXELS = { face: 192, whole: 320 };
+const FIELD = 26;
+const FACE = { height: 0.78, middle: 1.13 };
+const MARGIN = 1.06;
+const PROBE = 64;
+const BUST = 0.6;
+const POSES: Partial<Record<RoleId, readonly [clip: string, seconds: number]>> = { quico: ['sure', 0.8], herminia: ['idle', 1] };
+
+function roleOf({ id, look }: Sitter): RoleId | null {
+  const role = ROLE_IDS.find((known) => known === id);
+  return role ? lookOf(role, look) : null;
+}
+
+export class PortraitStudio {
+  private readonly renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  private readonly scene = new Scene();
+  private readonly camera = new PerspectiveCamera(FIELD, 1, 0.1, 60);
+  private readonly material: Material = createCharacterMaterial(paintAtlas());
+
+  constructor() {
+    const sun = new DirectionalLight(0xffe2b8, 2.6);
+    sun.position.set(-3.2, 4.8, 5);
+    const back = new DirectionalLight(0xb79bff, 1.6);
+    back.position.set(2.5, 2, -3);
+    this.scene.add(new HemisphereLight(0xfff0e0, 0x8a70c8, 1.9), new AmbientLight(0xffffff, 0.25), sun, back);
+  }
+
+  draw(sitter: Sitter, width: number, height: number, pose?: readonly [clip: string, seconds: number]): HTMLCanvasElement | null {
+    const role = roleOf(sitter);
+    if (!role) return null;
+    const outfit = isPlayer(role) ? sitter.outfit : undefined;
+    const model = createCharacter(role, this.material, outfit, 'close');
+    const clips = clipsOf(role, outfit);
+    const [name, seconds] = pose ?? POSES[role] ?? [Object.keys(clips)[0], 0.4];
+    model.show(poseAt(clips[name] ?? Object.values(clips)[0], seconds));
+    this.scene.add(model.mesh);
+    model.mesh.updateMatrixWorld(true);
+    this.aim(sitter.framing === 'face' && isPlayer(role) ? null : new Box3().setFromObject(model.mesh, true), width / height);
+    if (sitter.framing === 'face' && !isPlayer(role)) this.closeIn(CAST[role].family === 'neighbour' ? BUST : 1);
+    this.renderer.setSize(width, height, false);
+    this.renderer.render(this.scene, this.camera);
+    this.camera.clearViewOffset();
+    model.mesh.removeFromParent();
+    model.dispose();
+    return this.renderer.domElement;
+  }
+
+  private closeIn(shownHeight: number): void {
+    const box = this.visibleBox();
+    if (!box) return;
+    const tall = (box.bottom - box.top) * shownHeight;
+    const side = (shownHeight < 1 ? tall : Math.max(tall, box.right - box.left)) * MARGIN;
+    const left = (box.left + box.right - side) / 2;
+    const top = shownHeight < 1 ? box.top - (side - tall) : box.top + (tall - side) / 2;
+    this.camera.setViewOffset(PROBE, PROBE, left, top, side, side);
+  }
+
+  private visibleBox(): { left: number; right: number; top: number; bottom: number } | null {
+    this.renderer.setSize(PROBE, PROBE, false);
+    this.renderer.render(this.scene, this.camera);
+    const gl = this.renderer.getContext();
+    const pixels = new Uint8Array(PROBE * PROBE * 4);
+    gl.readPixels(0, 0, PROBE, PROBE, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    const seen = Array.from({ length: PROBE * PROBE }, (_, index) => index).filter((index) => pixels[index * 4 + 3] > 40);
+    if (seen.length === 0) return null;
+    const columns = seen.map((index) => index % PROBE);
+    const rows = seen.map((index) => PROBE - 1 - Math.floor(index / PROBE));
+    return { left: Math.min(...columns), right: Math.max(...columns) + 1, top: Math.min(...rows), bottom: Math.max(...rows) + 1 };
+  }
+
+  private aim(box: Box3 | null, aspect: number): void {
+    const size = box ? box.getSize(new Vector3()) : new Vector3(0, FACE.height, 0);
+    const middle = box ? box.getCenter(new Vector3()) : new Vector3(0, FACE.middle, 0);
+    const tall = Math.max(size.y + size.z * 0.3, (size.x + size.z * 0.3) / aspect) * MARGIN;
+    const distance = tall / (2 * Math.tan((FIELD * Math.PI) / 360)) + size.z / 2;
+    this.camera.aspect = aspect;
+    this.camera.position.set(middle.x + distance * 0.16, middle.y + distance * 0.2, middle.z + distance * 0.96);
+    this.camera.lookAt(middle);
+    this.camera.updateProjectionMatrix();
+  }
+
+  dispose(): void {
+    this.material.dispose();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+  }
+}
+
+function keyOf({ id, look = 0, outfit, framing }: Sitter): string {
+  return [id, look, framing, ...(outfit ? Object.values(outfit) : [])].join(' ');
+}
+
+export class Portraits {
+  private studio: PortraitStudio | null = null;
+  private readonly pictures = new Map<string, string>();
+  private readonly waiting = new Map<HTMLImageElement, Sitter>();
+  private isPainting = false;
+
+  show(image: HTMLImageElement, sitter: Sitter): void {
+    const key = keyOf(sitter);
+    if (image.dataset.sitter === key) return;
+    image.dataset.sitter = key;
+    const known = this.pictures.get(key);
+    if (known !== undefined) {
+      this.waiting.delete(image);
+      image.src = known;
+      return;
+    }
+    this.waiting.set(image, sitter);
+    if (this.isPainting) return;
+    this.isPainting = true;
+    requestAnimationFrame(() => this.paintNext());
+  }
+
+  rest(): void {
+    for (const image of this.waiting.keys()) delete image.dataset.sitter;
+    this.waiting.clear();
+    this.studio?.dispose();
+    this.studio = null;
+  }
+
+  private paintNext(): void {
+    const next = this.waiting.entries().next();
+    if (next.done) {
+      this.isPainting = false;
+      return;
+    }
+    const [image, sitter] = next.value;
+    this.waiting.delete(image);
+    image.src = this.paint(sitter);
+    requestAnimationFrame(() => this.paintNext());
+  }
+
+  private paint(sitter: Sitter): string {
+    const key = keyOf(sitter);
+    const known = this.pictures.get(key);
+    if (known !== undefined) return known;
+    const pixels = PIXELS[sitter.framing];
+    this.studio ??= new PortraitStudio();
+    const picture = this.studio.draw(sitter, pixels, pixels)?.toDataURL('image/webp', 0.9) ?? '';
+    this.pictures.set(key, picture);
+    return picture;
+  }
+}
