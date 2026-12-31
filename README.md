@@ -224,13 +224,13 @@ All the players get their gull at the same tick, chosen by the seed: the first f
 
 ### Tricks and rides
 
-`createMatch(level, { players, round, rules })` takes `rules: { slaps, items }`, and `MatchSetup.rules` carries them from the screens. Without rules both are off, `state.tricks` is `null` and the race is the one it always was, with the same fingerprint. With any of them on, `state.tricks` has the `rules`, its own `seed`, the `bodies` that fly or lie on the floor, the log of `hits` and when the next trick on everybody can be used (`farReadyAt`). The maze does not depend on them.
+`createMatch(level, { players, round, rules })` takes `rules: { slaps, items }`, and `MatchSetup.rules` carries them from the screens. Without rules both are off, `state.tricks` is `null` and the race is the one it always was, with the same fingerprint. With any of them on, `state.tricks` has the `rules`, its own `seed`, the `bodies` that fly or lie on the floor, the `threats` that are about to happen, the `cloud` and its `puddles`, the log of `hits` and when the next trick on everybody can be used (`farReadyAt`). The maze does not depend on them.
 
 **The order of a step.** Every player moves. The effects wear off. The turbos are met. The tricks are settled, all of them with the same picture of the race, so that the seat gives no advantage. Then come the movers, the chaser and the gulls. What is given while settling lasts all the ticks of its table.
 
 **The use button.** `act` in `src/sim/match.ts` tries, in order: shake off the dog, greet, ask for music, shout at the dogs and throw at the chaser. If there is nothing to do and the race has tricks, it asks the step of the tricks, which goes on with the slap, throwing at a rival, the item and, last of all, the gesture. The `item` button asks only for the item.
 
-**The only door.** A trick never touches a player by itself: it gives a `Blow` with its `victim`, `by`, `trick` and `distance`, and `landBlows` returns what happened to each:
+**The only door.** A trick never touches a player by itself: it gives a `Blow` with its `victim`, `by`, `trick` and `distance`, and `landBlows` returns what happened to each and tells it to the `settle` of the blow, if it has one:
 
 | Verdict | When |
 | --- | --- |
@@ -240,11 +240,13 @@ All the players get their gull at the same tick, chosen by the seed: the first f
 | `umbrella` | The umbrella takes it and is spent |
 | `hit` | The effect of the table, `guardTicks` and a line in `hits` |
 
-Only one blow a tick lands on each victim: the nearest. A tie goes by the start of each player and the seed.
+Only one blow a tick lands on each victim, the nearest, and only one on whoever the same `body` reaches: a shell or a skin is spent on one player. A tie goes by a shuffle made from the seed, the tick and the start of each player, so no seat and no start wins more often.
 
-**Tables**, in `src/sim/tricks/tables.ts`. `EFFECTS` has how long each effect lasts, its `pace`, its `grip` and whether it takes the controls away (`isHelpless`) or protects (`shields`). Of the `gift` effects, or of the `harm` ones, only one at a time. Hurries never add up: the biggest counts, a greeting included, and none may go above 1.5. Among the slow ones, the heaviest. `TRICKS` says which effect each trick gives and how it is avoided. `ITEMS` has the group and the weights of each item and whether it `isFar`, for everybody and once every twelve seconds. `TRICK_LIMITS` has the caps.
+Nothing hits without a warning of at least twenty ticks: the slap has 21, a shell spins 20 in the hand, and what goes through `threats` has its own in `WARN_TICKS`. The cloud that jumps from one head to another, the skins and the puddles do not warn, because they are in sight all along.
 
-**The fair.** `fairOf`, in `src/sim/tricks/fair.ts`, chooses the items of a race from its map, its difficulty and its round: the first two easy races have the simplest three, and after them each block of three races goes through the three rows of `FAIR_ROWS` in a shuffled order, each with the speciality of its map. `atTheFair` is the one to ask: it leaves out the items that have no move yet.
+**Tables**, in `src/sim/tricks/tables.ts`. `EFFECTS` has how long each effect lasts, its `pace`, its `grip` and whether it takes the controls away (`isHelpless`). The one of the flame counts as a shield for as long as it lasts, in `shieldLeft`. Of the `gift` effects, or of the `harm` ones, only one at a time. Hurries never add up: the biggest counts, a greeting included, and none may go above 1.5. Among the slow ones, the heaviest. `TRICKS` says which effect each trick gives and how it is avoided. `ITEMS` has the group and the weights of each item and whether it `isFar`, for everybody and once every twelve seconds. `TRICK_LIMITS` has the caps.
+
+**The fair.** `fairOf`, in `src/sim/tricks/fair.ts`, chooses the items of a race from its map, its difficulty and its round: the first two easy races have the simplest three, and after them each block of three races goes through the three rows of `FAIR_ROWS` in a shuffled order, each with the speciality of its map.
 
 **The baskets.** Three on each way out and two off them, the same for everybody but opened by each player on their own: `openedBy` has who has already taken theirs. Running over one with the hand empty gives an item, with more weight for the ones that suit whoever is ahead or behind. With the hand full it stays there.
 
@@ -253,21 +255,32 @@ Only one blow a tick lands on each victim: the nearest. A tie goes by the start 
 | Thing | State | Events |
 | --- | --- | --- |
 | Basket | `tricks.baskets[n]`: `cell`, and `openedBy` to hide it from whoever took theirs | `basket` with its `player`, `basket` and `item` |
-| Item in the hand | `player.item` | `itemUsed` when it leaves the hand, `itemWaits` when it cannot be used yet |
-| Queimada | `player.effects.flame`, the ticks left | `itemUsed`, and `effectEnds` with `flame` |
-| Vieira | `snapshot.bodies` with `trick: 'vieira'`: `x`, `z`, `vx`, `vz` and `bouncesLeft`, which goes down at each wall | `itemUsed`, `trickWarns` for each player it is heading for, and `trick` or `trickMisses` |
+| Item in the hand | `player.item` | `itemUsed` when it leaves the hand, `itemWaits` when `isItemReady` says it cannot be used now |
+| Queimada | `effects.flame`, the ticks left | `itemUsed`, and `effectEnds` with `flame` |
+| Paraugas | `effects.umbrella` | `itemUsed`, and `umbrellaFlips` with the `trick` it stopped, or `gull` |
+| Allo | `effects.garlic` | `itemUsed`, `letGo` if a dog was biting, and `effectEnds` with `garlic` |
+| Augardente de herbas | `effects.herbs`, and `effects.grazed` when it touches a wall. `swayAt` gives the push of each tick | `itemUsed`, and `effectEnds` with `herbs` |
+| Pemento | `effects.pepper` if it does not burn. If it does, a threat with `trick: 'fire'` while the face is red, and then a body with `trick: 'fire'`: `x`, `z` and the way of the flame in `vx` and `vz`, three units long | `itemUsed`, and `pepperBurns` if it is hot |
+| Pela de plátano | `snapshot.bodies` with `trick: 'platano'`. Then `effects.slipping` in who trod on it | `itemUsed`, and `trick` or `trickMisses` |
+| Orballo | A threat with `trick: 'orballo'` on its way. Then `tricks.cloud`, whose `holder` is who it rains on, with `effects.drizzled`, and `tricks.puddles`. `effects.wet` in who steps on one | `itemUsed`, `trickWarns`, `trick`, and `cloudPasses` with its `player` and `from` |
+| Vieira | `snapshot.bodies` with `trick: 'vieira'`: `x`, `z`, `vx`, `vz` and `bouncesLeft`, which goes down at each wall. While `spinLeft` is not zero it spins in the hand of `by` | `itemUsed`, `trickWarns` for each player it is heading for, and `trick` or `trickMisses` |
+| Tinta de lura | A threat with `trick: 'tinta'` for each rival. Then `effects.inked`, which shaking takes down faster | `itemUsed`, `trickWarns`, `trick`, and `effectEnds` with `inked` |
+| Polbo | A threat with `trick: 'polbo'` from `by` to `victim`. Then `effects.gripped` | `itemUsed`, `trickWarns`, and `trick` or `trickMisses` |
+| Chestnut or loaf at a rival | A threat with `trick: 'chestnut'` or `'loaf'`, whose `x` and `z` are where it falls, in a ring of `RING.radius`. Then `effects.scalded` | `thrown`, `trickWarns`, and `trick` or `trickMisses` |
 | Slap | `tricks.slaps`: `by`, `victim` and `ticksLeft` until the hand comes down. Then `effects.slapped` in the victim and `effects.winded` in the slapper | `trickWarns` as the hand goes up, and `trick` or `trickMisses`, whose `why` is `short` if the victim got away |
 
-A shell that is out of sight but heading for the player gives a `trickWarns`: a mark at the edge of the screen, on the side it comes from, is still to be drawn.
+A threat is in `tricks.threats` from its warning until it happens: `trick`, `by`, `victim`, `x`, `z` and `ticksLeft`. `WARN_TICKS` has how long each warning is.
+
+The stains on the screen of who is inked are in `src/render/effects/InkLayer.ts`, over the vignette and under the marks at the edge and the bubbles. They never cover more than 35 % of it nor the two cells around the player. `EdgeMarks` has a mark for the shell that comes and another for the cloud. The cream outline that a hazard should show under the ink is still to be drawn.
 
 **Where to plug in.** The shared files (`types.ts`, `player.ts`, `match.ts`, `gulls.ts`, `view.ts`, `driver.ts`, `MatchRun.ts`, `WorldView.ts`, `messages.ts`) already call them:
 
 | Part | Hook | What it is |
 | --- | --- | --- |
-| Tricks | `ITEM_MOVES`, in `src/sim/tricks/index.ts` | What each item does: its blows, `[]` if it hits nobody now, or `null` to keep it in the hand |
+| Tricks | `ITEM_MOVES`, in `src/sim/tricks/index.ts` | What each item does: its blows, `[]` if it hits nobody now, or `null` to keep it in the hand. `isItemReady` says beforehand if it can be used |
 | Tricks | `answer` and `stepTricks`, in the same file | The slap and the throw go before `useItem`; what `bodies` do goes before `landBlows` |
 | Tricks | `Tricks`, `TrickBody` and `TrickEvent`, in `src/sim/tricks/types.ts` | Their state and events |
-| Tricks | `TRICK_PLAYS`, in `src/sim/ai/tricks.ts` | How the rivals play. `view.tricks` has the rivals and `bodies` in sight |
+| Tricks | `TRICK_PLAYS`, in `src/sim/ai/tricks.ts` | How the rivals play. `view.tricks` has the rivals, `bodies` and `threats` in sight |
 | Tricks | `TrickStage`, in `src/render/tricks/TrickStage.ts` | The drawing. `snapshot.bodies` is already between two steps |
 | Rides | `RIDES`, in `src/sim/slides.ts` | `startsSliding` after each step of a player, `keepSliding` instead of it while `player.slide`, and `meetTurbos` once a tick |
 | Rides | `Slide`, `Turbo`, `Sliding` and `RideEvent`, in the same file | Their data in `level.slides`, `level.turbos` and `player.slide`, and their events |

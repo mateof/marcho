@@ -50,13 +50,13 @@ describe('the buttons', () => {
   });
 
   it('keep the item when it finds nobody, and only the use button makes a gesture', () => {
-    ITEM_MOVES.polbo = () => null;
+    ITEM_MOVES.herbas = () => null;
     const { state, run } = trickArena(1);
-    state.players[0].item = 'polbo';
+    state.players[0].item = 'herbas';
     expect(run([ACTING], 1)).toEqual([{ type: 'gesture', player: 0 }]);
     run([STILL], 1);
     expect(run([USING], 1)).toEqual([]);
-    expect(state.players[0].item).toBe('polbo');
+    expect(state.players[0].item).toBe('herbas');
   });
 
   it('ask once when both are pressed together', () => {
@@ -245,7 +245,10 @@ describe('what a rival knows of the tricks', () => {
 
 it('the rules alone change no race until somebody has a trick to play', () => {
   const level = generateLevel('normal', 4, 1);
-  const race = (rules?: typeof ALL_TRICKS): string => JSON.stringify({ ...runRace(level, ['easy', 'normal', 'hard'], rules).state, tricks: null });
+  const race = (rules?: typeof ALL_TRICKS): string => {
+    const { state } = runRace(level, ['easy', 'normal', 'hard'], rules);
+    return JSON.stringify({ ...state, tricks: null, players: state.players.map((player) => ({ ...player, item: null })) });
+  };
   expect(race(ALL_TRICKS)).toBe(race());
 });
 

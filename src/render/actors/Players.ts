@@ -6,6 +6,7 @@ import type { CharacterModel } from '../../characters/CharacterModel';
 import { TrinketModels } from '../../characters/TrinketModels';
 import type { Outfit } from '../../characters/wardrobe/pieces';
 import { heightOf } from '../../sim/player';
+import { shieldLeft } from '../../sim/setbacks';
 import { GULLS, PENALTY, PLAYER, TICK_RATE } from '../../sim/tuning';
 import type { Level, MatchState, PlayerState, SimEvent } from '../../sim/types';
 import { BODY_ROOM, type Vision } from '../core/Vision';
@@ -123,7 +124,7 @@ export class Players {
         x,
         z,
         height,
-        isShielded: players[index].shieldTicks > 0,
+        isShielded: shieldLeft(players[index]) > 0,
         isVisible: index === 0 || this.vision.sees(x, z, BODY_ROOM),
       })),
       PLAYER_SIZE * 0.62,

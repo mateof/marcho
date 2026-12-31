@@ -16,14 +16,18 @@ function turnTowards(player: PlayerState, { x, z }: { x: number; z: number }): v
   player.facingZ = (z - player.z) / distance;
 }
 
+export function letFly(player: PlayerState, target: { x: number; z: number }): void {
+  turnTowards(player, target);
+  player.armed = false;
+  player.carries = null;
+}
+
 export function throwAtChaser(state: MatchState, index: number): boolean {
   const player = state.players[index];
   const { chaser } = state;
   if (!player.armed || chaser.mode === 'defeated' || !isWithinThrow(player, chaser)) return false;
   if (chaser.mode === 'biting' && chaser.target !== null) letGo(state, chaser.target);
-  turnTowards(player, chaser);
-  player.armed = false;
-  player.carries = null;
+  letFly(player, chaser);
   chaser.mode = 'defeated';
   chaser.modeTicks = CHASER.returnTicks;
   chaser.target = null;

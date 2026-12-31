@@ -1,7 +1,7 @@
 import type { ItemId } from '../../sim/tricks/types';
 import { ShapeBuilder } from '../core/ShapeBuilder';
 
-type Draw = (shape: ShapeBuilder) => void;
+type Draw = (shape: ShapeBuilder) => unknown;
 
 const TILTED: [number, number, number] = [Math.PI / 2, 0, 0];
 
@@ -40,3 +40,17 @@ export function openHand(shape: ShapeBuilder): ShapeBuilder {
   for (const finger of [-0.16, -0.05, 0.06, 0.17]) shape.box([0.09, 0.34, 0.12], 0xf3c6a5, { at: [finger, 0.34, 0] }, 0.02);
   return shape.box([0.26, 0.1, 0.12], 0xf3c6a5, { at: [0.3, 0.02, 0], turn: [0, 0, 0.6] }, 0.02);
 }
+
+export type PropId = 'basket' | 'flames' | 'hand' | 'ring' | 'thrown' | 'fire' | 'arm' | 'sucker' | 'puddle';
+
+export const PROP_SHAPES: Record<PropId, Draw> = {
+  basket: fairBasket,
+  flames: flameRing,
+  hand: openHand,
+  ring: (shape) => shape.ring(0.65, 0.07, 0xff6b3d, { turn: TILTED }, 20, 5),
+  thrown: (shape) => shape.ball(0.24, 0x8a4a24, {}, 7, 5),
+  fire: (shape) => shape.cone(0.7, 2.4, 8, 0xff6b3d, { at: [0, 0, 1.4], turn: [-Math.PI / 2, 0, 0], glow: 0.6 }).cone(0.4, 1.6, 7, 0xffd34d, { at: [0, 0.32, 1], turn: [-Math.PI / 2, 0, 0], glow: 0.8 }),
+  arm: (shape) => shape.box([0.3, 0.24, 1], 0xd8567a),
+  sucker: (shape) => shape.ball(0.34, 0xd8567a, {}, 7, 5).ball(0.14, 0xfff6e3, { at: [0, 0.26, 0] }, 6, 4),
+  puddle: (shape) => shape.cylinder(0.9, 0.9, 0.03, 14, 0x6fb4d8).ring(0.9, 0.05, 0xdfe6f2, { turn: TILTED }, 18, 4),
+};

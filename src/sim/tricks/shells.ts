@@ -2,42 +2,48 @@ import { clamp, lengthOf } from '../math';
 import { type Side, SIDES, STEP_X, STEP_Z } from '../maze/grid';
 import { cellAt, centreX, centreZ } from '../space';
 import { MAZE } from '../tuning';
-import type { Level, MatchState } from '../types';
+import type { Level, MatchState, PlayerState } from '../types';
 import { hasPassage } from '../walls';
+import { addBody } from './bodies';
+import { isStraightWalk } from './lines';
+import { hasFreeHand } from './slaps';
 import { SHELL } from './tables';
 import type { Blow, TrickBody, Tricks, Verdict } from './types';
 
-export interface ShellBlow extends Blow {
-  shell: TrickBody;
-}
-
 const ROOM = MAZE.corridor / 2 - SHELL.radius;
 
-export function rollShell(level: Level, state: MatchState, index: number): Blow[] | null {
-  const tricks = state.tricks!;
-  const { x, z, facingX, facingZ } = state.players[index];
+type Rolling = Pick<TrickBody, 'x' | 'z' | 'vx' | 'vz'>;
+
+function rollingFrom(level: Level, { x, z, facingX, facingZ }: PlayerState): Rolling | null {
   const { size } = level;
   const cell = cellAt(size, x, z);
   const towards = (side: Side): number => STEP_X[side] * facingX + STEP_Z[side] * facingZ;
-  const ways = SIDES.filter((side) => hasPassage(level, cell, side));
+  const ways = SIDES.filter((side) => cell >= 0 && hasPassage(level, cell, side));
   if (ways.length === 0) return null;
   const way = ways.reduce((best, side) => (towards(side) > towards(best) ? side : best));
   const isAlongX = STEP_X[way] !== 0;
-  tricks.bodies.push({
-    id: tricks.bodiesMade,
-    trick: 'vieira',
-    by: index,
+  return {
     x: isAlongX ? x : clamp(x, centreX(size, cell) - ROOM, centreX(size, cell) + ROOM),
     z: isAlongX ? clamp(z, centreZ(size, cell) - ROOM, centreZ(size, cell) + ROOM) : z,
     vx: STEP_X[way] * SHELL.speed,
     vz: STEP_Z[way] * SHELL.speed,
-    ticksLeft: SHELL.ticks,
-    bouncesLeft: SHELL.bounces,
-    warned: [],
-    passed: [index],
-  });
-  tricks.bodiesMade += 1;
+  };
+}
+
+export function rollShell(level: Level, state: MatchState, index: number): Blow[] | null {
+  const rolling = rollingFrom(level, state.players[index]);
+  if (rolling === null) return null;
+  addBody(state.tricks!, { trick: 'vieira', by: index, ...rolling, ticksLeft: SHELL.ticks + SHELL.spinTicks, bouncesLeft: SHELL.bounces, passed: [index] });
   return [];
+}
+
+export function spinLeft({ ticksLeft }: Pick<TrickBody, 'ticksLeft'>): number {
+  return Math.max(0, ticksLeft - SHELL.ticks);
+}
+
+function spin(level: Level, shell: TrickBody, thrower: PlayerState): void {
+  Object.assign(shell, rollingFrom(level, thrower));
+  if (!hasFreeHand(thrower)) shell.ticksLeft = 0;
 }
 
 function bounce(level: Level, shell: TrickBody): void {
@@ -59,7 +65,7 @@ function bounce(level: Level, shell: TrickBody): void {
   if (shell.bouncesLeft < 0) shell.ticksLeft = 0;
 }
 
-export function gapAhead(shell: Pick<TrickBody, 'x' | 'z' | 'vx' | 'vz'>, { x, z }: { x: number; z: number }): number | null {
+export function gapAhead(shell: Rolling, { x, z }: { x: number; z: number }): number | null {
   const gapX = x - shell.x;
   const gapZ = z - shell.z;
   const ahead = (gapX * shell.vx + gapZ * shell.vz) / SHELL.speed;
@@ -67,32 +73,41 @@ export function gapAhead(shell: Pick<TrickBody, 'x' | 'z' | 'vx' | 'vz'>, { x, z
   return ahead > 0 && ahead < SHELL.warnReach && aside < MAZE.corridor / 2 ? ahead : null;
 }
 
-export function rollOn(level: Level, state: MatchState, tricks: Tricks): ShellBlow[] {
-  const blows: ShellBlow[] = [];
+export function isComingAt(level: Level, shell: Rolling, spot: { x: number; z: number }): boolean {
+  if (gapAhead(shell, spot) === null) return false;
+  const here = cellAt(level.size, shell.x, shell.z);
+  const there = cellAt(level.size, spot.x, spot.z);
+  const side = SIDES.find((candidate) => STEP_X[candidate] * shell.vx + STEP_Z[candidate] * shell.vz > 0)!;
+  return here >= 0 && there >= 0 && isStraightWalk(level, here, there, side, SHELL.warnReach);
+}
+
+export function rollOn(level: Level, state: MatchState, tricks: Tricks): Blow[] {
+  const blows: Blow[] = [];
   for (const shell of tricks.bodies) {
     if (shell.trick !== 'vieira') continue;
-    shell.x += shell.vx;
-    shell.z += shell.vz;
+    const isInHand = spinLeft(shell) > 0;
     shell.ticksLeft -= 1;
-    bounce(level, shell);
+    if (isInHand) spin(level, shell, state.players[shell.by]);
+    else {
+      shell.x += shell.vx;
+      shell.z += shell.vz;
+      bounce(level, shell);
+    }
     if (shell.ticksLeft <= 0) continue;
     state.players.forEach((player, victim) => {
       if (player.mode === 'out' || shell.passed.includes(victim)) return;
       const distance = lengthOf(player.x - shell.x, player.z - shell.z);
-      if (distance < SHELL.reach) blows.push({ victim, by: shell.by, trick: 'vieira', distance, shell });
-      else if (!shell.warned.includes(victim) && gapAhead(shell, player) !== null) {
+      if (distance < SHELL.reach && !isInHand) {
+        const settle = (verdict: Verdict): void => {
+          if (verdict === 'hit' || verdict === 'umbrella') shell.ticksLeft = 0;
+          else shell.passed.push(victim);
+        };
+        blows.push({ victim, by: shell.by, trick: 'vieira', distance, body: shell.id, settle });
+      } else if (!shell.warned.includes(victim) && isComingAt(level, shell, player)) {
         shell.warned.push(victim);
         state.events.push({ type: 'trickWarns', player: victim, trick: 'vieira', by: shell.by });
       }
     });
   }
   return blows;
-}
-
-export function settleShells(tricks: Tricks, blows: readonly ShellBlow[], verdicts: readonly Verdict[]): void {
-  blows.forEach(({ shell, victim }, index) => {
-    if (verdicts[index] === 'hit' || verdicts[index] === 'umbrella') shell.ticksLeft = 0;
-    else shell.passed.push(victim);
-  });
-  tricks.bodies = tricks.bodies.filter(({ ticksLeft }) => ticksLeft > 0);
 }

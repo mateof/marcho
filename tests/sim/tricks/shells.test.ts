@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { isExposed, shieldLeft } from '../../../src/sim/setbacks';
 import { centreX } from '../../../src/sim/space';
+import { grant } from '../../../src/sim/tricks/effects';
 import { SHELL } from '../../../src/sim/tricks/tables';
 import type { PlayerInput, SimEvent } from '../../../src/sim/types';
 import { EASTWARDS, STILL } from '../../support/arena';
@@ -8,7 +10,7 @@ import { trickArena, type TrickArena } from '../../support/trickArena';
 const USING: PlayerInput = { ...STILL, item: true };
 const JUMPING: PlayerInput = { ...STILL, jump: true };
 
-function thrown(players: number, victimAt = 6): TrickArena & { still: PlayerInput[] } {
+function thrown(players: number, victimAt = 6, isRolling = true): TrickArena & { still: PlayerInput[] } {
   const arena = trickArena(players);
   arena.state.tricks!.baskets = [];
   Object.assign(arena.state.players[0], { item: 'vieira', facingX: 1, facingZ: 0 });
@@ -16,6 +18,10 @@ function thrown(players: number, victimAt = 6): TrickArena & { still: PlayerInpu
   if (players > 2) arena.placeAt(2, 2);
   const still = arena.state.players.map(() => STILL);
   arena.run([USING, ...still.slice(1)], 1);
+  if (isRolling) {
+    arena.run(still, SHELL.spinTicks);
+    arena.state.tricks!.bodies.forEach((shell) => (shell.warned = []));
+  }
   return { ...arena, still };
 }
 
@@ -71,6 +77,81 @@ describe('a scallop', () => {
     state.tricks!.bodies[0].z = 0.8;
     state.players[1].z = -0.3;
     expect(ofTrick(run(still, 60), 'trick')).toEqual([]);
+  });
+
+  it('spins twenty ticks in the hand of whoever throws it, who runs on meanwhile, and already warns whoever is in line', () => {
+    const { state, run } = thrown(2, 5, false);
+    const [shell] = state.tricks!.bodies;
+    const [thrower] = state.players;
+    const from = thrower.x;
+    const events = run([EASTWARDS, STILL], SHELL.spinTicks - 1);
+    expect(thrower.x).toBeGreaterThan(from + 1);
+    expect(shell).toMatchObject({ x: thrower.x, z: thrower.z });
+    expect(events).toContainEqual({ type: 'trickWarns', player: 1, trick: 'vieira', by: 0 });
+    run([EASTWARDS, STILL], 3);
+    expect(shell.x).toBeGreaterThan(thrower.x + 0.1);
+  });
+
+  it.each([0.5, 0.8, 1.4, 2])('gives whoever has it coming at least twenty ticks, even from %d away', (gap) => {
+    const { state, run, placeAt } = trickArena(2);
+    state.tricks!.baskets = [];
+    placeAt(0, 4);
+    placeAt(1, 4, gap);
+    Object.assign(state.players[0], { item: 'vieira', facingX: 1, facingZ: 0 });
+    const warnedAt = state.tick;
+    expect(ofTrick(run([USING, STILL], 2), 'trickWarns')).toHaveLength(1);
+    for (let tick = 0; tick < 100 && state.players[1].effects.seated === 0; tick++) run([STILL, STILL], 1);
+    expect(state.players[1].effects.seated).toBeGreaterThan(0);
+    expect(state.tick - warnedAt).toBeGreaterThanOrEqual(20);
+  });
+
+  it('turns with whoever throws it, and leaves the way they look when it goes', () => {
+    const { state, run } = thrown(1, 6, false);
+    const WESTWARDS = { ...STILL, x: -EASTWARDS.x };
+    run([WESTWARDS], SHELL.spinTicks + 1);
+    expect(state.tricks!.bodies[0].vx).toBeLessThan(0);
+  });
+
+  it('falls to nothing if whoever throws it is knocked out before it goes', () => {
+    const { state, run, still } = thrown(2, 5, false);
+    Object.assign(state.players[0], { mode: 'stunned', modeTicks: 60 });
+    expect(ofTrick(run(still, 60), 'trick')).toEqual([]);
+    expect(state.tricks!.bodies).toEqual([]);
+  });
+
+  it('seats only one of two who run side by side', () => {
+    const { state, run, still } = thrown(3, 6);
+    const [, one, other] = state.players;
+    Object.assign(other, { x: one.x, z: 0.2 });
+    one.z = -0.2;
+    expect(ofTrick(run(still, 60), 'trick')).toHaveLength(1);
+    expect(state.tricks!.bodies).toEqual([]);
+  });
+
+  it('does not warn whoever is behind a wall, and does it as soon as the way is open', () => {
+    const { level, state, run, still } = thrown(2, 6);
+    const wall = level.exits[0].path[5];
+    const { passages } = level;
+    const open = passages[wall];
+    level.exits.push({ ...level.exits[0], cell: level.exits[0].path[0] });
+    passages[wall] &= ~1;
+    expect(ofTrick(run(still, 5), 'trickWarns')).toEqual([]);
+    expect(state.tricks!.bodies[0].warned).toEqual([]);
+    passages[wall] = open;
+    expect(ofTrick(run(still, 1), 'trickWarns')).toEqual([{ type: 'trickWarns', player: 1, trick: 'vieira', by: 0 }]);
+  });
+
+  it('warns again whoever has it coming back after a bounce', () => {
+    const { level, state, run, still } = thrown(2, 4);
+    state.players[0].x = 0;
+    const [shell] = state.tricks!.bodies;
+    level.exits.push({ ...level.exits[0], cell: level.exits[0].path[0] });
+    level.passages[level.exits[0].path[6]] &= ~1;
+    shell.x = state.players[1].x + 1;
+    shell.passed = [];
+    shell.warned = [1];
+    const events = run(still, 40);
+    expect(ofTrick(events, 'trickWarns')).toEqual([{ type: 'trickWarns', player: 1, trick: 'vieira', by: 0 }]);
   });
 
   it('comes back after hitting a wall, also for the one who threw it, and dies at the fourth wall', () => {
@@ -142,7 +223,7 @@ describe('a scallop', () => {
     placeAt(0, level.exits[0].path.length - 1);
     Object.assign(state.players[0], { item: 'vieira', facingX: 1, facingZ: 0 });
     run([USING], 1);
-    run([STILL], 20);
+    run([STILL], SHELL.spinTicks + 20);
     expect(state.tricks!.bodies).toEqual([]);
   });
 });
@@ -153,10 +234,23 @@ describe('the queimada', () => {
     state.tricks!.baskets = [];
     state.players[0].item = 'queimada';
     expect(run([USING], 1)).toEqual([{ type: 'itemUsed', player: 0, item: 'queimada' }]);
-    expect(state.players[0]).toMatchObject({ item: null, shieldTicks: 180 });
+    expect(state.players[0]).toMatchObject({ item: null });
+    expect(shieldLeft(state.players[0])).toBe(180);
     run([STILL], 179);
-    expect(state.players[0].shieldTicks).toBe(1);
+    expect(shieldLeft(state.players[0])).toBe(1);
     expect(run([STILL], 1)).toEqual([{ type: 'effectEnds', player: 0, effect: 'flame' }]);
-    expect(state.players[0].shieldTicks).toBe(0);
+    expect(shieldLeft(state.players[0])).toBe(0);
+  });
+
+  it('lasts the same three seconds for whoever falls down a drop meanwhile', () => {
+    const { state, run } = trickArena(1);
+    const [player] = state.players;
+    grant(player, 'flame');
+    run([STILL], 100);
+    player.fall = { into: 'drop', ticksLeft: 18, toX: player.x, toZ: player.z };
+    run([STILL], 79);
+    expect(isExposed(player)).toBe(false);
+    run([STILL], 1);
+    expect(isExposed(player)).toBe(true);
   });
 });

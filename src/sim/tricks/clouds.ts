@@ -1,0 +1,110 @@
+import { lengthOf } from '../math';
+import type { Level, MatchState } from '../types';
+import { canBeHit } from './blows';
+import { endEffect, grant } from './effects';
+import { CLOUD, EFFECTS, WARN_TICKS } from './tables';
+import type { Blow, Cloud, Threat, Tricks } from './types';
+
+function distanceBetween({ players }: MatchState, one: number, other: number): number {
+  return lengthOf(players[one].x - players[other].x, players[one].z - players[other].z);
+}
+
+function nearestRival(state: MatchState, index: number): number | null {
+  const rivals = Array.from(state.players.keys()).filter((seat) => seat !== index && state.players[seat].mode !== 'out');
+  if (rivals.length === 0) return null;
+  return rivals.reduce((best, seat) => (distanceBetween(state, index, seat) < distanceBetween(state, index, best) ? seat : best));
+}
+
+function threaten(state: MatchState, trick: 'orballo' | 'tinta', by: number, victim: number): void {
+  const { x, z } = state.players[victim];
+  state.tricks!.threats.push({ trick, by, victim, x, z, ticksLeft: WARN_TICKS[trick], isDodged: false });
+  state.events.push({ type: 'trickWarns', player: victim, trick, by });
+}
+
+export function hasRivalsInside({ players }: MatchState, index: number): boolean {
+  return players.some(({ mode }, seat) => seat !== index && mode !== 'out');
+}
+
+export function sendCloud(_level: Level, state: MatchState, index: number): Blow[] | null {
+  const victim = nearestRival(state, index);
+  if (victim === null) return null;
+  threaten(state, 'orballo', index, victim);
+  return [];
+}
+
+export function squirtInk(_level: Level, state: MatchState, index: number): Blow[] | null {
+  if (!hasRivalsInside(state, index)) return null;
+  state.players.forEach(({ mode }, victim) => {
+    if (victim !== index && mode !== 'out') threaten(state, 'tinta', index, victim);
+  });
+  return [];
+}
+
+function settleOver(state: MatchState, tricks: Tricks, by: number, holder: number, from: number | null, ticksLeft: number): void {
+  tricks.cloud = { by, holder, from, staysUntil: state.tick + CLOUD.returnTicks, ticksLeft };
+  state.players[holder].effects.drizzled = ticksLeft;
+}
+
+export function burstCloud(state: MatchState, tricks: Tricks, { by, victim }: Threat): Blow[] {
+  return [
+    {
+      victim,
+      by,
+      trick: 'orballo',
+      distance: distanceBetween(state, by, victim),
+      settle: (verdict) => {
+        if (verdict === 'hit') settleOver(state, tricks, by, victim, null, EFFECTS.drizzled.ticks);
+      },
+    },
+  ];
+}
+
+export function burstInk(state: MatchState, tricks: Tricks, { by, victim }: Threat): Blow[] {
+  return [{ victim, by, trick: 'tinta', distance: distanceBetween(state, by, victim), settle: () => (tricks.shakes[victim].count = 0) }];
+}
+
+function passItOn(level: Level, state: MatchState, tricks: Tricks, cloud: Cloud): Blow[] {
+  const { by, holder, from, staysUntil, ticksLeft } = cloud;
+  const victim = nearestRival(state, holder);
+  if (victim === null || distanceBetween(state, holder, victim) >= CLOUD.passReach) return [];
+  if ((victim === from && state.tick < staysUntil) || !canBeHit(level, state, tricks, victim, 'orballo')) return [];
+  return [
+    {
+      victim,
+      by,
+      trick: 'orballo',
+      distance: distanceBetween(state, holder, victim),
+      settle: (verdict) => {
+        if (verdict !== 'hit' && verdict !== 'umbrella') return;
+        endEffect(state, holder, 'drizzled');
+        tricks.cloud = null;
+        if (verdict === 'umbrella') return;
+        settleOver(state, tricks, by, victim, holder, ticksLeft);
+        state.events.push({ type: 'cloudPasses', player: victim, from: holder });
+      },
+    },
+  ];
+}
+
+function wetTheFloor(state: MatchState, tricks: Tricks): void {
+  for (const puddle of tricks.puddles) puddle.ticksLeft -= 1;
+  tricks.puddles = tricks.puddles.filter(({ ticksLeft }) => ticksLeft > 0);
+  for (const player of state.players) {
+    if (player.mode !== 'running' || player.airTicks > 0) continue;
+    if (tricks.puddles.some(({ x, z }) => lengthOf(player.x - x, player.z - z) < CLOUD.puddleRadius)) grant(player, 'wet');
+  }
+}
+
+export function drift(level: Level, state: MatchState, tricks: Tricks): Blow[] {
+  wetTheFloor(state, tricks);
+  const { cloud } = tricks;
+  if (cloud === null) return [];
+  const { x, z, mode, effects } = state.players[cloud.holder];
+  cloud.ticksLeft -= 1;
+  if (cloud.ticksLeft <= 0 || effects.drizzled === 0 || mode === 'out') {
+    tricks.cloud = null;
+    return [];
+  }
+  if (tricks.puddles.every((puddle) => lengthOf(puddle.x - x, puddle.z - z) >= CLOUD.puddleGap)) tricks.puddles.push({ x, z, ticksLeft: CLOUD.puddleTicks });
+  return passItOn(level, state, tricks, cloud);
+}

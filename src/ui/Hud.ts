@@ -6,7 +6,7 @@ import { carriedBy, isBitten, isHunting, shoutsLeft, SHOUTS_NEEDED, type UseMean
 import { phaseOf } from '../sim/match';
 import { MATCH, RULES, TICK_RATE } from '../sim/tuning';
 import type { Level, MatchState, PlayerState } from '../sim/types';
-import type { ItemId } from '../sim/tricks/types';
+import type { EffectId, ItemId } from '../sim/tricks/types';
 import { button, element, icon, type IconName, ICONS, setText } from './dom';
 import { itemDrawing } from './drawings/items';
 import { sketch } from './drawings/sketch';
@@ -47,14 +47,32 @@ export function seatStateOf(state: MatchState, seat: number, stepsLeft: number):
   return stepsLeft <= NEAR_EXIT_CELLS ? 'nearExit' : 'running';
 }
 
+const AILMENTS: Partial<Record<EffectId, ItemId | 'slap'>> = {
+  slapped: 'slap',
+  scalded: 'pemento',
+  slipping: 'platano',
+  seated: 'vieira',
+  inked: 'tinta',
+  drizzled: 'orballo',
+  gripped: 'polbo',
+};
+const AILING = Object.keys(AILMENTS) as EffectId[];
+
+export function ailmentOf({ effects }: Pick<PlayerState, 'effects'>): ItemId | 'slap' | null {
+  const effect = AILING.find((id) => effects[id] > 0);
+  return (effect && AILMENTS[effect]) ?? null;
+}
+
 export const NEAR_EXIT_CELLS = 10;
 
 interface Seat {
   root: HTMLElement;
   badge: SVGSVGElement;
+  ail: HTMLElement;
   label: HTMLElement;
   name: string;
   state: SeatState | null;
+  ailment: ItemId | 'slap' | null;
 }
 
 export class Hud {
@@ -141,11 +159,12 @@ export class Hud {
     this.seats = names.map((name, seat) => {
       const image = element('img', { alt: '', class: 'portrait' });
       const badge = icon(ICONS.check);
+      const ail = element('span', { class: 'hud-ail', hidden: true });
       const label = element('span', { class: 'unseen' });
-      const root = element('li', { class: 'hud-seat' }, image, element('span', { class: 'hud-splat' }, sketch(SPLAT, 32, 30)), seatMark(seat), badge, label);
+      const root = element('li', { class: 'hud-seat' }, image, element('span', { class: 'hud-splat' }, sketch(SPLAT, 32, 30)), ail, seatMark(seat), badge, label);
       root.style.setProperty('--seat', seatStyle(seat).color);
       this.images.push(image);
-      return { root, badge, label, name, state: null };
+      return { root, badge, ail, label, name, state: null, ailment: null };
     });
     this.seatsRow.replaceChildren(...this.seats.map(({ root }) => root));
     this.carried = null;
@@ -232,9 +251,9 @@ export class Hud {
     const untilDrop = -(state.tick + MATCH.descentTicks + MATCH.countdownTicks);
     this.introBar.set(untilDrop / overview);
     this.showCount(state.tick);
-    state.players.forEach(({ stainTicks }, seat) => {
-      this.showSeat(seat, seatStateOf(state, seat, stepsLeft[seat]));
-      this.seats[seat]?.root.classList.toggle('stained', stainTicks > 0);
+    state.players.forEach((player, seat) => {
+      this.showSeat(seat, seatStateOf(state, seat, stepsLeft[seat]), ailmentOf(player));
+      this.seats[seat]?.root.classList.toggle('stained', player.stainTicks > 0);
     });
     const player = state.players[PLAYER];
     this.showBag(carriedBy(player));
@@ -255,15 +274,20 @@ export class Hud {
     this.count.classList.toggle('go', isGo);
   }
 
-  private showSeat(index: number, state: SeatState): void {
+  private showSeat(index: number, state: SeatState, ailment: ItemId | 'slap' | null): void {
     const seat = this.seats[index];
-    if (!seat || seat.state === state) return;
+    if (!seat || (seat.state === state && seat.ailment === ailment)) return;
     seat.state = state;
+    seat.ailment = ailment;
+    seat.ail.hidden = ailment === null;
+    seat.ail.replaceChildren(...(ailment ? [itemDrawing(ailment)] : []));
     seat.root.dataset.state = state;
     const name = STATE_ICONS[state];
     seat.badge.classList.toggle('shown', name !== null);
     if (name) seat.badge.querySelector('path')?.setAttribute('d', ICONS[name]);
-    setText(seat.label, `${index === PLAYER ? MESSAGES[this.language].you : seat.name}: ${MESSAGES[this.language][state]}`);
+    const messages = MESSAGES[this.language];
+    const ails = ailment ? `, ${messages[ailment]}` : '';
+    setText(seat.label, `${index === PLAYER ? messages.you : seat.name}: ${messages[state]}${ails}`);
   }
 
   private showBag(carried: string | null): void {

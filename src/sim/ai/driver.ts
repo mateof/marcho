@@ -6,16 +6,18 @@ import { nextRandom } from '../random';
 import { centreX, centreZ } from '../space';
 import { GULLS, INPUT_RANGE, MAZE, PLAYER, STREAM } from '../tuning';
 import type { Hazard, PlayerInput } from '../types';
-import { isCarried } from '../setbacks';
+import { isCarried, shieldLeft } from '../setbacks';
 import { isWithinThrow } from '../weapons';
 import { type Approach, bestJump, canRunThrough, isFlungAhead } from './crossing';
 import { type BotMind, type Encounter, recallOverview, remember, skillOf } from './mind';
 import { planPath } from './plan';
 import { RIDE_PLAYS } from './rides';
+import { gripOf } from '../tricks/effects';
 import { playTricks } from './tricks';
 import type { BotView, SeenMover } from './view';
 
 const BRAKING_ROOM = 0.45;
+const SLIPPERY_ROOM = 1.5;
 const DECIDING_ROOM = 1.2;
 const HAZARD_LOOKAHEAD = 2;
 const FEWEST_REFUSED = 4;
@@ -183,6 +185,10 @@ function leapAhead(mind: BotMind, view: BotView): { cell: number; distance: numb
   return null;
 }
 
+function isWipingEyes({ isInked }: BotMind, { self }: BotView): boolean {
+  return self.stainTicks > 0 || isInked;
+}
+
 function leapStream(mind: BotMind, view: BotView, run: PlayerInput): PlayerInput | null {
   const ahead = leapAhead(mind, view);
   if (ahead === null) {
@@ -194,7 +200,7 @@ function leapStream(mind: BotMind, view: BotView, run: PlayerInput): PlayerInput
   if (mind.leap?.cell !== cell || mind.leap.isSpent) mind.leap = { cell, error: misjudge(mind), isSpent: false };
   const fromTheBank = STREAM.reach + PLAYER.radius;
   const atFullSpeed = PLAYER.speed * (PLAYER.jumpTicks / 2 + mind.leap.error);
-  if (view.self.stainTicks > 0 && distance < Math.max(fromTheBank, atFullSpeed) + BRAKING_ROOM) return IDLE_INPUT;
+  if (isWipingEyes(mind, view) && distance < Math.max(fromTheBank, atFullSpeed) + BRAKING_ROOM) return IDLE_INPUT;
   const isStarting = lengthOf(view.self.vx, view.self.vz) < PLAYER.speed / 2;
   const takeOff = isStarting ? fromTheBank : atFullSpeed;
   if (distance > takeOff) return distance < takeOff + DECIDING_ROOM ? run : strollOrRun(mind, view, run);
@@ -219,16 +225,16 @@ function crossHazard(mind: BotMind, view: BotView, run: PlayerInput): PlayerInpu
   const { cell, variant } = hazard;
   const reach = mechanicOf(variant).reach;
   if (mind.crossing?.cell === cell) return { ...run, jump: view.tick === mind.crossing.jumpAt };
-  const stopAt = reach + BRAKING_ROOM;
+  const stopAt = reach + BRAKING_ROOM * (gripOf(view.self) < 1 ? SLIPPERY_ROOM : 1);
   if (distance > stopAt + DECIDING_ROOM) return strollOrRun(mind, view, run);
   if (distance < reach && !mechanic.isAlwaysThere) return run;
-  if (view.self.shieldTicks * PLAYER.speed > distance + reach + MAZE.cell / 4) return run;
+  if (shieldLeft(view.self) * PLAYER.speed > distance + reach + MAZE.cell / 4) return run;
   const encounter = meet(mind, view, hazard);
   if (encounter.isDistracted) {
     mind.crossing = { cell, jumpAt: null };
     return run;
   }
-  if (view.tick >= encounter.readyAt && view.self.stainTicks === 0) {
+  if (view.tick >= encounter.readyAt && !isWipingEyes(mind, view)) {
     const speed = Math.max(0, (hazard.axis === 'x' ? view.self.vx : view.self.vz) * heading);
     const calmUntil = mind.calmUntil[cell];
     const approach: Approach = { hazard, tick: view.tick, distance, speed, heading, across, calmUntil };
@@ -384,6 +390,7 @@ function faceChaser(mind: BotMind, view: BotView): PlayerInput | null {
 }
 
 export function decide(mind: BotMind, view: BotView): PlayerInput {
+  mind.isInked = view.self.effects.inked > 0;
   if (isCarried(view.self)) return view.self.slide === null ? IDLE_INPUT : RIDE_PLAYS.slide(mind, view);
   return playTricks(mind, view, makeForTheExit(mind, view));
 }

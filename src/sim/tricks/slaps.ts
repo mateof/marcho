@@ -3,7 +3,7 @@ import { neighbour, SIDES } from '../maze/grid';
 import { isCarried } from '../setbacks';
 import { cellAt } from '../space';
 import type { Level, MatchState, PlayerState } from '../types';
-import { canBeHit } from './blows';
+import { canBeHit, isFairVictim } from './blows';
 import { grant, isHelpless } from './effects';
 import { SLAP } from './tables';
 import type { Blow, Tricks } from './types';
@@ -52,7 +52,7 @@ export function raiseHand(level: Level, state: MatchState, tricks: Tricks, index
   return true;
 }
 
-function hasFreeHand(player: PlayerState): boolean {
+export function hasFreeHand(player: PlayerState): boolean {
   return player.mode === 'running' && player.heldBy === null && player.bittenTicks === 0 && !isCarried(player) && !isHelpless(player);
 }
 
@@ -63,10 +63,14 @@ export function bringHandsDown(level: Level, state: MatchState, tricks: Tricks):
     const { by, victim } = slap;
     slap.ticksLeft -= 1;
     if (slap.ticksLeft > 0) continue;
+    if (!isFairVictim(level, state, victim)) {
+      tricks.slapReadyAt[by] = state.tick;
+      continue;
+    }
     const slapper = state.players[by];
     const target = state.players[victim];
     grant(slapper, 'winded');
-    if (target.mode !== 'out' && isAtHand(level, slapper, target, SLAP.landReach)) {
+    if (isAtHand(level, slapper, target, SLAP.landReach)) {
       blows.push({ victim, by, trick: 'slap', distance: lengthOf(target.x - slapper.x, target.z - slapper.z) });
     } else state.events.push({ type: 'trickMisses', player: victim, trick: 'slap', by, why: 'short' });
   }

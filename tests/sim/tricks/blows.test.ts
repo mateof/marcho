@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { landBlows } from '../../../src/sim/tricks/blows';
+import { landBlows, turnOf } from '../../../src/sim/tricks/blows';
 import { EFFECTS, TRICK_LIMITS, TRICKS } from '../../../src/sim/tricks/tables';
 import { type Blow, TRICK_IDS, type TrickId, type Verdict } from '../../../src/sim/tricks/types';
 import type { PlayerState } from '../../../src/sim/types';
@@ -158,8 +158,20 @@ describe('blows of the same tick', () => {
     }
   });
 
-  it('break a tie by the start of each player and the seed, never by the seat', () => {
-    const winners = new Set<number>();
+  it.each([[[0, 1]], [[2, 3]], [[0, 1, 2]], [[1, 2, 3]], [[0, 1, 2, 3]]])('break a tie by the start of each player and the seed, as often for one as for another: %j', (places) => {
+    const TIES = 4000;
+    const turns = places.map(() => 0);
+    const { state } = trickArena(places.length);
+    places.forEach((place, index) => (state.players[index].place = place));
+    for (let tie = 0; tie < TIES; tie++) {
+      state.tick = 600 + tie;
+      const first = places.map((_, index) => turnOf(state, state.tricks!, index));
+      turns[first.indexOf(Math.min(...first))] += 1;
+    }
+    for (const wins of turns) expect(Math.abs(wins / TIES - 1 / places.length)).toBeLessThan(0.03);
+  });
+
+  it('break a tie the same way whatever the seats', () => {
     for (let tick = 600; tick < 640; tick++) {
       const winnerWith = (places: readonly number[]): number => {
         const arena = trickArena(3);
@@ -170,8 +182,17 @@ describe('blows of the same tick', () => {
         return arena.state.players[by].place;
       };
       expect(winnerWith([1, 2])).toBe(winnerWith([2, 1]));
-      winners.add(winnerWith([1, 2]));
     }
-    expect([...winners].sort()).toEqual([1, 2]);
+  });
+
+  it('leave a thing that hits only one with the nearest victim, and free the others for the next thing', () => {
+    const arena = trickArena(4);
+    const verdicts = land(
+      arena,
+      { victim: 0, by: 3, trick: 'vieira', distance: 0.5, body: 1 },
+      { victim: 1, by: 3, trick: 'vieira', distance: 0.4, body: 1 },
+      { victim: 1, by: 2, trick: 'slap', distance: 0.3 },
+    );
+    expect(verdicts).toEqual(['hit', 'spared', 'hit']);
   });
 });

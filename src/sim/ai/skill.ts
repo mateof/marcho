@@ -59,3 +59,9 @@ export const SKILLS: Record<Difficulty, BotSkill> = {
     preference: { long: 0.1, middle: 0.1, short: 0.7 },
   },
 };
+
+function blinded(skill: BotSkill): BotSkill {
+  return { ...skill, reactionTicks: skill.reactionTicks + 10, timingError: skill.timingError * 2, dodges: skill.dodges / 2 };
+}
+
+export const BLINDED: Record<Difficulty, BotSkill> = { easy: blinded(SKILLS.easy), normal: blinded(SKILLS.normal), hard: blinded(SKILLS.hard) };
