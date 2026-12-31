@@ -3,7 +3,7 @@ import { type Language, LANGUAGES } from '../../src/i18n/languages';
 import { NEIGHBOUR_IDS } from '../../src/i18n/neighbours';
 import { Commentary, type Notice } from '../../src/shell/Commentary';
 import { carriedBy, hazardsAround, kindOf, meaningOfUse } from '../../src/shell/neighbourhood';
-import { NEIGHBOUR_GROUPS, verbsFor } from '../../src/shell/neighbours';
+import { homesOf, NEIGHBOUR_GROUPS, verbsFor } from '../../src/shell/neighbours';
 import { HAZARD_VARIANTS } from '../../src/sim/hazards';
 import { createMatch } from '../../src/sim/match';
 import { generateLevel } from '../../src/sim/maze/generate';
@@ -106,6 +106,17 @@ describe('the guide', () => {
     expect(NEIGHBOUR_GROUPS.flatMap(({ members }) => members).sort()).toEqual([...NEIGHBOUR_IDS].sort());
     for (const id of NEIGHBOUR_IDS) expect(verbsFor(id).length, id).toBeGreaterThan(0);
     expect(verbsFor('toString')).toEqual([]);
+  });
+
+  it('says in which maps each neighbour lives, by the look that the map gives it', () => {
+    for (const id of ['marea', 'charcos', 'pintor', 'evaristo'] as const) expect(homesOf(id), id).toEqual(['redes']);
+    for (const id of ['xabaril', 'percebes', 'berberechos', 'moncho'] as const) expect(homesOf(id), id).toEqual(['porto']);
+    expect(homesOf('centola')).toEqual(['porto', 'redes']);
+    for (const id of NEIGHBOUR_IDS) expect(homesOf(id).length, id).toBeGreaterThan(0);
+  });
+
+  it('gives the neighbours that Redes dresses up the same way past as the ones they stand for', () => {
+    for (const [guise, kind] of [['marea', 'percebes'], ['charcos', 'berberechos'], ['pintor', 'moncho'], ['evaristo', 'xabaril']] as const) expect(verbsFor(guise), guise).toEqual(verbsFor(kind));
   });
 
   it('tells to wait for the wave, which cannot be jumped or dodged', () => {

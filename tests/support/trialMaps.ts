@@ -11,6 +11,7 @@ interface RulesModule {
 
 interface LooksModule {
   lookOf(map: MapId): MapLook;
+  shownAs(map: MapId, kind: string): string;
 }
 
 export const TRIALS: readonly MapId[] = MAP_IDS.filter((id) => id !== 'porto');
@@ -53,5 +54,9 @@ export function withTrialMazes<Real extends RulesModule>(real: Real, mazes: Part
 }
 
 export function withTrialLooks<Real extends LooksModule>(real: Real, trials: readonly MapId[]): Real {
-  return { ...real, lookOf: (map: MapId) => (trials.includes(map) ? trialLook(map) : real.lookOf(map)) };
+  return {
+    ...real,
+    lookOf: (map: MapId) => (trials.includes(map) ? trialLook(map) : real.lookOf(map)),
+    shownAs: (map: MapId, kind: string) => real.shownAs(trials.includes(map) ? 'porto' : map, kind),
+  };
 }

@@ -3,6 +3,7 @@ import type { MapRules } from './index';
 
 export const redes: MapRules = {
   ...BLOCKS,
+  longRoute: { ...BLOCKS.longRoute, easy: [60, 76] },
   cast: {
     chasers: ['xabaril', 'cans'],
     bosses: [
@@ -16,7 +17,7 @@ export const redes: MapRules = {
       ['polbo', 'centola'],
     ],
     town: [
-      ['moncho', 'fuco'],
+      ['moncho', 'pementos'],
       ['remedios', 'pementos'],
       ['moncho', 'pementos'],
     ],

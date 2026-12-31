@@ -6,7 +6,7 @@ import { fill, formatClock, formatTime } from '../../src/i18n/format';
 import { LANGUAGES, preferredLanguage } from '../../src/i18n/languages';
 import { mapText } from '../../src/i18n/maps';
 import { MESSAGES } from '../../src/i18n/messages';
-import { calloutOf, GUISE_IDS, NEIGHBOUR_IDS, neighbourName, neighbourText } from '../../src/i18n/neighbours';
+import { NEIGHBOUR_IDS, neighbourName, neighbourText } from '../../src/i18n/neighbours';
 import { personText, pieceName } from '../../src/i18n/people';
 import { glyphFor } from '../../src/lettering/glyphs';
 import { MAP_IDS } from '../../src/sim/types';
@@ -48,8 +48,8 @@ describe('messages', () => {
 });
 
 describe('neighbour texts', () => {
-  it('tell the nineteen neighbours apart', () => {
-    expect(NEIGHBOUR_IDS).toHaveLength(19);
+  it('tell the twenty-three neighbours apart', () => {
+    expect(NEIGHBOUR_IDS).toHaveLength(23);
   });
 
   it.each(LANGUAGES)('explain in %s who each one is and how to get past', (language) => {
@@ -136,13 +136,7 @@ describe('formats', () => {
     expect(fill('{name}: {seconds} s', { name: 'Suso', seconds: 20 })).toBe('Suso: 20 s');
   });
 
-  it('names and warns about the neighbours that only some map dresses up, in every language', () => {
-    for (const language of LANGUAGES) for (const id of GUISE_IDS) {
-      const { name, hint, hit } = calloutOf(id, language)!;
-      expect(name && hint && hit, `${id} ${language}`).toBeTruthy();
-      expect(hint.length, hint).toBeLessThanOrEqual(34);
-    }
-    expect(calloutOf('polbo', 'gl')).toBe(neighbourText('polbo', 'gl'));
-    expect(calloutOf('toString', 'gl')).toBeNull();
+  it('warns in few words, in every language', () => {
+    for (const language of LANGUAGES) for (const id of NEIGHBOUR_IDS) expect(neighbourText(id, language)!.hint.length, `${id} ${language}`).toBeLessThanOrEqual(34);
   });
 });

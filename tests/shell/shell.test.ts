@@ -419,25 +419,19 @@ describe('Shell', () => {
     complaint.mockRestore();
   });
 
-  it('shows the postcard and the name of the only map, without a strip to choose from', () => {
+  it('offers the random place, Porto Marchar and Redes, and an old profile starts in Porto Marchar', () => {
     press('.card', 1);
-    expect(overlay.querySelector('.race .map-words')?.textContent).toBe('Porto MarcharAínda sen marcaA vila onde ninguén quere que marches.Labirinto novo en cada carreira');
-    expect(overlay.querySelector('.race .map-nickname')?.hidden).toBe(true);
-    expect(overlay.querySelector('.race .postcard img')?.getAttribute('src')).toMatch(/postcard/);
-    expect(overlay.querySelectorAll('.map-strip, input[name="map"]')).toEqual([]);
+    const places = overlay.querySelectorAll('input[name="map"]');
+    expect(places.map((place) => place.getAttribute('value'))).toEqual(['random', 'porto', 'redes']);
+    expect(places.find(({ checked }) => checked)?.getAttribute('value')).toBe('porto');
   });
 
-  it('plays in the only map when the saved choice was a random place, and does not forget the choice', async () => {
-    store.profile.settings.map = 'random';
-    store.save();
-    press('.card', 1);
-    press('input[name="difficulty"]', 1);
-    expect(overlay.querySelector('.race .map-words')?.textContent).toContain('Porto MarcharAínda sen marca');
-    expect(overlay.querySelectorAll('.card')[1].textContent).toBe('Porto MarcharPrésa · 2 rivais · Aínda sen marca');
-    press('.race .primary');
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(view.setups.map(({ map }) => map)).toEqual(['porto']);
-    expect(store.profile.settings.map).toBe('random');
+  it('introduces while it loads the neighbours of Redes as they look there', () => {
+    store.profile.settings.map = 'redes';
+    press('.home .primary');
+    const names = overlay.querySelectorAll('.loading .cast li').map(({ textContent }) => textContent);
+    expect(names).toEqual(expect.arrayContaining(['Don Evaristo', 'A pintura fresca', 'O pintor']));
+    expect(names).not.toContain('O xabaril turista');
   });
 
   it('goes from the results to choose another race', async () => {

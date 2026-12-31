@@ -20,7 +20,7 @@ class Recorder implements Instrument {
 }
 
 describe('sounds of the neighbours', () => {
-  it('give each of the nineteen its own voice, and one to the wave', () => {
+  it('give each of the neighbours its own voice, and one to the wave', () => {
     const voices = { ...KIND_WARNINGS, ...CHASER_CALLS };
     const heard = [...NEIGHBOUR_IDS, 'onda'].map((id) => {
       const recorder = new Recorder();

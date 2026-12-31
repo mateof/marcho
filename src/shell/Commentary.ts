@@ -2,7 +2,7 @@ import { bubbleText } from '../i18n/bubbles';
 import { fill } from '../i18n/format';
 import type { Language } from '../i18n/languages';
 import { MESSAGES, type Messages } from '../i18n/messages';
-import { calloutOf, neighbourText } from '../i18n/neighbours';
+import { neighbourText } from '../i18n/neighbours';
 import { shownAs } from '../render/maps';
 import { MATCH, TICK_RATE } from '../sim/tuning';
 import type { Level, MatchState, SimEvent } from '../sim/types';
@@ -35,7 +35,7 @@ export class Commentary {
   }
 
   hint(kind: string): Notice | null {
-    const text = calloutOf(kind, this.language);
+    const text = neighbourText(kind, this.language);
     return text && { text: text.hint, detail: text.name, tone: 'plain' };
   }
 
@@ -48,8 +48,8 @@ export class Commentary {
   read(event: SimEvent, state: MatchState, level: Level): Notice | null {
     if ('player' in event && event.player !== PLAYER) return this.readRival(event, state);
     const { messages } = this;
-    const hit = (hazard: number): string | undefined => calloutOf(shownAs(level.map, kindOf(level.hazards[hazard])), this.language)?.hit;
-    const chaser = calloutOf(shownAs(level.map, level.chaser), this.language);
+    const hit = (hazard: number): string | undefined => neighbourText(shownAs(level.map, kindOf(level.hazards[hazard])), this.language)?.hit;
+    const chaser = neighbourText(shownAs(level.map, level.chaser), this.language);
     switch (event.type) {
       case 'stun':
         return { text: hit(event.hazard) ?? messages.gotStunned, tone: 'alert' };

@@ -20,7 +20,7 @@ const RULES_BY_MAP: Partial<Record<MapId, MapRules>> = {
   redes,
 };
 
-export const UPCOMING_MAPS: readonly MapId[] = ['redes'];
+export const UPCOMING_MAPS: readonly MapId[] = [];
 export const PLAYABLE_MAPS: readonly MapId[] = MAP_IDS.filter((id) => RULES_BY_MAP[id] && !UPCOMING_MAPS.includes(id));
 
 export function rulesOf(map: MapId): MapRules {

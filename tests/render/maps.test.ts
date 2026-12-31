@@ -5,7 +5,7 @@ import { CHASER_CALLS, KIND_WARNINGS } from '../../src/audio/kindSounds';
 import { clipsOf } from '../../src/characters/cast';
 import { LANGUAGES } from '../../src/i18n/languages';
 import { PLACES } from '../../src/i18n/bubbles';
-import { calloutOf } from '../../src/i18n/neighbours';
+import { neighbourText } from '../../src/i18n/neighbours';
 import { lookOf } from '../../src/render/maps';
 import { KIND_LOOKS } from '../../src/render/roles';
 import { WorldView } from '../../src/render/WorldView';
@@ -21,8 +21,9 @@ afterEach(() => vi.unstubAllGlobals());
 const DRAWN_MAPS = [...PLAYABLE_MAPS, ...UPCOMING_MAPS];
 const FOLDER = new URL('../../src/render/maps/', import.meta.url);
 
-it('ships only Porto Marchar for now', () => {
-  expect(PLAYABLE_MAPS).toEqual(['porto']);
+it('ships Porto Marchar and Redes', () => {
+  expect(PLAYABLE_MAPS).toEqual(['porto', 'redes']);
+  expect(MAP_CHOICES).toEqual(['random', 'porto', 'redes']);
 });
 
 it('has a folder with the look of every map that can be played or is on its way, and of no other', () => {
@@ -32,7 +33,7 @@ it('has a folder with the look of every map that can be played or is on its way,
 });
 
 it('keeps the maps that are on their way out of the game, although the tools can open them', () => {
-  expect(UPCOMING_MAPS).toEqual(['redes']);
+  expect(UPCOMING_MAPS).toEqual([]);
   for (const map of UPCOMING_MAPS) {
     expect(PLAYABLE_MAPS).not.toContain(map);
     expect(MAP_CHOICES).not.toContain(map);
@@ -51,7 +52,7 @@ it.each(DRAWN_MAPS)('only dresses the neighbours of %s with clips that their mod
 it.each(DRAWN_MAPS)('gives a sound and a text to every neighbour that %s dresses up', (map) => {
   for (const { role } of Object.values(lookOf(map).guises)) {
     expect({ ...KIND_WARNINGS, ...CHASER_CALLS }, role).toHaveProperty(role);
-    for (const language of LANGUAGES) expect(calloutOf(role, language)?.name, role).toBeTruthy();
+    for (const language of LANGUAGES) expect(neighbourText(role, language)?.name, role).toBeTruthy();
   }
 });
 

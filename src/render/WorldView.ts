@@ -19,6 +19,7 @@ import { Chatter } from './effects/Chatter';
 import { type EdgeMark, EdgeMarks } from './effects/EdgeMarks';
 import { GroundEffects } from './effects/GroundEffects';
 import { markPixels, OwnMark } from './effects/OwnMark';
+import { PaintTracks } from './effects/PaintTracks';
 import { CONFETTI, DUST, KNOCK, Particles, SPLASH, WOOL } from './effects/Particles';
 import { Pickups } from './effects/Pickups';
 import { Vignette } from './effects/Vignette';
@@ -121,6 +122,7 @@ export class WorldView {
   private readonly chatter: Chatter;
   private readonly ownMark: OwnMark | null;
   private readonly groundEffects: GroundEffects;
+  private readonly paintTracks: PaintTracks | null;
   private readonly edges = new EdgeMarks();
   private readonly vignette = new Vignette();
   private readonly veil: Mesh<PlaneGeometry, ShaderMaterial>;
@@ -181,6 +183,8 @@ export class WorldView {
     if (this.ownMark) this.scene.add(this.ownMark.sprite);
     const rope = new ShapeBuilder().box([0.12, 0.12, 1], 0xb06a8f, {}, 0.04).build();
     this.groundEffects = new GroundEffects(level, entrants.length, toy, rope);
+    this.paintTracks = shownAs(level.map, 'berberechos') === 'charcos' ? new PaintTracks(entrants.length) : null;
+    if (this.paintTracks) this.scene.add(this.paintTracks.mesh);
     this.strides = entrants.map(() => 0);
     this.veil = this.createVeil();
     this.scene.add(
@@ -272,6 +276,7 @@ export class WorldView {
     this.threads.update(state, places);
     this.pickups.update(state, places, this.seconds, delta, isOverview);
     this.groundEffects.update(state, places, this.seconds);
+    this.paintTracks?.update(state, places, this.seconds);
     this.walk(state, delta);
     this.particles.update(delta);
     this.chatter.isStill = this.isReduced;
@@ -410,6 +415,7 @@ export class WorldView {
       this.walls, this.signpost, this.floor, this.sea, this.gulls, this.exits, this.decals, this.guide, this.hazards, this.players, this.threads, this.chaser, this.helpers, this.pickups, this.particles, this.chatter, this.groundEffects, this.vignette, this.edges, this.owned,
     ]) part.dispose();
     this.ownMark?.dispose();
+    this.paintTracks?.dispose();
     this.sun.shadow.map?.dispose();
     this.sun.dispose();
     this.scene.clear();

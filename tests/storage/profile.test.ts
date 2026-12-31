@@ -64,11 +64,15 @@ describe('profile', () => {
   });
 
   it('opens in Porto Marchar when the saved map cannot be played, and keeps the times of the maps that will come', () => {
-    const saved = { settings: { map: 'redes', difficulty: 'hard' }, records: { easy: 50 }, mapRecords: { redes: { easy: 70 }, atlantida: { easy: 9 } } };
+    const saved = { settings: { map: 'corme', difficulty: 'hard' }, records: { easy: 50 }, mapRecords: { corme: { easy: 70 }, atlantida: { easy: 9 } } };
     const { settings, records, mapRecords } = parseProfile(JSON.stringify(saved), 'gl');
     expect(settings).toMatchObject({ map: 'porto', difficulty: 'hard' });
     expect(records.easy).toBe(50);
-    expect(mapRecords).toEqual({ redes: { easy: 70, normal: null, hard: null } });
+    expect(mapRecords).toEqual({ corme: { easy: 70, normal: null, hard: null } });
+  });
+
+  it('opens in Redes when that was the last map', () => {
+    expect(parseProfile(JSON.stringify({ settings: { map: 'redes' } }), 'gl').settings.map).toBe('redes');
   });
 
   it.each([null, 7, 'x', [], { redes: 'x' }, { redes: { easy: -1, normal: '9', hard: 1e999 } }])('takes no time from the broken map records %j', (mapRecords) => {

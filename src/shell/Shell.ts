@@ -13,6 +13,7 @@ import { FreshPresses } from '../input/FreshPresses';
 import { gamepadFamily, gamepadName, labelsInUse } from '../input/gamepadNames';
 import type { ConnectedPad } from '../input/Gamepads';
 import { InputHub } from '../input/InputHub';
+import { shownAs } from '../render/maps';
 import { castFor } from '../sim/cast';
 import { IDLE_INPUT, phaseOf, standingsOf } from '../sim/match';
 import { PLAYABLE_MAPS } from '../sim/maps';
@@ -388,7 +389,7 @@ export class Shell {
     this.names = setup.seats.map(({ character }) => PEOPLE[character as PersonId].name);
     this.hud.begin(this.names);
     setup.seats.forEach(({ character, outfit }, seat) => this.portraits.show(this.hud.images[seat], { id: character, outfit, framing: 'face' }));
-    this.loading.begin(setup.map, castFor(setup.difficulty, setup.round, setup.map), (image, id) => this.portraits.show(image, { id, framing: 'face' }));
+    this.loading.begin(setup.map, castFor(setup.difficulty, setup.round, setup.map).map((kind) => shownAs(setup.map, kind)), (image, id) => this.portraits.show(image, { id, framing: 'face' }));
     for (const id of SPEAKERS) this.portraits.show(element('img'), { id, framing: 'face' });
     this.view.setPaused(true);
     this.stack.reset('loading');
