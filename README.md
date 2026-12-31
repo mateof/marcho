@@ -87,6 +87,8 @@ Call `stepMatch` 60 times per second (`TICK_RATE`). The drawing reads `level` an
 
 **Space.** `x` grows to the east and `z` to the south, with the origin in the middle of the maze. `centreX` and `centreZ` give the middle of a cell and `cellAt` the cell of a point, or -1 outside. A cell measures `MAZE.cell` and leaves a corridor of `MAZE.corridor`. Sides are 0 east, 1 south, 2 west and 3 north; `isOpen(level, cell, side)` tells whether there is a gap. The openings to the outside are only in `level.exits` and `level.passages`.
 
+**Blocks.** `generateLevel(difficulty, seed, round, rules)` takes the `MazeRules` of `src/sim/maze/rules.ts`: the length of the long route, the share of dead ends that become loops and how many cells of each remaining dead end are filled. Without them it uses `THIN_WALLS`, which fills nothing. `BLOCKS` fills up to 4 cells, about an eighth of the maze, and `DENSE_BLOCKS` up to 6, about a fifth. `isSolid(level, cell)` tells a filled cell, whose four sides are shut, so a building can take the whole of it and join the solid cells beside it. Nobody and nothing is ever in one, and every other cell can be reached from the centre.
+
 **Exits.** `level.exits` has the four: `kind` (`long`, `middle` or `short`), `knots` (1 to 3, the danger to show on the map), `path` from the centre and the indexes of its `hazards`.
 
 **Who is there.** `round` counts the races played in a row, from 0, and chooses with the difficulty the eight neighbours of the maze: `level.cast`. Any three rounds in a row bring all nineteen; on easy, from the third on, because the first two have no peliqueiro. The tables are in `src/sim/cast.ts`.
