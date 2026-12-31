@@ -4,7 +4,7 @@ import { mix, smooth } from '../math';
 import { carried, type Clip, over, type Pose, reach, stillPose, TAU, turned } from './pose';
 import { blinks, held, keyed } from './timing';
 
-export const PLAYER_CLIPS = ['idle', 'run', 'jump', 'dizzy', 'cheer', 'gesture'] as const;
+export const PLAYER_CLIPS = ['idle', 'run', 'jump', 'dizzy', 'cheer', 'gesture', 'slide', 'tuck'] as const;
 export type PlayerClip = (typeof PLAYER_CLIPS)[number];
 
 export const STEPS_PER_SECOND = 8;
@@ -138,6 +138,61 @@ const dizzy: Clip = {
       faces: { spiral: smooth(0, 0.05, now) * smooth(DIZZY_SECONDS, DIZZY_SECONDS - 0.06, now), wide: share, dizzy: share, browSad: share },
       shift: [Math.cos(roll) * 0.02 * share, -0.012 * share, 0],
       stretch: 1 - 0.03 * share,
+    };
+  },
+};
+
+const slide: Clip = {
+  seconds: 1,
+  loops: true,
+  at(now) {
+    const sway = Math.sin(now * TAU * 2);
+    const bob = Math.sin(now * TAU * 4);
+    return {
+      ...stillPose(),
+      bones: {
+        hips: turned(-0.12, 0, sway * 0.04),
+        chest: turned(-0.06, 0, -sway * 0.05),
+        head: turned(-0.28, sway * 0.1, sway * 0.05),
+        ...reach('L', [0.42 + sway * 0.04, 1.12 + bob * 0.03, 0.06]),
+        ...reach('R', [0.42 - sway * 0.04, 1.12 - bob * 0.03, 0.06]),
+        thighL: turned(-1.42, 0, 0.14),
+        shinL: turned(0.12 + bob * 0.05),
+        thighR: turned(-1.42, 0, -0.14),
+        shinR: turned(0.12 - bob * 0.05),
+        skirt: turned(-0.5),
+        back: turned(0.2 + bob * 0.08),
+        held: turned(sway * 0.2),
+      },
+      faces: { laugh: 1, browUp: 0.9, wide: 0.35 },
+      shift: [0, -0.2, 0],
+    };
+  },
+};
+
+const tuck: Clip = {
+  seconds: 1,
+  loops: true,
+  at(now) {
+    const shiver = Math.sin(now * TAU * 5);
+    return {
+      ...stillPose(),
+      bones: {
+        hips: turned(0.1),
+        chest: turned(0.42, 0, shiver * 0.02),
+        head: turned(-0.55, 0, shiver * 0.02),
+        ...reach('L', [0.16, 0.5, 0.42]),
+        ...reach('R', [0.16, 0.5, 0.42]),
+        thighL: turned(-1.75, 0, 0.05),
+        shinL: turned(0.95),
+        thighR: turned(-1.75, 0, -0.05),
+        shinR: turned(0.95),
+        skirt: turned(-0.5),
+        back: turned(0.4 + shiver * 0.04),
+        held: turned(0.2),
+      },
+      faces: { effort: 0.7, browAngry: 0.6 },
+      shift: [0, -0.2, 0],
     };
   },
 };
@@ -458,5 +513,7 @@ export function playerClips(person: PersonId, body: Outfit['body']): Record<Play
     dizzy: hanging(dizzy),
     cheer: hanging(CHEERS[person]),
     gesture: hanging(GESTURES[person]),
+    slide: hanging(slide),
+    tuck: hanging(tuck),
   };
 }

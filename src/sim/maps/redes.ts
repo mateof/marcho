@@ -1,9 +1,10 @@
-import { BLOCKS } from '../maze/rules';
+import { BLOCKS, PLAYGROUND } from '../maze/rules';
 import type { MapRules } from './index';
 
 export const redes: MapRules = {
   ...BLOCKS,
   hasTurbos: true,
+  slides: PLAYGROUND,
   longRoute: { ...BLOCKS.longRoute, easy: [60, 76] },
   cast: {
     chasers: ['xabaril', 'cans'],

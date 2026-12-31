@@ -4,28 +4,47 @@ import type { Particles } from '../effects/Particles';
 import type { Vision } from '../core/Vision';
 import type { Snapshot } from '../WorldView';
 import type { GroundAt } from './ground';
+import { Slides } from './Slides';
 import { Turbos } from './Turbos';
 
 export class RideStage {
   readonly group = new Group();
   isStill = false;
   private readonly turbos: Turbos;
+  private readonly slides: Slides;
+  private readonly hasSlides: boolean;
 
   constructor(level: Level, players: number, material: Material, vision: Vision, particles: Particles, groundAt: GroundAt) {
     this.turbos = new Turbos(level, players, material, vision, particles, groundAt);
-    this.group.add(this.turbos.mesh);
+    this.slides = new Slides(level, players, material, vision, particles, groundAt);
+    this.hasSlides = level.slides.length > 0;
+    this.group.add(this.turbos.mesh, this.slides.group);
   }
 
-  react(_event: SimEvent, _snapshot: Snapshot): void {}
+  lifted(snapshot: Snapshot): Snapshot {
+    if (!this.hasSlides) return snapshot;
+    const places = snapshot.places.map((place) => {
+      const footing = this.slides.footingAt(place.x, place.z);
+      return footing ? { ...place, height: place.height + footing.lift, footing } : place;
+    });
+    return { ...snapshot, places };
+  }
+
+  react(event: SimEvent, { places }: Snapshot): void {
+    this.slides.react(event, places);
+  }
 
   update({ state, places }: Snapshot, seconds: number, delta: number, isOverview: boolean): void {
-    this.group.visible = !isOverview;
+    this.turbos.mesh.visible = !isOverview;
     this.turbos.isStill = this.isStill;
-    this.turbos.update(state, places, seconds, delta);
+    if (!isOverview) this.turbos.update(state, places, seconds, delta);
+    this.slides.isStill = this.isStill;
+    this.slides.update(state, places, seconds, delta, isOverview);
   }
 
   dispose(): void {
     this.turbos.dispose();
+    this.slides.dispose();
     this.group.clear();
   }
 }

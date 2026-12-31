@@ -5,6 +5,7 @@ import { MESSAGES, type Messages } from '../i18n/messages';
 import { neighbourText } from '../i18n/neighbours';
 import { shownAs } from '../render/maps';
 import { lengthOf } from '../sim/math';
+import { sideOfSlide } from '../sim/slides';
 import { GULLS, MATCH, TICK_RATE } from '../sim/tuning';
 import type { Level, MatchState, SimEvent } from '../sim/types';
 import { isHunting, kindOf } from './neighbourhood';
@@ -43,6 +44,13 @@ export class Commentary {
 
   gullWarning(): Notice {
     return { text: this.messages.gullWarning, detail: this.messages.lambona, tone: 'alert' };
+  }
+
+  slideHelp(slide: number, level: Level): Notice {
+    const { messages } = this;
+    const side = sideOfSlide(level.size, level.slides[slide]);
+    const kind = level.slides[slide].kind === 'park' ? messages.parkSlide : messages.waterSlide;
+    return { text: `${kind} ${ARROWS[side]}`, detail: `${ARROWS[(side + 1) % 4]} ${ARROWS[(side + 3) % 4]} ${messages.slideHelp}`, tone: 'plain' };
   }
 
   rivalNear({ hazards }: Level): Notice {
@@ -114,6 +122,8 @@ export class Commentary {
         return this.isCloseShave(state) ? { text: messages.gullMissed, detail: messages.lambona, tone: 'good', yieldsToAlerts: true } : null;
       case 'turbo':
         return { text: messages.turbo, tone: 'good', yieldsToAlerts: true };
+      case 'slideEnds':
+        return event.isClean ? { text: messages.cleanSlide, tone: 'good', yieldsToAlerts: true } : null;
       case 'lookout':
         return { text: messages.lookout, tone: 'good' };
       case 'finish':

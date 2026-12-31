@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { ThumbRunner, sideTowards } from '../../src/input/ThumbRunner';
 import { createMatch, IDLE_INPUT, stepMatch } from '../../src/sim/match';
 import { generateLevel } from '../../src/sim/maze/generate';
-import { EAST, isOpen, isPlaza, neighbour, opposite, SIDES, type Side, SOUTH } from '../../src/sim/maze/grid';
+import { EAST, isOpen, isPlaza, neighbour, NORTH, opposite, SIDES, type Side, SOUTH } from '../../src/sim/maze/grid';
+import { SLIDE } from '../../src/sim/slides';
 import { cellAt, centreX, centreZ } from '../../src/sim/space';
 import type { Level, MatchState } from '../../src/sim/types';
+import { arenaWithSlide } from '../support/slideArena';
 
 const level: Level = { ...generateLevel('easy', 5), hazards: [], hazardsNear: [] };
 level.hazardsNear = Array.from({ length: level.size ** 2 }, () => []);
@@ -88,5 +90,54 @@ describe('ThumbRunner', () => {
     state.players[0].mode = 'stunned';
     runner.follow(level, state.players[0], 1);
     expect(runner.lean).toEqual({ x: 0, z: 0 });
+  });
+});
+
+describe.each(['park', 'water'] as const)('one thumb on a %s slide', (kind) => {
+  function sliding(): { swipe: (side: Side) => void; go: (ticks: number) => void; player: MatchState['players'][number]; level: Level } {
+    const arena = arenaWithSlide(kind);
+    const thumb = new ThumbRunner();
+    const go = (ticks: number): void => {
+      for (let tick = 0; tick < ticks; tick++) {
+        thumb.follow(arena.level, arena.player, arena.state.tick);
+        arena.run({ ...IDLE_INPUT, ...thumb.lean }, 1);
+      }
+    };
+    arena.player.x = centreX(arena.level.size, arena.mouth) + 1;
+    thumb.swipe(EAST);
+    while (!arena.player.slide) go(1);
+    go(SLIDE.seatTicks + 1);
+    return { swipe: (side) => thumb.swipe(side), go, player: arena.player, level: arena.level };
+  }
+
+  it('changes one lane with each swipe and stays on it', () => {
+    const { swipe, go, player } = sliding();
+    swipe(SOUTH);
+    go(26);
+    expect(player.slide!.lane).toBeCloseTo(1, 0);
+    expect(player.slide!.isClean).toBe(true);
+    swipe(NORTH);
+    go(30);
+    expect(player.slide === null || Math.abs(player.slide.lane) < 0.3).toBe(true);
+  });
+
+  it('crouches with a swipe downhill until another one asks for something else', () => {
+    const { swipe, go, player } = sliding();
+    expect(player.slide!.isTucked).toBe(false);
+    swipe(EAST);
+    go(5);
+    expect(player.slide!.isTucked).toBe(true);
+    swipe(SOUTH);
+    go(2);
+    expect(player.slide!.isTucked).toBe(false);
+  });
+
+  it('runs on in the same direction at the foot', () => {
+    const { go, player, level } = sliding();
+    while (player.slide) go(1);
+    const { x } = player;
+    go(30);
+    expect(player.x).toBeGreaterThan(x + 2);
+    expect(level.slides).toHaveLength(1);
   });
 });

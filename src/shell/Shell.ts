@@ -17,7 +17,7 @@ import { shownAs } from '../render/maps';
 import { castFor } from '../sim/cast';
 import { IDLE_INPUT, phaseOf, standingsOf } from '../sim/match';
 import { PLAYABLE_MAPS } from '../sim/maps';
-import { distancesFrom } from '../sim/maze/distances';
+import { stepsTo } from '../sim/maze/distances';
 import { cellAt } from '../sim/space';
 import { TICK_RATE } from '../sim/tuning';
 import type { Level, MatchState, SimEvent } from '../sim/types';
@@ -56,6 +56,7 @@ const HELP_TICKS = 4 * TICK_RATE;
 const HINT_REACH = 6.5;
 const MENU_KEYS: Readonly<Record<string, MenuCommand>> = { ArrowUp: 'up', ArrowDown: 'down' };
 const GULL_HINT = 'lambona';
+const SLIDE_HINTS = ['slide-1', 'slide-2', 'slide-3'];
 const SPEAKERS = ['quico', 'herminia'];
 const BLOWS: Readonly<Partial<Record<SimEvent['type'], number>>> = { stun: 60, caught: 40, shove: 60, reel: 110, bite: 110, chaserWakes: 30 };
 
@@ -514,7 +515,7 @@ export class Shell {
     const meaning = meaningOfUse(level, state, player);
     this.touch.mean(meaning, this.messages);
     this.hud.ask(meaning, isPlaying && !this.hub.touching ? this.useKey() : null);
-    this.stepsToExit ??= distancesFrom(level, level.exits.map(({ cell }) => cell)).steps;
+    this.stepsToExit ??= stepsTo({ size: level.size, open: level.passages }, level.exits.map(({ cell }) => cell));
     const steps = this.stepsToExit;
     const stepsLeft = state.players.map(({ x, z }) => steps[cellAt(level.size, x, z)] ?? Infinity);
     this.hud.update(level, state, stepsLeft);
@@ -574,6 +575,7 @@ export class Shell {
       if (event.type === 'finish' && event.player === PLAYER) this.noteTime(state);
       const notice = this.commentary.read(event, state, level);
       if (notice && this.isRacing) this.hud.say(notice);
+      if (event.type === 'slideStarts' && event.player === PLAYER && this.isRacing && SLIDE_HINTS.some((hint) => this.store.noteHint(hint))) this.hud.say(this.commentary.slideHelp(event.slide, level));
       if (event.type === 'gullFixes' && event.player === PLAYER && this.isRacing && isDodgedByBraking(state) && this.store.noteHint(GULL_HINT)) this.hud.say(this.commentary.gullWarning());
       const blow = BLOWS[event.type];
       if (blow && 'player' in event && event.player === PLAYER) this.shake(blow);

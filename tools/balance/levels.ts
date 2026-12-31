@@ -6,9 +6,10 @@ import { hasShelter } from '../../src/sim/maze/convoys';
 import { distancesFrom, stepsTo } from '../../src/sim/maze/distances';
 import { CELLS_SAVED, FEWEST_OWN } from '../../src/sim/maze/exits';
 import { FLAT_CELLS_AT_AN_EXIT, LOOKOUT_COUNT } from '../../src/sim/maze/generate';
-import { centreCell, corridorAxis, isJunction, isOpen, isPlaza, neighbour, sideBetween, SIDES } from '../../src/sim/maze/grid';
+import { centreCell, corridorAxis, isJunction, isOpen, isPlaza, neighbour, type Side, sideBetween, SIDES } from '../../src/sim/maze/grid';
 import { bestSideAt } from '../../src/sim/maze/helpers';
 import { CELLS_FROM_THE_DOGS, CONTRARY_CELLS, FEWEST_HAZARDS, MOST_SPREAD, spreadOf } from '../../src/sim/maze/placeHazards';
+import { CELLS_SAVED_BY_A_SLIDE, FEWEST_SOLID_CELLS, MOST_SOLID_CELLS } from '../../src/sim/maze/placeSlides';
 import { CELLS_FROM_DANGER } from '../../src/sim/maze/placeStreams';
 import { CELLS_TO_BRAKE, TURBOS_PER_ROUTE } from '../../src/sim/maze/placeTurbos';
 import { CELLS_SAVED_BY_A_DROP } from '../../src/sim/maze/relief';
@@ -178,7 +179,8 @@ function blockProblems(level: Level, { blocks }: MazeRules): string[] {
   if (steps.some((step, cell) => step < 0 && !isSolid(level, cell))) problems.push('cells out of reach');
   if (!blocks && solid.length > 0) problems.push(`${solid.length} solid cells between thin walls`);
   if (blocks && solid.length === 0) problems.push('no blocks');
-  const { exits, hazards, territory, weapons, lookouts, helpers, passages } = level;
+  const { exits, hazards, territory, weapons, lookouts, helpers, passages, slides } = level;
+  const underSlides = new Set(slides.flatMap(({ path }) => path));
   const used = new Set([
     ...exits.flatMap(({ path }) => path),
     ...hazards.flatMap((hazard) => cellsOf(level, hazard)),
@@ -188,7 +190,7 @@ function blockProblems(level: Level, { blocks }: MazeRules): string[] {
     ...helpers.map(({ cell }) => cell),
   ]);
   if (solid.some((cell) => used.has(cell) || isPlaza(level.size, cell))) problems.push('something inside a block');
-  if (solid.some((cell) => passages[cell] !== 0)) problems.push('a block with an opening');
+  if (solid.some((cell) => passages[cell] !== 0 && !underSlides.has(cell))) problems.push('a block with an opening');
   return problems;
 }
 
@@ -283,6 +285,46 @@ function turboProblems(level: Level, { hasTurbos }: MazeRules): string[] {
   return problems;
 }
 
+function slideProblems(level: Level, { slides: wanted }: MazeRules): string[] {
+  const problems: string[] = [];
+  const { slides, difficulty, size, passages, exits, hazards, territory, streams, drops, turbos, weapons, lookouts, helpers } = level;
+  if (slides.length !== (wanted?.[difficulty] ?? 0)) problems.push(`${slides.length} slides`);
+  if (slides.length === 0) return problems;
+  const ends = exits.map(({ cell }) => cell);
+  const toExit = stepsTo(level, ends);
+  const dangers = new Set([
+    ...hazards.flatMap((hazard) => cellsOf(level, hazard)),
+    ...territory.cells,
+    ...streams.map(({ cell }) => cell),
+    ...drops.flatMap(({ from, to }) => [from, to]),
+  ]);
+  const used = new Set([...dangers, ...weapons, ...lookouts, ...helpers.map(({ cell }) => cell), ...turbos.map(({ cell }) => cell)]);
+  const cells = slides.flatMap(({ path }) => path);
+  if (new Set(cells).size !== cells.length) problems.push('two slides share cells');
+  for (const { path } of slides) {
+    const [mouth, foot] = [path[0], path[path.length - 1]];
+    const side = sideBetween(size, mouth, path[1]);
+    const inside = path.slice(1, -1);
+    if (!isWithin(inside.length, [FEWEST_SOLID_CELLS, MOST_SOLID_CELLS])) problems.push(`a slide through ${inside.length} blocks`);
+    if (inside.some((cell) => !isSolid(level, cell)) || isSolid(level, mouth) || isSolid(level, foot)) problems.push('a slide that does not go from street to street');
+    if (path.slice(1).some((cell, step) => neighbour(size, path[step], side) !== cell)) problems.push('a slide that bends');
+    if (path.slice(1).some((cell, step) => ((passages[path[step]] >> side) & 1) === 0 || ((passages[cell] >> ((side + 2) % 4)) & 1) === 1)) problems.push('a slide that is not one way');
+    if (inside.some((cell) => passages[cell] !== 1 << side)) problems.push('a slide with a way out halfway');
+    if (isOpen(level, mouth, ((side + 2) % 4) as Side)) problems.push('a slide that one runs into without turning');
+    if (used.has(mouth) || used.has(foot)) problems.push('something at the mouth or at the foot of a slide');
+    const beside = SIDES.filter((way) => isOpen(level, foot, way)).map((way) => neighbour(size, foot, way));
+    if (beside.some((cell) => dangers.has(cell))) problems.push('a danger beside the foot of a slide');
+    if (toExit[mouth] - toExit[foot] - (path.length - 1) < CELLS_SAVED_BY_A_SLIDE) problems.push('a slide that saves nothing');
+  }
+  const open = { size, open: passages };
+  const back = stepsTo(open, ends);
+  if (back.some((steps, cell) => steps < 0 && !isSolid(level, cell))) problems.push('somebody could be shut in');
+  if (exits.some(({ path }) => path.some((cell, step) => step > 0 && !isOpen(level, path[step - 1], sideBetween(size, path[step - 1], cell))))) problems.push('a route that needs a slide');
+  const fromCentre = distancesFrom(open, [centreCell(size)]).steps;
+  if (exits.some(({ cell, path }) => fromCentre[cell] < path.length - 1)) problems.push('a slide that shortens a route');
+  return problems;
+}
+
 export function problemsOf(level: Level): string[] {
   const rules = rulesOf(level.map);
   return [
@@ -291,6 +333,7 @@ export function problemsOf(level: Level): string[] {
     ...reliefProblems(level, rules),
     ...streamProblems(level, rules),
     ...turboProblems(level, rules),
+    ...slideProblems(level, rules),
     ...hazardProblems(level),
     ...territoryProblems(level),
     ...castProblems(level),

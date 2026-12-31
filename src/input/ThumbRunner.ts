@@ -1,11 +1,14 @@
 import { EAST, NORTH, opposite, type Side, SOUTH, STEP_X, STEP_Z, WEST } from '../sim/maze/grid';
+import { clamp } from '../sim/math';
 import { cellAt, centreX, centreZ } from '../sim/space';
+import { laneAfterCoasting, sideOfSlide, type Sliding } from '../sim/slides';
 import { INPUT_RANGE } from '../sim/tuning';
 import type { Level, PlayerInput, PlayerState } from '../sim/types';
 import { hasPassage } from '../sim/walls';
 
 const TURN_MEMORY_TICKS = 21;
 const TURNING_ROOM = 0.8;
+const ON_THE_LANE = 0.1;
 
 interface Turn {
   side: Side;
@@ -20,9 +23,18 @@ export function sideTowards(x: number, y: number): Side {
 export class ThumbRunner {
   private heading: Side | null = null;
   private turn: Turn | null = null;
+  private isRiding = false;
+  private glide: Side | null = null;
+  private lane = 0;
+  private laneWanted = 0;
   private tick = 0;
 
   swipe(side: Side): void {
+    if (this.isRiding) {
+      this.glide = side;
+      this.laneWanted = clamp(Math.round(this.lane) + STEP_X[side] + STEP_Z[side], -1, 1);
+      return;
+    }
     if (this.heading === null || side === this.heading || side === opposite(this.heading)) {
       this.heading = side;
       this.turn = null;
@@ -32,12 +44,18 @@ export class ThumbRunner {
   brake(): void {
     this.heading = null;
     this.turn = null;
+    this.glide = null;
   }
 
   follow(level: Level, player: PlayerState, tick: number): void {
     const elapsed = Math.max(0, tick - this.tick);
     this.tick = tick;
     if (player.mode !== 'running') this.brake();
+    if (player.slide) {
+      this.ride(level, player.slide);
+      return;
+    }
+    this.isRiding = false;
     if (this.heading === null) return;
     const cell = cellAt(level.size, player.x, player.z);
     if (cell < 0) return;
@@ -56,8 +74,24 @@ export class ThumbRunner {
     if (!goesOn && past >= 0) this.brake();
   }
 
+  private ride(level: Level, sliding: Sliding): void {
+    const slide = level.slides[sliding.slide];
+    const downhill = sideOfSlide(level.size, slide);
+    if (!this.isRiding) {
+      this.isRiding = true;
+      this.glide = null;
+      this.heading = downhill;
+      this.turn = null;
+    }
+    this.lane = sliding.lane;
+    if (this.glide === null || this.glide % 2 === downhill % 2) return;
+    const left = (this.laneWanted - laneAfterCoasting(slide.kind, sliding)) * (STEP_X[this.glide] + STEP_Z[this.glide]);
+    if (left < ON_THE_LANE) this.glide = null;
+  }
+
   get lean(): Pick<PlayerInput, 'x' | 'z'> {
-    if (this.heading === null) return { x: 0, z: 0 };
-    return { x: STEP_X[this.heading] * INPUT_RANGE, z: STEP_Z[this.heading] * INPUT_RANGE };
+    const way = this.isRiding ? this.glide : this.heading;
+    if (way === null) return { x: 0, z: 0 };
+    return { x: STEP_X[way] * INPUT_RANGE, z: STEP_Z[way] * INPUT_RANGE };
   }
 }

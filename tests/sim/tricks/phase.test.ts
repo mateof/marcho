@@ -8,7 +8,7 @@ import { fingerprint } from '../../../src/sim/fingerprint';
 import { createMatch, skipOverview, stepMatch } from '../../../src/sim/match';
 import { generateLevel } from '../../../src/sim/maze/generate';
 import { isExposed } from '../../../src/sim/setbacks';
-import { RIDES } from '../../../src/sim/slides';
+import { RIDES, seatOn } from '../../../src/sim/slides';
 import { ITEM_MOVES, type Move, NO_TRICKS } from '../../../src/sim/tricks';
 import { ITEM_IDS } from '../../../src/sim/tricks/types';
 import { GULLS } from '../../../src/sim/tuning';
@@ -154,7 +154,7 @@ describe('the seats', () => {
 });
 
 describe('a player on a slide', () => {
-  const ON_A_SLIDE = { slide: 0, along: 0, lane: 0, speed: 0 };
+  const ON_A_SLIDE = seatOn(0);
 
   it('is moved by the slide, exposed to nothing and without hands', () => {
     ITEM_MOVES.pemento = () => [];
@@ -247,7 +247,7 @@ it('the fingerprint tells apart every new part of the state, and forgets the one
   const [player] = state.players;
   const { item, itemHeld, effects, guardTicks, slide, ...old } = player;
   expect(fingerprint({ ...state, players: [old as typeof player] })).toBe(before);
-  const changes: Partial<typeof player>[] = [{ item: 'allo' }, { itemHeld: true }, { effects: { ...effects, rush: 1 } }, { guardTicks: 1 }, { slide: { slide: 0, along: 0, lane: 0, speed: 0 } }];
+  const changes: Partial<typeof player>[] = [{ item: 'allo' }, { itemHeld: true }, { effects: { ...effects, rush: 1 } }, { guardTicks: 1 }, { slide: seatOn(0) }];
   for (const change of changes) expect(fingerprint({ ...state, players: [{ ...player, ...change }] }), JSON.stringify(change)).not.toBe(before);
   const { tricks, ...oldRace } = state;
   expect(tricks).toBeNull();
@@ -255,7 +255,7 @@ it('the fingerprint tells apart every new part of the state, and forgets the one
   expect(fingerprint({ ...state, tricks: trickArena(1).state.tricks })).not.toBe(before);
   const { slides, turbos, ...plain } = level;
   expect(fingerprint(plain as Level)).toBe(fingerprint(level));
-  expect(fingerprint({ ...level, slides: [{ kind: 'park', path: [0, 1] }] })).not.toBe(fingerprint(level));
+  expect(fingerprint({ ...level, slides: [{ kind: 'park', path: [0, 1], bumps: [] }] })).not.toBe(fingerprint(level));
   expect(fingerprint({ ...level, turbos: [{ cell: 0, x: 0, z: 0 }] })).not.toBe(fingerprint(level));
 });
 

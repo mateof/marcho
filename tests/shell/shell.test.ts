@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../../src/shell/Shell';
 import { stepMatch } from '../../src/sim/match';
+import { generateLevel } from '../../src/sim/maze/generate';
 import { GULLS, TICK_RATE } from '../../src/sim/tuning';
 import { DIFFICULTIES, type SimEvent } from '../../src/sim/types';
 import { type KeyValueStore, ProfileStore } from '../../src/storage/profile';
@@ -354,6 +355,26 @@ describe('Shell', () => {
     expect(tell('gullMisses', 0)).toBe('Premio!');
     pass(3);
     expect(tell('gullMisses', 0)).toBe('Por un pelo!');
+  });
+
+  it('explains the controls of a slide the first three times that the player rides one, and says when it was a clean run', async () => {
+    view.level = generateLevel('normal', 5, 0, 'redes');
+    await race();
+    const notice = (): string => overlay.querySelector('.hud-notice b')?.textContent ?? '';
+    const ride = (player: number, isClean = false): string[] => {
+      pass(12);
+      const said = (event: SimEvent): string => {
+        view.hear([event], view.state, view.level);
+        return notice();
+      };
+      return [said({ type: 'slideStarts', player, slide: 0 }), said({ type: 'slideEnds', player, slide: 0, isClean })];
+    };
+    const before = notice();
+    expect(ride(1, true)).toEqual([before, before]);
+    for (let time = 0; time < 3; time++) expect(ride(0)[0]).toMatch(/^Tobogán/);
+    expect(store.profile.hintsSeen.filter((hint) => hint.startsWith('slide'))).toHaveLength(3);
+    Object.assign(overlay.querySelector('.hud-notice b')!, { textContent: '' });
+    expect(ride(0, true)).toEqual(['', 'Baixada limpa!']);
   });
 
   it.each(DIFFICULTIES)('never says to brake on %s unless braking within a human reaction dodges the gull', async (difficulty) => {

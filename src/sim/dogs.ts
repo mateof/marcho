@@ -45,7 +45,7 @@ export function stepBite(level: Level, state: MatchState): void {
   const { chaser } = state;
   const index = chaser.target!;
   const player = state.players[index];
-  if (player.mode === 'reeled' || player.mode === 'out' || player.heldBy !== null || player.fall?.into === 'drop') {
+  if (player.mode === 'reeled' || player.mode === 'out' || player.heldBy !== null || player.fall?.into === 'drop' || player.slide !== null) {
     letGo(state, index);
     return;
   }

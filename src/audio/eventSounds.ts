@@ -69,6 +69,18 @@ const OWN_SOUNDS: Partial<Record<SimEvent['type'], Own>> = {
     instrument.hiss({ from: 900, to: 5200, length: 0.32, volume: 0.24 });
     [392, 523, 698, 932].forEach((from, index) => instrument.tone({ from, to: from * 1.12, length: 0.1, volume: 0.17, delay: index * 0.05 }));
   },
+  slideStarts: (instrument) => {
+    instrument.tone({ from: 330, to: 880, length: 0.18, volume: 0.18, type: 'triangle' });
+    instrument.hiss({ from: 500, to: 2600, length: 0.75, volume: 0.2, delay: 0.16 });
+  },
+  slideBumps: (instrument) => {
+    instrument.tone({ from: 300, to: 120, length: 0.12, volume: 0.3, type: 'square' });
+    instrument.tone({ from: 160, to: 260, length: 0.12, volume: 0.18, type: 'sine', delay: 0.1 });
+  },
+  slideEnds: (instrument) => {
+    instrument.hiss({ from: 2400, to: 400, length: 0.26, volume: 0.24 });
+    instrument.tone({ from: 140, to: 70, length: 0.12, volume: 0.26, type: 'sine' });
+  },
   lookout: chime([440, 587, 740, 880], 0.12, 0.16, 0.5),
   bite: (instrument) => {
     instrument.tone({ from: 240, to: 110, length: 0.2, volume: 0.36, type: 'sawtooth' });

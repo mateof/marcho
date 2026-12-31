@@ -54,6 +54,7 @@ const SUN_FROM = new Vector3(-0.62, 1, 0.5).normalize();
 const OVERVIEW_MARGIN = 7;
 const DETAIL_WITHIN = 130;
 const LEAD = 1.1;
+const LEAD_ON_A_SLIDE = 2.2;
 const SHADOW_ROOM = 3;
 const SHADOW_OUT = 13;
 const TALLEST = 4;
@@ -266,7 +267,8 @@ export class WorldView {
     }
   }
 
-  update(snapshot: Snapshot, delta: number): void {
+  update(seen: Snapshot, delta: number): void {
+    const snapshot = this.rides.lifted(seen);
     this.last = snapshot;
     this.seconds += delta;
     const { state, tick, places, chaser, pack, movers, gulls } = snapshot;
@@ -338,8 +340,8 @@ export class WorldView {
   }
 
   private aim({ state, places }: Snapshot, journey: ReturnType<typeof journeyAt>, delta: number): void {
-    const { facingX, facingZ, mode } = state.players[0];
-    const pull = mode === 'running' && state.tick >= 0 && !this.isReduced ? LEAD : 0;
+    const { facingX, facingZ, mode, slide } = state.players[0];
+    const pull = mode === 'running' && state.tick >= 0 && !this.isReduced ? (slide ? LEAD_ON_A_SLIDE : LEAD) : 0;
     const ease = Math.min(1, delta * 2.6);
     this.lead.x += (facingX * pull - this.lead.x) * ease;
     this.lead.z += (facingZ * pull - this.lead.z) * ease;
@@ -399,8 +401,8 @@ export class WorldView {
   }
 
   private walk({ players }: MatchState, delta: number): void {
-    players.forEach(({ vx, vz, airTicks, mode }, index) => {
-      if (mode !== 'running' || airTicks > 0 || Math.abs(vx) + Math.abs(vz) < 0.05) return;
+    players.forEach(({ vx, vz, airTicks, mode, slide }, index) => {
+      if (mode !== 'running' || slide || airTicks > 0 || Math.abs(vx) + Math.abs(vz) < 0.05) return;
       this.strides[index] += delta;
       if (this.strides[index] < STEP_SECONDS) return;
       this.strides[index] = 0;

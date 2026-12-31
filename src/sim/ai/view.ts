@@ -2,6 +2,8 @@ import { HAZARD_VARIANTS } from '../hazards';
 import { cellAt, centreX, centreZ } from '../space';
 import { LOOKOUT, MAZE, RULES } from '../tuning';
 import type { Side } from '../maze/grid';
+import { stepsOf } from '../maze/placeSlides';
+import type { Slide } from '../slides';
 import { seeTricks, type SeenTricks } from './tricks';
 import type { ChaserKind, ChaserMode, Drop, Exit, Hazard, Level, MatchState, PlayerState, Stream } from '../types';
 
@@ -52,6 +54,7 @@ export interface BotView {
   look: () => SeenCell[];
   chaser: SeenChaser | null;
   shadow: SeenShadow | null;
+  ride: Slide | null;
   tricks: SeenTricks | null;
 }
 
@@ -102,6 +105,10 @@ function hazardOn(level: Level, state: MatchState, cell: number): Pick<SeenCell,
   return { hazard: delay === 0 ? hazard : { ...hazard, offset: hazard.offset - delay }, calmUntil };
 }
 
+export function oneWaysFrom({ drops, slides }: Level, cell: number): Drop[] {
+  return [...drops, ...slides.flatMap(stepsOf)].filter(({ from }) => from === cell);
+}
+
 function heardBy(level: Level, { adviceHeard }: PlayerState): HeardAdvice | null {
   if (adviceHeard === null) return null;
   const { helper, points } = level.advice[adviceHeard];
@@ -135,7 +142,7 @@ export function observe(level: Level, state: MatchState, index: number): BotView
         cell,
         passages: level.passages[cell],
         ...hazardOn(level, state, cell),
-        drops: level.drops.filter(({ from }) => from === cell),
+        drops: oneWaysFrom(level, cell),
         stream: level.streams.find((stream) => stream.cell === cell) ?? null,
         hasWeapon: level.weapons.some((weapon, order) => weapon === cell && state.weapons[order].readyAt <= state.tick),
       })),
@@ -144,6 +151,7 @@ export function observe(level: Level, state: MatchState, index: number): BotView
         ? { x: chaser.x, z: chaser.z, mode: chaser.mode }
         : null,
     shadow: shadowSeenBy(level, state, index),
+    ride: slide && (level.slides[slide.slide] ?? null),
     tricks: seeTricks(level, state, index),
   };
 }

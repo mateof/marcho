@@ -40,7 +40,8 @@ export function layTown(level: Level, coats: readonly (readonly number[])[]): Bu
   const { size, seed } = level;
   const buildings: Building[] = [];
   const cellAt = (row: number, column: number): number => (row < 0 || column < 0 || row >= size || column >= size ? -1 : row * size + column);
-  const isBuilt = (row: number, column: number): boolean => cellAt(row, column) >= 0 && isSolid(level, cellAt(row, column));
+  const underSlides = new Set(level.slides.flatMap(({ path }) => path));
+  const isBuilt = (row: number, column: number): boolean => cellAt(row, column) >= 0 && isSolid(level, cellAt(row, column)) && !underSlides.has(cellAt(row, column));
   const edge = (index: number): number => (index - size / 2) * MAZE.cell;
   const chanceAt = (x: number, z: number, salt: number): number => scatter(Math.round(x * 20), Math.round(z * 20), seed + salt);
 
@@ -58,7 +59,8 @@ export function layTown(level: Level, coats: readonly (readonly number[])[]): Bu
     const [before, after] = [cellAt(first[0], first[1]), cellAt(second[0], second[1])];
     if (along === 'x' ? column < 0 || column >= size : row < 0 || row >= size) return false;
     if (isBuilt(first[0], first[1]) || isBuilt(second[0], second[1])) return false;
-    return before >= 0 ? !hasPassage(level, before, along === 'x' ? 1 : 0) : !hasPassage(level, after, along === 'x' ? 3 : 2);
+    const [ahead, back] = along === 'x' ? ([1, 3] as const) : ([0, 2] as const);
+    return !(before >= 0 && hasPassage(level, before, ahead)) && !(after >= 0 && hasPassage(level, after, back));
   };
   const isCovered = (row: number, column: number): boolean => [0, 1].some((up) => [0, 1].some((left) => isBuilt(row - up, column - left)));
   const isStraight = (row: number, column: number, along: 'x' | 'z'): boolean => {

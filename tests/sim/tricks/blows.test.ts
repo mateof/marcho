@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { landBlows } from '../../../src/sim/tricks/blows';
 import { EFFECTS, TRICK_LIMITS, TRICKS } from '../../../src/sim/tricks/tables';
 import { type Blow, TRICK_IDS, type TrickId, type Verdict } from '../../../src/sim/tricks/types';
+import { seatOn } from '../../../src/sim/slides';
 import type { PlayerState } from '../../../src/sim/types';
 import { STILL } from '../../support/arena';
 import { type TrickArena, trickArena } from '../../support/trickArena';
@@ -59,7 +60,7 @@ describe('the only door of the tricks', () => {
     ['carried', { heldBy: 0 }],
     ['bitten', { bittenTicks: 1 }],
     ['falling', { fall: { into: 'drop', ticksLeft: 5, toX: 0, toZ: 0 } }],
-    ['on a slide', { slide: { slide: 0, along: 0, lane: 0, speed: 0 } }],
+    ['on a slide', { slide: seatOn(0) }],
   ])('stays shut for whoever is %s, and leaves no trace', (_, trouble) => {
     const arena = trickArena(2);
     Object.assign(arena.state.players[0], trouble);

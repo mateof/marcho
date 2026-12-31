@@ -242,7 +242,7 @@ Only one blow a tick lands on each victim: the nearest. A tie goes by the start 
 
 **Tables**, in `src/sim/tricks/tables.ts`. `EFFECTS` has how long each effect lasts, its `pace`, its `grip` and whether it takes the controls away (`isHelpless`) or protects (`shields`). Of the `gift` effects, or of the `harm` ones, only one at a time. Hurries never add up: the biggest counts, a greeting included, and none may go above 1.5. Among the slow ones, the heaviest. `TRICKS` says which effect each trick gives and how it is avoided. `ITEMS` has the group and the weights of each item and whether it `isFar`, for everybody and once every twelve seconds. `TRICK_LIMITS` has the caps.
 
-**Where to plug in.** The turbos are in; nothing uses the rest yet. The shared files (`types.ts`, `player.ts`, `match.ts`, `gulls.ts`, `view.ts`, `driver.ts`, `MatchRun.ts`, `WorldView.ts`, `messages.ts`) already call them:
+**Where to plug in.** The turbos and the slides are in; nothing uses the rest yet. The shared files (`types.ts`, `player.ts`, `match.ts`, `gulls.ts`, `view.ts`, `driver.ts`, `MatchRun.ts`, `WorldView.ts`, `messages.ts`) already call them:
 
 | Part | Hook | What it is |
 | --- | --- | --- |
@@ -257,6 +257,8 @@ Only one blow a tick lands on each victim: the nearest. A tie goes by the start 
 | Rides | `RideStage`, in `src/render/maze/RideStage.ts` | The drawing |
 
 **Turbos.** A map with `hasTurbos` has two coffee pots on each of the four routes, in `level.turbos`, always the same number so that none gets cheaper than another. They stand `TURBOS.aside` metres from the middle of a straight street, three cells or more from hazards, drops, streams and the territory. Whoever comes within `TURBOS.reach` gets the `rush` effect, 1.35 times the pace for a second and a half: running down the middle is enough, and keeping to the other side avoids it. `player.sips` has the ones each player has drunk and when they may again, twelve seconds later, so nobody takes it from another. The drawing lays the ones you have drunk on their side. The rivals work out their crossings with the pace they have (`src/sim/ai/pace.ts`).
+
+**Slides.** A map with `slides` has that many by difficulty, one, two or three, in `level.slides`. Each one crosses two to five solid cells in a straight line, from its mouth, `path[0]`, to its foot, and only that way: its cells stay solid in `level.open`, and `level.passages` has the one-way steps. `placeSlides` puts a slide only where it saves three steps or more and no route gets more than 1 % cheaper with it, counting `cheapestRoutes`, so nobody needs one. Whoever runs into the mouth goes down three lanes: sideways changes lane, downhill crouches, uphill brakes and `jump` hops over what lies there. The sides are those of the screen. The one of the park is 1.4 times the pace, answers at once and has a brake; the one of water is 1.6 times, drifts, has no brake and washes the ink and the stain off. A clean run ends in a short rush. `RideStage.lifted` raises whoever is on one, and the height of the ground comes only from `groundAt`.
 
 `isCarried(player)` is true while falling or on a slide: nothing hurts them and their hands are busy.
 

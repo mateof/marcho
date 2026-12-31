@@ -4,7 +4,7 @@ import { crossingCost } from '../maze/routeCost';
 import { nextRandom, type RandomSource } from '../random';
 import { DIFFICULTIES, type Difficulty, type Drop, type Hazard, type Level, type RouteKind, type Stream } from '../types';
 import { type BotSkill, SKILLS } from './skill';
-import { type BotView, type Briefing, briefingOf } from './view';
+import { type BotView, type Briefing, briefingOf, oneWaysFrom } from './view';
 
 export interface Crossing {
   cell: number;
@@ -32,6 +32,11 @@ export interface Leap {
   cell: number;
   error: number;
   isSpent: boolean;
+}
+
+export interface Swerve {
+  row: number;
+  lane: number;
 }
 
 export interface Dodge {
@@ -64,6 +69,7 @@ export interface BotMind extends RandomSource {
   shelter: Shelter | null;
   dodge: Dodge | null;
   leap: Leap | null;
+  swerve: Swerve | null;
   startledUntil: number;
   repelled: number;
   caughtAt: number[];
@@ -134,6 +140,7 @@ export function createMind(level: Level, skill: Difficulty, seed: number): BotMi
     shelter: null,
     dodge: null,
     leap: null,
+    swerve: null,
     startledUntil: 0,
     repelled: 0,
     caughtAt: [],
@@ -154,7 +161,7 @@ export function createMind(level: Level, skill: Difficulty, seed: number): BotMi
   for (let cell = 0; cell < count; cell++) {
     if (!recalled[patchOf(cell)]) continue;
     mind.passages[cell] = level.passages[cell];
-    mind.drops.push(...level.drops.filter(({ from }) => from === cell));
+    mind.drops.push(...oneWaysFrom(level, cell));
     if (dotted.has(cell)) mind.hazardCosts[cell] = POINT_COST[skill];
     if (level.weapons.includes(cell)) mind.weapons.push(cell);
   }

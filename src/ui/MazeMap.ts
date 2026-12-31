@@ -1,5 +1,6 @@
 import { isSolid } from '../sim/maze/blocks';
 import { EAST, isOpen, neighbour, NORTH, SIDES, SOUTH, STEP_X, STEP_Z } from '../sim/maze/grid';
+import { placeOnSlide, sideOfSlide } from '../sim/slides';
 import { centreX, centreZ } from '../sim/space';
 import { MAZE } from '../sim/tuning';
 import type { Level } from '../sim/types';
@@ -13,6 +14,7 @@ const BLOCK = '#a694cb';
 const SEAM = 0.15;
 const PLAZA = '#6a4fa8';
 const EXIT = '#fff6e3';
+const SLIDE = { park: '#c3273a', water: '#1f76b8' } as const;
 
 type Pen = CanvasRenderingContext2D;
 
@@ -56,6 +58,37 @@ function drawWalls(pen: Pen, level: Level): void {
   pen.lineWidth = 0.9;
   pen.lineCap = 'round';
   pen.stroke();
+}
+
+function drawSlides(pen: Pen, level: Level): void {
+  for (const slide of level.slides) {
+    const last = slide.path.length - 1;
+    const side = sideOfSlide(level.size, slide);
+    const [mouth, foot] = [placeOnSlide(level, slide, 0.4, 0), placeOnSlide(level, slide, last - 0.4, 0)];
+    pen.beginPath();
+    pen.moveTo(mouth.x, mouth.z);
+    pen.lineTo(foot.x, foot.z);
+    pen.strokeStyle = INK;
+    pen.lineWidth = 2.4;
+    pen.lineCap = 'butt';
+    pen.stroke();
+    pen.strokeStyle = SLIDE[slide.kind];
+    pen.lineWidth = 1.7;
+    pen.stroke();
+    pen.beginPath();
+    for (let along = 1; along < last; along++) {
+      const { x, z } = placeOnSlide(level, slide, along + 0.12, 0);
+      for (const wing of [-0.55, 0, 0.55]) {
+        const back = Math.abs(wing);
+        const at = [x - STEP_X[side] * back + STEP_Z[side] * wing, z - STEP_Z[side] * back + STEP_X[side] * wing] as const;
+        if (wing === -0.55) pen.moveTo(...at);
+        else pen.lineTo(...at);
+      }
+    }
+    pen.strokeStyle = EXIT;
+    pen.lineWidth = 0.5;
+    pen.stroke();
+  }
 }
 
 function drawExits(pen: Pen, level: Level): void {
@@ -112,6 +145,7 @@ export function drawMazeMap(canvas: HTMLCanvasElement, level: Level, pixels: num
   pen.fillRect(-MAZE.cell * 1.5, -MAZE.cell * 1.5, MAZE.cell * 3, MAZE.cell * 3);
   drawBlocks(pen, level);
   drawWalls(pen, level);
+  drawSlides(pen, level);
   drawExits(pen, level);
   for (let seat = threads.length - 1; seat >= 0; seat--) strokeThread(pen, level, seat, threads.length, threads[seat], share);
 }
