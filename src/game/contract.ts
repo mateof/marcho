@@ -1,0 +1,30 @@
+import type { Outfit } from '../characters/wardrobe/pieces';
+import type { Level, MatchState, PlayerInput, SimEvent as MatchEvent } from '../sim/types';
+
+export interface MatchSeat {
+  character: string;
+  outfit?: Outfit;
+  skill: 'easy' | 'normal' | 'hard' | null;
+}
+
+export interface MatchSetup {
+  difficulty: 'easy' | 'normal' | 'hard';
+  seed: number;
+  round: number;
+  seats: readonly MatchSeat[];
+}
+
+export interface GameView {
+  prepare(setup: MatchSetup, onProgress: (share: number) => void): Promise<void>;
+  start(): void;
+  setPaused(paused: boolean): void;
+  skipOverview(): void;
+  setInput(input: PlayerInput): void;
+  onEvents(listener: (events: readonly MatchEvent[], state: MatchState, level: Level) => void): () => void;
+  onFrame(listener: (state: MatchState, level: Level) => void): () => void;
+  showBackdrop(): void;
+  showCharacter(character: string, outfit: Outfit | undefined, area: DOMRect): void;
+  resize(): void;
+  setReducedMotion(reduced: boolean): void;
+  dispose(): void;
+}

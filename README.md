@@ -28,6 +28,7 @@ npm run balance
 ```
 
 - `npm run dev` also serves `/tools/mazes/`, a flat map of any maze: routes, cells, hazards, estimated seconds per skill, rules it breaks, four rivals racing and the fingerprints of the maze and the race. It takes `?difficulty=hard&seed=7`. It is not part of the build.
+- `npm run dev` also serves `/tools/world/`, the maze in 3D: a race with or without autopilot, the menu backdrop and the wardrobe, with draw calls and triangles. It takes `?difficulty=hard&seed=7`, `&auto` for the autopilot, `&play` to start at once, `&quality=low|medium|high` and `&bare` to hide the panel. It is not part of the build.
 - `npm run balance` generates 10,000 mazes per difficulty, checks every rule, walks the routes and races the rivals. `npm run balance 300` is enough while changing things.
 - `npm run check` runs types, tests and build.
 
@@ -39,7 +40,11 @@ npm run balance
 | `src/sim/maze` | Maze generator |
 | `src/sim/hazards` | Hazards: one file per mechanic in `mechanics/` |
 | `src/sim/ai` | Rivals. They decide from what they see and remember, never from the level |
-| `tools` | Balance and the map |
+| `src/render` | The world in 3D. It reads the race and never writes to it |
+| `src/render/maze` | Walls, floors, coast, landmarks and exits, by quarter |
+| `src/render/hazards` | Models of the hazards by `kind`, in `../roles.ts`; if a kind has no model, the one of its mechanic |
+| `src/game` | `createGameView(canvas)`: the contract with the screens, the steps of the race and the menu scenes |
+| `tools` | Balance, the map and the world |
 
 ### Contract for the drawing
 

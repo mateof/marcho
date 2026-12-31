@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="gl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Porto Marchar</title>
+    <style>
+      :root { color-scheme: dark; font: 15px/1.4 system-ui, sans-serif; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #1b1230; color: #fff6e3; overflow: hidden; }
+      canvas { display: block; width: 100vw; height: 100dvh; touch-action: none; }
+      form { position: fixed; inset: auto 8px 8px 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #2a1d47e6; padding: 8px; border-radius: 12px; }
+      body.bare form { display: none; }
+      select, input, button { font: inherit; color: inherit; min-height: 40px; border: 2px solid #5b4690; border-radius: 10px; background: #1b1230; padding: 0 10px; }
+      input { width: 90px; }
+      :focus-visible { outline: 3px solid #fff6e3; outline-offset: 2px; }
+      output { font-variant-numeric: tabular-nums; }
+    </style>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <form id="panel">
+      <select id="difficulty" aria-label="Dificultade"><option value="easy">Fácil</option><option value="normal">Normal</option><option value="hard">Difícil</option></select>
+      <input id="seed" type="number" aria-label="Semente" />
+      <label><input id="auto" type="checkbox" style="width: 20px" /> Piloto</label>
+      <button>Comezar</button>
+      <button id="skip" type="button">Baixar xa</button>
+      <button id="pause" type="button">Pausa</button>
+      <button id="backdrop" type="button">Fondo</button>
+      <button id="dress" type="button">Vestiario</button>
+      <output id="facts"></output>
+    </form>
+    <script type="module" src="./world.ts"></script>
+  </body>
+</html>

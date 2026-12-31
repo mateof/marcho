@@ -1,0 +1,138 @@
+import { Group, type Material } from 'three';
+import { Animator } from '../../characters/animation/Animator';
+import { DIZZY_SECONDS, JUMP_SECONDS } from '../../characters/animation/playerClips';
+import { clipsOf, createCharacter, type RoleId, trinketsOf } from '../../characters/cast';
+import type { CharacterModel } from '../../characters/CharacterModel';
+import { TrinketModels } from '../../characters/TrinketModels';
+import type { Outfit } from '../../characters/wardrobe/pieces';
+import { heightOf } from '../../sim/player';
+import { PENALTY, PLAYER, TICK_RATE } from '../../sim/tuning';
+import type { MatchState, PlayerState } from '../../sim/types';
+import type { Vision } from '../core/Vision';
+import { playerExtras, type WorldEvent } from '../neighbours';
+import { showTrinkets } from '../shadelessTrinkets';
+import { clipOfPlayer } from './playerClip';
+import { Tokens } from './Tokens';
+
+export const PLAYER_SIZE = 1.5;
+const TURN_SPEED = 14;
+const GESTURE_SECONDS = 2.6;
+const SUNK = 0.34;
+const FINISH_STEP = 1.15;
+
+export interface Entrant {
+  role: RoleId;
+  outfit?: Outfit;
+}
+
+export interface Place {
+  x: number;
+  z: number;
+  height: number;
+}
+
+interface Actor {
+  role: RoleId;
+  model: CharacterModel;
+  animator: Animator<string>;
+  trinkets: TrinketModels;
+  heading: number;
+  gesture: number;
+  clips: ReturnType<typeof clipsOf>;
+}
+
+const CLIP_PACE: Record<string, number> = {
+  jump: JUMP_SECONDS / (PLAYER.jumpTicks / TICK_RATE),
+  dizzy: DIZZY_SECONDS / (PENALTY.stunTicks / TICK_RATE),
+};
+
+const turnTowards = (from: number, to: number, step: number): number => {
+  const gap = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  return from + Math.max(-step, Math.min(step, gap));
+};
+
+export function finishSpot(player: PlayerState, index: number): { x: number; z: number } {
+  if (player.mode !== 'out') return player;
+  const outX = Math.abs(player.x) > Math.abs(player.z) ? Math.sign(player.x) : 0;
+  const outZ = outX === 0 ? Math.sign(player.z) : 0;
+  const aside = (index - 1.5) * FINISH_STEP;
+  return { x: player.x + outX * 2.3 + outZ * aside, z: player.z + outZ * 2.3 + outX * aside };
+}
+
+export class Players {
+  readonly group = new Group();
+  readonly tokens: Tokens;
+  private readonly actors: Actor[];
+
+  constructor(
+    entrants: readonly Entrant[],
+    material: Material,
+    private readonly vision: Vision,
+  ) {
+    this.tokens = new Tokens(entrants.length, vision.uniforms);
+    this.actors = entrants.map(({ role, outfit }) => {
+      const model = createCharacter(role, material, outfit);
+      const clips = clipsOf(role, outfit);
+      const trinkets = new TrinketModels(material);
+      const holder = new Group();
+      holder.add(model.mesh, trinkets.group);
+      holder.scale.setScalar(PLAYER_SIZE);
+      model.mesh.receiveShadow = true;
+      this.group.add(holder);
+      return { role, model, clips, trinkets, animator: new Animator(model, clips, 'idle'), heading: 0, gesture: 0 };
+    });
+    this.group.add(this.tokens.mesh);
+  }
+
+  react(event: WorldEvent): void {
+    if (event.type === 'gesture' || event.type === 'greet' || event.type === 'shout') this.actors[event.player].gesture = GESTURE_SECONDS;
+  }
+
+  update({ players }: MatchState, places: readonly Place[], delta: number): void {
+    this.actors.forEach((actor, index) => {
+      const player = players[index];
+      const { x, z, height } = places[index];
+      const { sinkTicks = 0, isPatched = false, heldBy = null } = playerExtras(player);
+      const holder = actor.model.mesh.parent as Group;
+      actor.gesture = Math.max(0, actor.gesture - delta);
+      const isVisible = index === 0 || this.vision.sees(x, z, 0.4);
+      holder.visible = isVisible;
+      const clip = heldBy !== null && player.mode === 'running' ? 'idle' : clipOfPlayer(player, actor.gesture > 0);
+      actor.animator.play(clip);
+      if (actor.animator.finished) actor.animator.play(clip, 0);
+      if (!isVisible) return;
+      const wanted = player.mode === 'out' ? 0 : Math.atan2(player.facingX, player.facingZ);
+      actor.heading = turnTowards(actor.heading, wanted, TURN_SPEED * delta);
+      holder.position.set(x, height - Math.min(1, sinkTicks / 20) * SUNK, z);
+      holder.rotation.y = actor.heading;
+      if (actor.model.isPatched !== isPatched) actor.model.isPatched = isPatched;
+      actor.animator.update(delta * (CLIP_PACE[clip] ?? 1));
+      const { loops, seconds } = actor.clips[clip];
+      showTrinkets(actor.trinkets, trinketsOf(actor.role, clip, loops ? actor.animator.time % seconds : actor.animator.time));
+    });
+    this.tokens.update(
+      places.map(({ x, z, height }, index) => ({
+        x,
+        z,
+        height,
+        isShielded: players[index].shieldTicks > 0,
+        isVisible: index === 0 || this.vision.sees(x, z, 0.4),
+      })),
+      PLAYER_SIZE * 0.62,
+    );
+  }
+
+  dispose(): void {
+    for (const { model, trinkets } of this.actors) {
+      model.dispose();
+      trinkets.dispose();
+    }
+    this.tokens.dispose();
+    this.group.removeFromParent();
+  }
+}
+
+export function placeOf(player: PlayerState, index: number): Place {
+  const { x, z } = finishSpot(player, index);
+  return { x, z, height: heightOf(player.airTicks) };
+}

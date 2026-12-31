@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { batchWalls } from '../../src/render/maze/WallView';
+import { hides, WallLowering } from '../../src/render/maze/WallLowering';
+import { layWalls, WALL, type WallPiece } from '../../src/render/maze/wallLayout';
+import { QUARTER_COLOURS, QUARTERS, quarterOnSide } from '../../src/render/maze/quarters';
+import { generateLevel } from '../../src/sim/maze/generate';
+import { DIFFICULTIES } from '../../src/sim/types';
+import { Color } from 'three';
+
+const wall = (z: number, along: 'x' | 'z' = 'x'): WallPiece => ({ x: 0, z, shape: 'run', along, quarter: 'praza', variant: 0 });
+const luminance = (color: number): number => {
+  const { r, g, b } = new Color(color);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+describe.each(DIFFICULTIES)('the walls of a level on %s', (difficulty) => {
+  const pieces = layWalls(generateLevel(difficulty, 5));
+
+  it('puts every piece in exactly one batch and keeps the batches few', () => {
+    const batches = batchWalls(pieces);
+    expect(batches.flat().sort((a, b) => a - b)).toEqual(pieces.map((_, index) => index));
+    expect(batches.length).toBeLessThanOrEqual(110);
+  });
+
+  it('never lays two pieces on the same spot', () => {
+    expect(new Set(pieces.map(({ x, z }) => `${x.toFixed(2)}:${z.toFixed(2)}`)).size).toBe(pieces.length);
+  });
+});
+
+describe('the wall in front of a player', () => {
+  const front = 1.6;
+
+  it('hides whoever stands right behind it and nobody else', () => {
+    expect(hides(wall(front), { x: 0, z: front - 0.65 })).toBe(true);
+    expect(hides(wall(front), { x: 0, z: front - 2 })).toBe(false);
+    expect(hides(wall(front), { x: 0, z: front + 0.8 })).toBe(false);
+    expect(hides(wall(front), { x: 3, z: front - 0.65 })).toBe(false);
+  });
+
+  it('hides a big neighbour from further away than a player', () => {
+    expect(hides(wall(front), { x: 0, z: front - 1.6 })).toBe(false);
+    expect(hides(wall(front), { x: 0, z: front - 1.6, reach: 1 })).toBe(true);
+  });
+
+  it('goes down quickly, stays down and comes back up', () => {
+    const lowering = new WallLowering([wall(front), wall(front + 3.2)]);
+    const body = [{ x: 0, z: front - 0.65 }];
+    for (let frame = 0; frame < 12; frame++) lowering.update(body, 1 / 60);
+    expect([...lowering.dips]).toEqual([1, 0]);
+    expect(lowering.update(body, 1 / 60)).toEqual([]);
+    for (let frame = 0; frame < 12; frame++) lowering.update([], 1 / 60);
+    expect([...lowering.dips]).toEqual([0, 0]);
+  });
+});
+
+it('gives each side its own quarter whatever the seed', () => {
+  for (const seed of [0, 1, 7, 2 ** 31]) {
+    expect(new Set(([0, 1, 2, 3] as const).map((side) => quarterOnSide(seed, side)))).toEqual(new Set(QUARTERS));
+  }
+});
+
+it.each(QUARTERS)('keeps the walls of %s three times darker than its floor', (quarter) => {
+  const { wall: dark, floor } = QUARTER_COLOURS[quarter];
+  expect((luminance(floor) + 0.05) / (luminance(dark) + 0.05)).toBeGreaterThanOrEqual(3);
+  expect(WALL.height).toBeGreaterThan(1);
+});
