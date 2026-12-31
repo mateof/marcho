@@ -1,0 +1,2 @@
+export const TRIANGLE_BUDGET = 2500;
+export const CLOSE_TRIANGLE_BUDGET = 8000;
