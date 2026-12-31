@@ -145,6 +145,7 @@ export interface PlayerState {
   danceTicks: number;
   shoutTicks: number;
   throwTicks: number;
+  stainTicks: number;
   loafReadyAt: number;
   rideCells: number;
   adviceHeard: number | null;
@@ -197,6 +198,25 @@ export interface Truce {
   endsAt: number;
 }
 
+export type GullFrequency = 'none' | 'rare' | 'common';
+
+export type GullPhase = 'away' | 'following' | 'fixed' | 'falling' | 'leaving';
+
+export interface Gull {
+  target: number;
+  phase: GullPhase;
+  ticksLeft: number;
+  x: number;
+  z: number;
+}
+
+export interface Sky {
+  frequency: GullFrequency;
+  seed: number;
+  passesLeft: number;
+  nextAt: number;
+}
+
 export type SimEvent =
   | { type: 'go' }
   | { type: 'jump'; player: number }
@@ -224,6 +244,12 @@ export type SimEvent =
   | { type: 'truceStarts'; player: number; helper: number }
   | { type: 'truceEnds'; helper: number }
   | { type: 'advice'; player: number; advice: number }
+  | { type: 'gullWarns'; player: number }
+  | { type: 'gullFixes'; player: number }
+  | { type: 'splat'; player: number }
+  | { type: 'gullMisses'; player: number }
+  | { type: 'gullLeaves'; player: number }
+  | { type: 'cleaned'; player: number }
   | { type: 'finish'; player: number; exit: number }
   | { type: 'over' };
 
@@ -241,5 +267,7 @@ export interface MatchState {
   truces: Truce[];
   hazardClocks: HazardClockState[];
   helpersReadyAt: number[];
+  sky: Sky;
+  gulls: Gull[];
   events: SimEvent[];
 }

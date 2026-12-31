@@ -2,7 +2,7 @@ import { createBot, type Seat, seatInputs } from '../sim/ai/bots';
 import { createMatch, IDLE_INPUT, skipOverview, stepMatch } from '../sim/match';
 import { generateLevel } from '../sim/maze/generate';
 import { TICK_RATE } from '../sim/tuning';
-import type { ChaserState, Level, MatchState, Mover, PackMember, PlayerInput, SimEvent } from '../sim/types';
+import type { ChaserState, Gull, Level, MatchState, Mover, PackMember, PlayerInput, SimEvent } from '../sim/types';
 import { type Place, placeOf } from '../render/actors/Players';
 import type { Snapshot } from '../render/WorldView';
 import type { MatchSetup } from './contract';
@@ -16,17 +16,26 @@ interface Moment {
   chaser: ChaserState;
   pack: PackMember[];
   movers: Mover[];
+  gulls: Gull[];
 }
+
+type Spot = Pick<PackMember, 'x' | 'z'>;
 
 const between = (from: number, to: number, share: number): number => from + (to - from) * share;
 
-function momentOf({ players, chaser, pack, movers }: MatchState): Moment {
-  return { places: players.map(placeOf), chaser: { ...chaser }, pack: pack.map((dog) => ({ ...dog })), movers: [...movers] };
+function momentOf({ players, chaser, pack, movers, gulls }: MatchState): Moment {
+  return { places: players.map(placeOf), chaser: { ...chaser }, pack: pack.map((dog) => ({ ...dog })), movers: [...movers], gulls: gulls.map((gull) => ({ ...gull })) };
 }
 
-function onTheWay<Body extends PackMember>(from: PackMember | undefined, to: Body, share: number): Body {
+function onTheWay<Body extends Spot>(from: Spot | undefined, to: Body, share: number): Body {
   if (!from || Math.abs(to.x - from.x) + Math.abs(to.z - from.z) > LONGEST_STEP) return to;
   return { ...to, x: between(from.x, to.x, share), z: between(from.z, to.z, share) };
+}
+
+function gullOnTheWay(from: Gull, to: Gull, share: number): Gull {
+  if (to.phase === 'away') return to;
+  const isAppearing = from.phase === 'away';
+  return { ...(isAppearing ? to : onTheWay(from, to, share)), ticksLeft: to.ticksLeft + 1 - share };
 }
 
 export function levelFor({ map, difficulty, seed, round }: MatchSetup): Level {
@@ -82,6 +91,7 @@ export class MatchRun {
       chaser: onTheWay(this.before.chaser, this.after.chaser, share),
       pack: this.after.pack.map((dog, index) => onTheWay(this.before.pack[index], dog, share)),
       movers: this.after.movers.map((mover, index) => onTheWay(this.before.movers[index], mover, share)),
+      gulls: this.after.gulls.map((gull, index) => gullOnTheWay(this.before.gulls[index], gull, share)),
     };
   }
 }

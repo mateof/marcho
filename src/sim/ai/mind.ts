@@ -28,6 +28,11 @@ export interface Shelter {
   leavesAt: number;
 }
 
+export interface Dodge {
+  startsAt: number;
+  isTried: boolean;
+}
+
 export interface BotMind extends RandomSource {
   skill: Difficulty;
   briefing: Briefing;
@@ -49,6 +54,7 @@ export interface BotMind extends RandomSource {
   alarmedAt: number | null;
   isThreatened: boolean;
   shelter: Shelter | null;
+  dodge: Dodge | null;
   startledUntil: number;
   repelled: number;
   caughtAt: number[];
@@ -115,6 +121,7 @@ export function createMind(level: Level, skill: Difficulty, seed: number): BotMi
     alarmedAt: null,
     isThreatened: false,
     shelter: null,
+    dodge: null,
     startledUntil: 0,
     repelled: 0,
     caughtAt: [],

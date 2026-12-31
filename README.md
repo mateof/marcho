@@ -116,6 +116,7 @@ More about a player:
 | `sinkTicks` | Time on the ground among the cockles, which bite at `drag.biteTicks` |
 | `bittenTicks`, `shouts` | A dog holds the trousers, and how many times they have shouted at it |
 | `isPatched` | A dog has torn the trousers; it lasts the whole race |
+| `stainTicks` | Left of wiping off what a gull dropped, walking slower meanwhile. `GULLS.stainTicks` in all |
 | `danceTicks` | Left of the dance that asking for music costs |
 | `adviceHeard` | Index in `level.advice` while near Quico |
 
@@ -138,6 +139,20 @@ More about a player:
 
 **Throwing.** What a player throws goes over the walls: only the distance counts, and the thrower turns to the target. This is on purpose, so draw it in an arc.
 
+**Gulls.** `state.gulls[i]` is the gull of the player `target`, always one each. `x` and `z` are where its shadow is on the floor; the bird itself is up to the drawing. Nobody else is hit by it.
+
+| `phase` | Lasts | What it does |
+| --- | --- | --- |
+| `away` | | Nothing to draw |
+| `following` | 0.9 s | The shadow leaves the player and moves ahead of them, to where they are going |
+| `fixed` | 0.5 s, 0.8 s on easy | The shadow stays where the player would be if they carried on the same |
+| `falling` | 0.3 s | On its way down to `x`, `z`. The shadow does not move |
+| `leaving` | 1 s | It flies off from there, after a hit, a miss or giving up |
+
+`ticksLeft` is what is left of the phase. Within `GULLS.radius` of the shadow at the end of `falling` it is a hit: the player goes at `GULLS.stainedPace` for two seconds, wiping as they walk, and can still jump and use things. Jumping does not dodge it; braking, turning or going back does.
+
+All the players get their gull at the same tick, chosen by the seed: the first from 20 to 24 seconds in, then one every 23 to 27, four at most. It is lost for whoever is stunned, pulled, held, protected, bitten, stained, chased, in a truce, on a lookout or two cells or less from a hazard. There are none once somebody is out, nor in round 0 on easy. `createMatch(level, { players, round, gulls })` takes `none`, `rare` or `common`, which is the default: each map chooses.
+
 **The rest.** `level.chaser` is `xabaril` or `cans`. `state.chaser` has a position, a facing and a `mode` (`asleep`, `warning`, `chasing`, `returning`, `defeated` and, for the dogs, `biting` and `sitting`). `state.pack` has the other dogs, which only follow. The chestnut `level.weapons[i]` is there while `state.weapons[i].readyAt <= state.tick`. `standingsOf(level, state)` gives the ranking.
 
 **Events**, valid until the next step:
@@ -158,6 +173,10 @@ More about a player:
 | `shout` | A player shouts at the dogs: «Pasa, can!». `count` is 1 to 3 while bitten and 0 before |
 | `chaserWakes`, `chaserGivesUp`, `chaserDefeated`, `chaserReturns` | Changes of the chaser |
 | `lookout` | A player opens the wide view |
+| `gullWarns`, `gullFixes` | The shadow of the gull of a player appears, and stops |
+| `splat`, `gullMisses` | It falls on the player, or beside them |
+| `gullLeaves` | It gives up before the shadow stops, or because somebody got out |
+| `cleaned` | A player has finished wiping |
 | `finish` | A player gets out |
 
 ### Adding a map

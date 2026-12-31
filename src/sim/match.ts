@@ -7,9 +7,10 @@ import { askForMusic, greet } from './neighbours';
 import { createPlayer, stepPlayer } from './player';
 import { cellAt } from './space';
 import { hearAdvice } from './advice';
+import { createGulls, createSky, stepGulls } from './gulls';
 import { stepTruces } from './truces';
 import { MATCH, RULES } from './tuning';
-import type { Level, MatchPhase, MatchState, PlayerInput } from './types';
+import type { GullFrequency, Level, MatchPhase, MatchState, PlayerInput } from './types';
 import { collectWeapons, useWeapon } from './weapons';
 
 export const IDLE_INPUT: PlayerInput = { x: 0, z: 0, jump: false, act: false };
@@ -17,19 +18,20 @@ export const IDLE_INPUT: PlayerInput = { x: 0, z: 0, jump: false, act: false };
 export interface MatchOptions {
   players: number;
   round?: number;
+  gulls?: GullFrequency;
 }
 
 const DROP_AT = -(MATCH.descentTicks + MATCH.countdownTicks);
 
 export function createMatch(level: Level, options: MatchOptions): MatchState {
-  const { players } = options;
   const round = wholeRound(options.round ?? 0);
+  const players = Array.from({ length: options.players }, (_, index) => createPlayer(level.size, index + round));
   const tick = DROP_AT - RULES[level.difficulty].overviewTicks;
   return {
     tick,
     endsAt: MATCH.limitTicks,
     over: false,
-    players: Array.from({ length: players }, (_, index) => createPlayer(level.size, index + round)),
+    players,
     chaser: createChaser(level),
     weapons: level.weapons.map(() => ({ readyAt: tick })),
     movers: [],
@@ -37,6 +39,8 @@ export function createMatch(level: Level, options: MatchOptions): MatchState {
     truces: [],
     hazardClocks: level.hazards.map(() => ({ delay: 0, calmUntil: tick })),
     helpersReadyAt: level.helpers.map(() => tick),
+    sky: createSky(level, options.gulls ?? 'common'),
+    gulls: createGulls(players),
     events: [],
   };
 }
@@ -86,6 +90,7 @@ export function stepMatch(level: Level, state: MatchState, inputs: readonly Play
   );
   collectWeapons(level, state);
   stepChaser(level, state);
+  stepGulls(level, state);
   if (state.events.some(({ type }) => type === 'finish')) {
     state.endsAt = Math.min(state.endsAt, state.tick + MATCH.courtesyTicks);
   }

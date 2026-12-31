@@ -43,6 +43,11 @@ function withStrangersChanged(level: Level, state: MatchState, shift: number): M
   changed.movers = state.movers.map((mover, index) =>
     isHidden(mover) ? { ...mover, ...elsewhere(index + 3), isActive: !mover.isActive, facingX: -mover.facingX } : mover,
   );
+  changed.gulls = state.gulls.map((gull, index) => {
+    const isSeen = index === 0 && (gull.phase === 'fixed' || gull.phase === 'falling') && !isHidden(gull);
+    return isSeen ? gull : { ...gull, ...elsewhere(index + 13), phase: index === 0 ? 'following' : 'fixed', ticksLeft: 7 };
+  });
+  changed.sky = { ...state.sky, nextAt: state.sky.nextAt + 77, passesLeft: 1 };
   changed.players = state.players.map((other, index) =>
     index > 0 && isHidden(other) ? { ...other, ...elsewhere(index + 9), armed: !other.armed, airTicks: 5, mode: 'stunned' } : other,
   );

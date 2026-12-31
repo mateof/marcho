@@ -1,4 +1,4 @@
-import type { RoleId } from '../../characters/cast';
+import { lookOf, type RoleId } from '../../characters/cast';
 import type { BubbleId } from '../../i18n/bubbles';
 import { lengthOf } from '../../sim/math';
 import { centreX, centreZ } from '../../sim/space';
@@ -7,7 +7,7 @@ import type { Helpers } from '../actors/Helpers';
 import type { Place as Spot } from '../actors/Players';
 import type { Vision } from '../core/Vision';
 import { isOnTheRoad, poseOfHazard } from '../hazards/clock';
-import { lookOf } from '../maps';
+import { lookOf as lookOfMap } from '../maps';
 import { zoneOfCell } from '../maze/zones';
 import { lookOfHazard } from '../roles';
 import { Bubbles, type SayOptions, type Speech } from './Bubbles';
@@ -19,6 +19,9 @@ const REPEATS_AFTER = 7;
 const IMPATIENT = 0.5;
 const UNTOUCHABLE = 3.6;
 const ARROWS = ['→', '↓', '←', '↑'];
+const HAS_SEEN_IT = 9.6;
+const DAUGHTERS: readonly RoleId[] = ['maruxa', 'dorinda', 'carmina', 'pura'];
+const ON_STAINS: Partial<Record<RoleId, BubbleId>> = { avelino: 'betterAim', chelo: 'notMyFish', remedios: 'notSugar', quico: 'isPaint', farruco: 'offKey' };
 const TAGS: readonly BubbleId[] = ['onSale', 'price', 'frozen'];
 const WARNINGS: Partial<Record<HazardKind, BubbleId>> = { remedios: 'hotPeel', fuco: 'ropeTight', moncho: 'ladder', herminia: 'hey', percebes: 'scared' };
 const COLLEAGUES: Partial<Record<RoleId, HazardKind | HelperKind>> = { anxo: 'farruco', carmina: 'balbina', pura: 'chelo', suso: 'fuco' };
@@ -37,6 +40,7 @@ export class Chatter {
   private readonly passes = new Map<number, { since: number; hasSoldFish: boolean }>();
   private readonly fed = new Set<number>();
   private hasMetColleague = false;
+  private isStainTold = false;
   private isSomeoneOut = false;
   private tagsShown = 0;
   private seconds = 0;
@@ -106,6 +110,7 @@ export class Chatter {
       this.warn(moment.state);
       this.followChelo(moment);
       this.greetColleague(moment);
+      this.tellStain(moment);
     }
     this.bubbles.update(delta);
   }
@@ -132,7 +137,7 @@ export class Chatter {
       if (!this.isInSight(mover)) continue;
       const pass = this.passes.get(hazard);
       if (!pass) {
-        const { place } = lookOf(this.level.map).zones[zoneOfCell(this.level, track[track.length - 1])];
+        const { place } = lookOfMap(this.level.map).zones[zoneOfCell(this.level, track[track.length - 1])];
         if (this.sayAsHazard('vanTo', hazard, { place, lasts: ROUTE_LASTS, isSmallTalk: true })) this.passes.set(hazard, { since: this.seconds, hasSoldFish: false });
       } else if (!pass.hasSoldFish && this.seconds > pass.since + FISH_AFTER) {
         pass.hasSoldFish = this.sayAsHazard('freshFish', hazard, { isSmallTalk: true });
@@ -154,6 +159,29 @@ export class Chatter {
       return this.level.hazards[index].track.length === 0 || (mover !== undefined && isOnTheRoad(mover, poseOfHazard(this.level, state, index)));
     });
     if (hazard >= 0) this.hasMetColleague = this.sayAsHazard('colleague', hazard, { isSmallTalk: true });
+  }
+
+  private tellStain({ state, places: [me] }: Moment): void {
+    if (this.isStainTold || state.players[0].stainTicks === 0) return;
+    const gapTo = ({ x, z }: At): number => lengthOf(x - me.x, z - me.z);
+    const helpers = this.level.helpers.map(({ kind }, helper) => {
+      const position = this.helpers.actors[helper]?.holder.position;
+      return { role: kind as RoleId, gap: position ? gapTo(position) : Infinity, say: (id: BubbleId) => this.sayAsHelper(id, helper) };
+    });
+    const hazards = this.level.hazards.map(({ look }, hazard) => ({ role: this.witnessOf(hazard, look), gap: gapTo(this.spotOf(hazard)), say: (id: BubbleId) => this.sayAsHazard(id, hazard) }));
+    const [witness] = [...helpers, ...hazards].filter(({ role, gap }) => gap < HAS_SEEN_IT && this.onStain(role)).sort((a, b) => a.gap - b.gap);
+    const line = this.onStain(witness?.role);
+    if (line) this.isStainTold = witness.say(line);
+  }
+
+  private witnessOf(hazard: number, look: number | undefined): RoleId | undefined {
+    const role = this.roleOf(hazard);
+    return role && lookOf(role, look);
+  }
+
+  private onStain(role: RoleId | undefined): BubbleId | undefined {
+    if (role === 'herminia') return DAUGHTERS.includes(this.own) ? 'luckyDaughter' : 'luckySon';
+    return role && ON_STAINS[role];
   }
 
   private advise(player: number, index: number): void {

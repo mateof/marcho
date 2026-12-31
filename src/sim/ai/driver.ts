@@ -4,7 +4,7 @@ import { lengthOf } from '../math';
 import { isPlaza, neighbour, sideBetween, SIDES, STEP_X, STEP_Z } from '../maze/grid';
 import { nextRandom } from '../random';
 import { centreX, centreZ } from '../space';
-import { INPUT_RANGE, MAZE, PLAYER } from '../tuning';
+import { GULLS, INPUT_RANGE, MAZE, PLAYER } from '../tuning';
 import type { Hazard, PlayerInput } from '../types';
 import { isWithinThrow } from '../weapons';
 import { type Approach, bestJump, canRunThrough, isFlungAhead } from './crossing';
@@ -189,7 +189,7 @@ function crossHazard(mind: BotMind, view: BotView, run: PlayerInput): PlayerInpu
     mind.crossing = { cell, jumpAt: null };
     return run;
   }
-  if (view.tick >= encounter.readyAt) {
+  if (view.tick >= encounter.readyAt && view.self.stainTicks === 0) {
     const speed = Math.max(0, (hazard.axis === 'x' ? view.self.vx : view.self.vz) * heading);
     const calmUntil = mind.calmUntil[cell];
     const approach: Approach = { hazard, tick: view.tick, distance, speed, heading, across, calmUntil };
@@ -310,6 +310,22 @@ function takeShelter(mind: BotMind, view: BotView): PlayerInput | null {
   return spot && waitAt(view, spot);
 }
 
+function dodgeGull(mind: BotMind, view: BotView): PlayerInput | null {
+  const { shadow, self } = view;
+  if (shadow === null) {
+    mind.dodge = null;
+    return null;
+  }
+  const { reactionTicks, dodges } = skillOf(mind);
+  mind.dodge ??= { startsAt: view.tick + reactionTicks, isTried: nextRandom(mind) < dodges };
+  if (!mind.dodge.isTried || view.tick < mind.dodge.startsAt) return null;
+  const gapX = self.x - shadow.x;
+  const gapZ = self.z - shadow.z;
+  if (lengthOf(gapX, gapZ) > GULLS.radius + BRAKING_ROOM) return IDLE_INPUT;
+  const isRightAbove = gapX === 0 && gapZ === 0;
+  return isRightAbove ? towards(view, self.x - self.facingX, self.z - self.facingZ) : towards(view, self.x + gapX, self.z + gapZ);
+}
+
 function faceChaser(mind: BotMind, view: BotView): PlayerInput | null {
   const { chaser, self } = view;
   if (chaser === null || chaser.mode === 'asleep' || chaser.mode === 'returning') {
@@ -349,6 +365,8 @@ export function decide(mind: BotMind, view: BotView): PlayerInput {
   if (shelter) return shelter;
   const fight = faceChaser(mind, view);
   if (fight) return fight;
+  const dodge = dodgeGull(mind, view);
+  if (dodge) return dodge;
   if (view.tick < mind.hesitatesUntil && mind.alarmedAt === null) return lookAround(mind, view);
   return headFor(mind, view);
 }

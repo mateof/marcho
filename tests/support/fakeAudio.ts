@@ -23,6 +23,7 @@ export class FakeAudioContext {
   sampleRate = 100;
   destination = {};
   notes = 0;
+  cut = 0;
 
   constructor() {
     FakeAudioContext.created.push(this);
@@ -58,7 +59,9 @@ class FakeNode {
     this.context.notes += 1;
   }
 
-  stop(): void {}
+  stop(at?: number): void {
+    if (at === undefined) this.context.cut += 1;
+  }
 
   disconnect(): void {}
 }
