@@ -52,23 +52,6 @@ export function groundOf(level: Level): GroundAt {
   };
 }
 
-export interface Slope {
-  x: number;
-  z: number;
-  turn: number;
-}
-
-export function slopesOf(level: Level): Slope[] {
-  const { size, heights } = level;
-  return Array.from(heights.keys()).flatMap((cell) =>
-    SIDES.filter((side) => hasPassage(level, cell, side) && heights[neighbour(size, cell, side)] > heights[cell]).map((side) => ({
-      x: centreX(size, cell) + STEP_X[side] * HALF,
-      z: centreZ(size, cell) + STEP_Z[side] * HALF,
-      turn: Math.atan2(-STEP_X[side], -STEP_Z[side]),
-    })),
-  );
-}
-
 export function lieOf(groundAt: GroundAt, x: number, z: number, reach = 0.6): Lie {
   const y = groundAt(x, z);
   const slope = (stepX: number, stepZ: number): number => {

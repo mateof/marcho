@@ -9,7 +9,7 @@ import { redes } from '../../src/render/maps/redes';
 import { Decals } from '../../src/render/maze/Decals';
 import { Floor } from '../../src/render/maze/Floor';
 import { footingOf } from '../../src/render/maze/footings';
-import { CLIFF, groundOf, lieOf, slopesOf } from '../../src/render/maze/ground';
+import { CLIFF, groundOf, lieOf } from '../../src/render/maze/ground';
 import { layTown } from '../../src/render/maze/town';
 import { hides, WallLowering } from '../../src/render/maze/WallLowering';
 import { layWalls } from '../../src/render/maze/wallLayout';
@@ -156,19 +156,6 @@ describe('the marks on the ground', () => {
         }
       }
     }
-  });
-});
-
-describe('the slopes', () => {
-  it('point uphill, one mark for each', () => {
-    for (const level of levels) {
-      const groundAt = groundOf(level);
-      const slopes = slopesOf(level);
-      const steps = Array.from(level.open.keys()).flatMap((cell) => SIDES.filter((side) => isOpen(level, cell, side) && level.heights[neighbour(level.size, cell, side)] > level.heights[cell]));
-      expect(slopes).toHaveLength(steps.length);
-      for (const { x, z, turn } of slopes) expect(groundAt(x - Math.sin(turn), z - Math.cos(turn))).toBeGreaterThan(groundAt(x + Math.sin(turn), z + Math.cos(turn)) + RELIEF.levelHeight / 2);
-    }
-    expect(slopesOf(generateLevel('normal', 5))).toEqual([]);
   });
 });
 
