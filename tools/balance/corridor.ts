@@ -24,6 +24,7 @@ export function corridorWith(variant: HazardVariantId | null, offset: number, di
   const last = path[path.length - 1];
   passages[last] |= 1 << EAST;
   return {
+    map: 'porto',
     version: 0,
     seed: 0,
     attempt: 0,

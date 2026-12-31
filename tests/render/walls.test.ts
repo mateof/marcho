@@ -3,14 +3,15 @@ import { batchWalls, WallView } from '../../src/render/maze/WallView';
 import { CAMERA_TILT } from '../../src/render/CameraRig';
 import { hides, WallLowering } from '../../src/render/maze/WallLowering';
 import { layWalls, WALL, type WallPiece } from '../../src/render/maze/wallLayout';
-import { QUARTER_COLOURS, QUARTERS, quarterOnSide } from '../../src/render/maze/quarters';
+import { lookOf } from '../../src/render/maps';
+import { ZONES_PER_MAP, zoneOnSide } from '../../src/render/maze/zones';
 import { generateLevel } from '../../src/sim/maze/generate';
+import { PLAYABLE_MAPS } from '../../src/sim/maps';
 import { DIFFICULTIES } from '../../src/sim/types';
 import { type BufferGeometry, Color, InstancedMesh, PerspectiveCamera } from 'three';
-import { DISTANT_SHAPES } from '../../src/render/maze/walls/distant';
-import { WALL_SHAPES } from '../../src/render/maze/walls/index';
 
-const wall = (z: number, along: 'x' | 'z' = 'x'): WallPiece => ({ x: 0, z, shape: 'run', along, quarter: 'praza', variant: 0 });
+const wall = (z: number, along: 'x' | 'z' = 'x'): WallPiece => ({ x: 0, z, shape: 'run', along, zone: 3, variant: 0 });
+const EVERY_ZONE = PLAYABLE_MAPS.flatMap((map) => lookOf(map).zones.map((zone) => [`${zone.place} of ${map}`, zone] as const));
 const luminance = (color: number): number => {
   const { r, g, b } = new Color(color);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -32,9 +33,9 @@ describe.each(DIFFICULTIES)('the walls of a level on %s', (difficulty) => {
 
 it('draws the walls seen from afar with less than half the triangles', () => {
   const weight = (geometry: BufferGeometry): number => geometry.getAttribute('position').count / 3;
-  for (const quarter of QUARTERS) {
+  for (const [name, { walls }] of EVERY_ZONE) {
     for (const variant of [0, 1, 2]) {
-      expect(weight(DISTANT_SHAPES[quarter].run(variant)), `${quarter} ${variant}`).toBeLessThan(weight(WALL_SHAPES[quarter].run(variant)) / 2);
+      expect(weight(walls.far.run(variant)), `${name} ${variant}`).toBeLessThan(weight(walls.near.run(variant)) / 2);
     }
   }
 });
@@ -42,7 +43,7 @@ it('draws the walls seen from afar with less than half the triangles', () => {
 it('draws in detail only the walls around the player, and none out of the picture', () => {
   const level = generateLevel('hard', 5);
   const pieces = layWalls(level);
-  const walls = new WallView(pieces);
+  const walls = new WallView(pieces, lookOf('porto').zones);
   const camera = new PerspectiveCamera(30, 1.6, 1, 900);
   const shown = (height: number, x: number, reach: number): number[] => {
     camera.position.set(x, height, 0.01);
@@ -100,14 +101,13 @@ describe('the wall in front of a player', () => {
   });
 });
 
-it('gives each side its own quarter whatever the seed', () => {
+it('gives each side its own zone whatever the seed', () => {
   for (const seed of [0, 1, 7, 2 ** 31]) {
-    expect(new Set(([0, 1, 2, 3] as const).map((side) => quarterOnSide(seed, side)))).toEqual(new Set(QUARTERS));
+    expect(new Set(([0, 1, 2, 3] as const).map((side) => zoneOnSide(seed, side))).size).toBe(ZONES_PER_MAP);
   }
 });
 
-it.each(QUARTERS)('keeps the walls of %s three times darker than its floor', (quarter) => {
-  const { wall: dark, floor } = QUARTER_COLOURS[quarter];
+it.each(EVERY_ZONE)('keeps the walls of %s three times darker than its floor', (_, { tones: { wall: dark, floor } }) => {
   expect((luminance(floor) + 0.05) / (luminance(dark) + 0.05)).toBeGreaterThanOrEqual(3);
   expect(WALL.height).toBeGreaterThan(1);
 });

@@ -32,7 +32,7 @@ vi.mock('three', async (original) => ({
   },
 }));
 
-const setup = (seed: number): MatchSetup => ({ difficulty: 'easy', seed, round: 0, seats: [{ character: 'maruxa', skill: null }, { character: 'suso', skill: 'easy' }] });
+const setup = (seed: number): MatchSetup => ({ map: 'porto', difficulty: 'easy', seed, round: 0, seats: [{ character: 'maruxa', skill: null }, { character: 'suso', skill: 'easy' }] });
 const place = { left: 0, top: 0, width: 300, height: 400 } as DOMRect;
 
 let view: GameView;

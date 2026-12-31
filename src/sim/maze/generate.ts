@@ -1,8 +1,9 @@
 import { castFor, chaserOf, helperOf, wholeRound } from '../cast';
 import { sideCellsOf } from '../hazards';
+import { rulesOf } from '../maps';
 import { nextRandom, type RandomSource } from '../random';
 import { RULES } from '../tuning';
-import type { Difficulty, Exit, Level, RouteKind } from '../types';
+import type { Difficulty, Exit, Level, MapId, RouteKind } from '../types';
 import { carve } from './carve';
 import { placeConvoys } from './convoys';
 import { distancesFrom } from './distances';
@@ -65,7 +66,7 @@ function hazardsNear(grid: Grid, { hazards }: PlacedHazards): number[][] {
   return near;
 }
 
-function tryLevel(difficulty: Difficulty, seed: number, attempt: number, round: number): Level | null {
+function tryLevel(difficulty: Difficulty, seed: number, attempt: number, round: number, map: MapId): Level | null {
   const random = { seed: (Math.imul(seed, 7919) + Math.imul(attempt, 104729)) | 0 };
   nextRandom(random);
   const { size } = RULES[difficulty];
@@ -75,9 +76,10 @@ function tryLevel(difficulty: Difficulty, seed: number, attempt: number, round: 
   openLoops(
     grid,
     routes.map(({ path }) => path[path.length - 1]),
+    rulesOf(map).loopShare,
     random,
   );
-  const cast = castFor(difficulty, round);
+  const cast = castFor(difficulty, round, map);
   const territory = findTerritory(grid, routes, difficulty, random);
   if (!territory) return null;
   let placed: PlacedHazards | null = null;
@@ -100,6 +102,7 @@ function tryLevel(difficulty: Difficulty, seed: number, attempt: number, round: 
   const passages = grid.open.slice();
   for (const { cell, side } of exits) passages[cell] |= 1 << side;
   return {
+    map,
     version: GENERATOR_VERSION,
     seed,
     attempt,
@@ -121,9 +124,9 @@ function tryLevel(difficulty: Difficulty, seed: number, attempt: number, round: 
   };
 }
 
-export function generateLevel(difficulty: Difficulty, seed: number, round = 0): Level {
+export function generateLevel(difficulty: Difficulty, seed: number, round = 0, map: MapId = 'porto'): Level {
   for (let attempt = 0; attempt < MOST_ATTEMPTS; attempt++) {
-    const level = tryLevel(difficulty, seed, attempt, wholeRound(round));
+    const level = tryLevel(difficulty, seed, attempt, wholeRound(round), map);
     if (level) return level;
   }
   throw new Error(`No ${difficulty} maze for seed ${seed} in ${MOST_ATTEMPTS} attempts`);

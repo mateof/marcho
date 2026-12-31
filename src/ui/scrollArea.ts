@@ -53,7 +53,7 @@ export interface ScrollRow {
   show(option: HTMLElement | null | undefined): void;
 }
 
-export function createScrollRow(className: string, row: HTMLElement): ScrollRow {
+export function createScrollRow(className: string, row: HTMLElement, room = EDGE_ROOM): ScrollRow {
   const before = element('span', { class: 'scroll-before', 'aria-hidden': 'true' }, icon(ICONS.left));
   const after = element('span', { class: 'scroll-after', 'aria-hidden': 'true' }, icon(ICONS.right));
   const root = element('div', { class: `scroll-frame scroll-row ${className}` }, row, before, after);
@@ -66,7 +66,7 @@ export function createScrollRow(className: string, row: HTMLElement): ScrollRow 
   };
   const measure = (): void => {
     if (row.clientWidth === 0) return;
-    if (shown) row.scrollLeft = scrollToShow(shown.offsetLeft, shown.offsetWidth, row.clientWidth, EDGE_ROOM, row.scrollLeft);
+    if (shown) row.scrollLeft = scrollToShow(shown.offsetLeft, shown.offsetWidth, row.clientWidth, room, row.scrollLeft);
     update();
   };
   new ResizeObserver(measure).observe(row);

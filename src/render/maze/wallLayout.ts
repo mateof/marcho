@@ -2,7 +2,7 @@ import { hasPassage } from '../../sim/walls';
 import { EAST, isPlaza, NORTH, SOUTH, WEST } from '../../sim/maze/grid';
 import { MAZE } from '../../sim/tuning';
 import type { Level } from '../../sim/types';
-import { type Quarter, quarterAt } from './quarters';
+import { zoneAt } from './zones';
 
 export const WALL = {
   height: 1.35,
@@ -17,7 +17,7 @@ export interface WallPiece {
   z: number;
   shape: 'run' | 'post';
   along: 'x' | 'z';
-  quarter: Quarter;
+  zone: number;
   variant: number;
 }
 
@@ -34,7 +34,7 @@ export function layWalls(level: Level): WallPiece[] {
   const edge = (index: number): number => (index - size / 2) * MAZE.cell;
   const add = (x: number, z: number, shape: WallPiece['shape'], along: WallPiece['along']): void => {
     const chance = scatter(Math.round(x * 10), Math.round(z * 10), seed);
-    pieces.push({ x, z, shape, along, quarter: quarterAt(seed, x, z), variant: Math.floor(chance * WALL_VARIANTS) });
+    pieces.push({ x, z, shape, along, zone: zoneAt(seed, x, z), variant: Math.floor(chance * WALL_VARIANTS) });
   };
   for (let row = 0; row < size; row++) {
     for (let column = 0; column < size; column++) {

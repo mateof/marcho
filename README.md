@@ -39,8 +39,9 @@ npm run balance
 ```
 
 - `npm run dev` also serves `/tools/mazes/`, a flat map of any maze: routes, cells, hazards, estimated seconds per skill, rules it breaks, four rivals racing and the fingerprints of the maze and the race. It takes `?difficulty=hard&seed=7&round=2`. It is not part of the build.
-- `npm run dev` also serves `/tools/world/`, the maze in 3D: a race with or without autopilot, the menu backdrop and the wardrobe, with draw calls and triangles. It takes `?difficulty=hard&seed=7`, `&auto` for the autopilot, `&play` to start at once, `&quality=low|medium|high` and `&bare` to hide the panel. It is not part of the build.
+- `npm run dev` also serves `/tools/world/`, the maze in 3D: a race with or without autopilot, the menu backdrop and the wardrobe, with draw calls and triangles. It takes `?difficulty=hard&seed=7`, `&auto` for the autopilot, `&play` to start at once, `&quality=low|medium|high`, `&map=` for the map and `&bare` to hide the panel. It is not part of the build.
 - `npm run dev` also serves `/tools/cover/`, which draws `public/cover.png` and `public/icon.png` to download. It is not part of the build either.
+- `npm run dev` also serves `/tools/postcard/`, which draws the postcard of a map to download. It takes `?map=porto&seed=4&radius=9&out=5`. It is not part of the build either.
 - `npm run balance` generates 10,000 mazes per difficulty, checks every rule, walks the routes and races the rivals. `npm run balance 300` is enough while changing things.
 - `npm run check` runs types, tests and build.
 
@@ -50,10 +51,12 @@ npm run balance
 | --- | --- |
 | `src/sim` | The whole race. No drawing, clocks or `Math.random`, and only arithmetic that every browser rounds the same way |
 | `src/sim/maze` | Maze generator |
+| `src/sim/maps` | The rules of each map: how many loops it has and who can be there |
 | `src/sim/hazards` | Hazards: one file per mechanic in `mechanics/` |
 | `src/sim/ai` | Rivals. They decide from what they see and remember, never from the level. After two minutes they recall the map that everybody saw in the overview |
 | `src/render` | The world in 3D. It reads the race and never writes to it |
-| `src/render/maze` | Walls, floors, coast, landmarks and exits, by quarter |
+| `src/render/maze` | Walls, floors, coast, landmarks and exits, by zone, for any map |
+| `src/render/maps` | The look of each map: its four zones, light, sea, square, farewell, postcard and miniature |
 | `src/render/hazards` | Models of the hazards by `kind`, in `../roles.ts`; if a kind has no model, the one of its mechanic |
 | `src/game` | `createGameView(canvas)`: the contract with the screens, the steps of the race and the menu scenes |
 | `src/shell` | The way through the screens, the match to prepare and what is said about it |
@@ -63,7 +66,7 @@ npm run balance
 | `src/i18n` | Texts in Galician, Spanish and English |
 | `src/storage` | The saved profile |
 | `src/lettering` | The typeface of the titles, made in code |
-| `tools` | Balance, the map, the world, the flat test view and the cover |
+| `tools` | Balance, the map, the world, the flat test view, the cover and the postcards |
 
 ### Changing the view
 
@@ -72,7 +75,7 @@ npm run balance
 ### Contract for the drawing
 
 ```ts
-const level = generateLevel('normal', seed, round);
+const level = generateLevel('normal', seed, round, 'porto');
 const state = createMatch(level, { players: 4, round });
 const seats = [null, createBot(level, 'easy', 1), createBot(level, 'normal', 2), createBot(level, 'hard', 3)];
 
@@ -89,7 +92,7 @@ Call `stepMatch` 60 times per second (`TICK_RATE`). The drawing reads `level` an
 
 **Exits.** `level.exits` has the four: `kind` (`long`, `middle` or `short`), `knots` (1 to 3, the danger to show on the map), `path` from the centre and the indexes of its `hazards`.
 
-**Who is there.** `round` counts the races played in a row, from 0, and chooses with the difficulty the eight neighbours of the maze: `level.cast`. Any three rounds in a row bring all nineteen; on easy, from the third on, because the first two have no peliqueiro. The tables are in `src/sim/cast.ts`.
+**Who is there.** `round` counts the races played in a row, from 0, and chooses with the difficulty the eight neighbours of the maze: `level.cast`. Any three rounds in a row bring all nineteen; on easy, from the third on, because the first two have no peliqueiro. The tables are in the rules of each map, in `src/sim/maps`.
 
 **Input.** `x` and `z` go from -127 to 127. `jump` and `act` are the state of the button; the simulation finds the press.
 
@@ -156,6 +159,17 @@ More about a player:
 | `chaserWakes`, `chaserGivesUp`, `chaserDefeated`, `chaserReturns` | Changes of the chaser |
 | `lookout` | A player opens the wide view |
 | `finish` | A player gets out |
+
+### Adding a map
+
+1. Write its `MapRules` in `src/sim/maps/<map>.ts` and add it to `RULES_BY_MAP` in `src/sim/maps/index.ts`.
+2. Write its `MapLook` in `src/render/maps/<map>/`, with a postcard of 640 by 360, and add it to `LOOKS` in `src/render/maps/index.ts`. The names of its zones go in `src/i18n/bubbles.ts`.
+
+Nothing of the maze may be fixed for a place: not its layout, its exits, its solid blocks or its slopes. All of it comes out of the seed, and every race has a new one, so that knowing a place by heart gives no advantage. What makes a place recognisable is its pieces, its colours and what surrounds the maze. A test draws several mazes of each map and fails if the walls of two are the same or an exit never moves.
+
+`pickMap` in `src/shell/plan.ts` draws the place when the player leaves it to chance, and the race receives it as data, like the seed. The option appears from the second map on.
+
+The names and lines of the seven maps are already in `src/i18n/maps.ts`; an eighth also needs its id in `MAP_IDS`, in `src/sim/types.ts`. The race screen shows the maps with rules, and the strip to choose appears from the second one on. Each map keeps its own best times. A test fails if a map has rules and no look, or the other way round.
 
 ### Adding a hazard
 

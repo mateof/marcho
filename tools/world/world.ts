@@ -1,10 +1,10 @@
 import type { MatchSetup } from '../../src/game/contract';
 import { createMeasuredGameView, type MeasuredGameView } from '../../src/game/createGameView';
-import { quarterAt } from '../../src/render/maze/quarters';
+import { zoneAt } from '../../src/render/maze/zones';
 import type { QualityLevel } from '../../src/render/quality';
 import { HAZARD_VARIANTS } from '../../src/sim/hazards';
 import { INPUT_RANGE } from '../../src/sim/tuning';
-import type { Difficulty, SimEvent } from '../../src/sim/types';
+import type { Difficulty, MapId, SimEvent } from '../../src/sim/types';
 import { showStill } from './still';
 
 const CAST = ['suso', 'dorinda', 'anxo', 'carmina'];
@@ -21,13 +21,14 @@ auto.checked = params.has('auto');
 document.body.classList.toggle('bare', params.has('bare'));
 
 const setupFor = (): MatchSetup => ({
+  map: (params.get('map') as MapId | null) ?? 'porto',
   difficulty: difficulty.value as Difficulty,
   seed: Number(seed.value),
   round: Number(params.get('round') ?? 0),
   seats: CAST.map((character, seat) => ({ character, skill: seat === 0 && !auto.checked ? null : (difficulty.value as Difficulty) })),
 });
 
-const tally = { frames: 0, seconds: 0, slowest: 0, calls: 0, triangles: 0, tick: 0, over: false, events: {} as Record<string, number>, errors: [] as string[], me: { x: 0, z: 0 }, mode: '', quarter: '' };
+const tally = { frames: 0, seconds: 0, slowest: 0, calls: 0, triangles: 0, tick: 0, over: false, events: {} as Record<string, number>, errors: [] as string[], me: { x: 0, z: 0 }, mode: '', zone: -1 };
 let view: MeasuredGameView | null = null;
 
 function openView(): MeasuredGameView {
@@ -52,7 +53,7 @@ function openView(): MeasuredGameView {
     const { x, z, mode } = state.players[0];
     tally.me = { x, z };
     tally.mode = mode;
-    tally.quarter = quarterAt(Number(seed.value), x, z);
+    tally.zone = zoneAt(Number(seed.value), x, z);
   });
   return opened;
 }

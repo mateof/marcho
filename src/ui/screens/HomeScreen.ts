@@ -1,6 +1,7 @@
 import type { Messages } from '../../i18n/messages';
+import type { MapChoice } from '../../storage/profile';
 import { button, element, icon, ICONS, setText } from '../dom';
-import { sketch } from '../drawings/sketch';
+import { miniatureOf } from '../Postcard';
 import { type TextButton, textButton } from '../sheet';
 
 export interface HomeActions {
@@ -15,11 +16,10 @@ export interface HomeActions {
 export interface HomeSummary {
   name: string;
   trade: string;
+  map: MapChoice;
+  mapName: string;
   race: string;
-  best: string;
 }
-
-const MAZE_BADGE = '<path d="M4 4h24v24H4zM16 4v8M10 12h12v10M10 18v4h6M22 28v-6" fill="none" stroke="currentColor" stroke-width="2.6"/>';
 
 export class HomeScreen {
   readonly root: HTMLElement;
@@ -30,10 +30,11 @@ export class HomeScreen {
   private readonly tagline = element('p', { class: 'tagline' });
   private readonly name = element('b');
   private readonly trade = element('small');
-  private readonly race = element('b');
-  private readonly best = element('small');
+  private readonly mapPicture = element('span', { class: 'card-picture' });
+  private readonly mapName = element('b');
+  private readonly race = element('small');
   private readonly character: HTMLButtonElement;
-  private readonly raceCard: HTMLButtonElement;
+  readonly raceCard: HTMLButtonElement;
   private readonly guide: TextButton;
   private readonly settings: TextButton;
   private readonly gamepad: TextButton;
@@ -50,8 +51,8 @@ export class HomeScreen {
     this.raceCard = button(
       'card',
       actions.openRace,
-      element('span', { class: 'card-picture' }, sketch(MAZE_BADGE, 32, 32)),
-      element('span', { class: 'card-text' }, this.race, this.best),
+      this.mapPicture,
+      element('span', { class: 'card-text' }, this.mapName, this.race),
       icon(ICONS.right),
     );
     this.play = textButton('primary', actions.play);
@@ -88,11 +89,12 @@ export class HomeScreen {
     setText(this.unsaved, messages.notSaved);
   }
 
-  show({ name, trade, race, best }: HomeSummary): void {
+  show({ name, trade, map, mapName, race }: HomeSummary): void {
     setText(this.name, name);
     setText(this.trade, trade);
+    setText(this.mapName, mapName);
     setText(this.race, race);
-    setText(this.best, best);
+    this.mapPicture.replaceChildren(miniatureOf(map));
   }
 
   warnUnsaved(): void {

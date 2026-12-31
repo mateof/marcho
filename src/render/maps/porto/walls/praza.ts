@@ -1,6 +1,6 @@
 import { type BufferGeometry } from 'three';
-import { ShapeBuilder } from '../../core/ShapeBuilder';
-import { WALL } from '../wallLayout';
+import { ShapeBuilder } from '../../../core/ShapeBuilder';
+import { WALL } from '../../../maze/wallLayout';
 
 const FRONTS = [0x8a3f5c, 0x9a4a5e, 0x7d3a62];
 const TILES = [0x74324a, 0x6a2f4d];

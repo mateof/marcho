@@ -411,7 +411,8 @@ button {
   gap: 8px;
 }
 
-.short .choice-row {
+.short .choice-row,
+.levels .choice-row {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
@@ -472,8 +473,13 @@ button {
   box-shadow: 0 0 0 2px var(--ink);
 }
 
+.levels .choice-option > span {
+  padding-inline: 4px;
+}
+
 .levels b {
-  font: 400 1.15rem/1.1 var(--display);
+  font: 400 clamp(0.95rem, 4.3cqw, 1.05rem)/1.1 var(--display);
+  text-align: center;
   text-transform: uppercase;
 }
 
@@ -588,7 +594,9 @@ button {
   line-height: 1.3;
 }
 
-.faces legend {
+.faces legend,
+.levels small,
+.maps small {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -683,20 +691,219 @@ button {
 }
 
 .race .sheet-body {
-  grid-template-rows: minmax(0, 1fr) auto;
-  overflow: hidden;
+  grid-template-rows: minmax(110px, 1fr) auto minmax(150px, auto);
+  padding: 8px;
+  margin: -8px;
+  overflow: hidden auto;
 }
 
-.map-frame {
+.postcard {
+  position: relative;
   display: grid;
   place-items: center;
+  min-width: 0;
   min-height: 0;
-  container: map / size;
+  overflow: hidden;
+  background: var(--ground, #51398a);
 }
 
-.map-frame .maze-map {
-  width: min(100cqw, 100cqh);
-  height: min(100cqw, 100cqh);
+.postcard > svg {
+  width: 100%;
+  height: 100%;
+  max-height: 160px;
+}
+
+.postcard > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: develop 0.25s ease-out;
+}
+
+@keyframes develop {
+  from {
+    opacity: 0;
+  }
+}
+
+.race .postcard {
+  align-self: center;
+  height: 100%;
+  max-height: 340px;
+  border: 2px solid var(--edge);
+  border-radius: 8px;
+}
+
+.map-words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: start;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.map-words h3 {
+  font-size: clamp(1.3rem, 6cqw, 1.8rem);
+}
+
+.map-nickname,
+.map-line {
+  flex-basis: 100%;
+}
+
+.map-nickname {
+  font-weight: 650;
+}
+
+.map-strip {
+  position: relative;
+  min-width: 0;
+}
+
+.map-count {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: 0.875rem;
+  color: var(--soft);
+}
+
+.maps .choice-row {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  padding: 6px;
+  margin: -6px;
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.maps .choice-option {
+  flex: none;
+  width: max(64px, 4.5rem);
+}
+
+.maps .choice-option > span {
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.map-picture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 2px solid var(--edge);
+  border-radius: 8px;
+  background: #51398a;
+}
+
+.map-picture > svg {
+  width: 78%;
+  height: 78%;
+}
+
+.map-picture i {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  color: var(--ink);
+  background: var(--lime);
+}
+
+.map-picture i svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 3.4;
+}
+
+.map-flag {
+  top: -4px;
+  left: -4px;
+}
+
+.map-check {
+  right: -4px;
+  bottom: -4px;
+  visibility: hidden;
+}
+
+.maps b {
+  font-size: 0.875rem;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.maps .choice-option input:checked + span {
+  color: var(--corn);
+  background: none;
+}
+
+.maps input:checked + span .map-picture {
+  border-color: var(--ink);
+  background: var(--corn);
+  outline: 2px solid var(--corn);
+}
+
+.maps input:checked + span .map-check {
+  visibility: visible;
+}
+
+.maps input:not(:checked) + span .map-picture {
+  scale: 0.9;
+}
+
+.scroll-before,
+.scroll-after {
+  position: absolute;
+  top: 24px;
+  display: none;
+  place-items: center;
+  width: 26px;
+  height: 36px;
+  border: 2px solid var(--edge);
+  border-radius: 13px;
+  color: var(--corn);
+  background: var(--ink);
+  pointer-events: none;
+}
+
+.scroll-before {
+  left: -8px;
+}
+
+.scroll-after {
+  right: -8px;
+}
+
+.scroll-before svg,
+.scroll-after svg {
+  width: 16px;
+  height: 16px;
+}
+
+.more-before > .scroll-before,
+.more-after > .scroll-after {
+  display: grid;
+}
+
+.level-field {
+  display: grid;
+  gap: 6px;
 }
 
 .race-fields {
@@ -728,9 +935,43 @@ button {
 
 .loading {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(min-content, 1fr) auto;
   gap: 14px;
+  overflow: hidden auto;
   background: var(--ink);
+}
+
+.loading > .postcard {
+  position: absolute;
+  inset: 0;
+}
+
+.loading > .postcard::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #1b1230d9;
+}
+
+.loading > :not(.postcard) {
+  position: relative;
+}
+
+.loading-head {
+  display: grid;
+  gap: 10px;
+}
+
+.loading-map {
+  display: grid;
+  gap: 3px;
+  text-align: center;
+}
+
+.loading-map b {
+  font: 400 1.15rem/1.1 var(--display);
+  text-transform: uppercase;
+  color: var(--corn);
 }
 
 .loading h2 {
@@ -1963,17 +2204,13 @@ kbd svg {
   }
 
   .race .sheet-body {
-    grid-template-rows: minmax(0, 1fr);
+    grid-template-rows: minmax(110px, 1fr) auto;
     grid-template-columns: 38fr 62fr;
-    gap: 20px;
+    gap: 10px 20px;
   }
 
-  .levels .choice-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .levels .choice-option > span {
-    align-content: start;
+  .race .race-options {
+    grid-area: 1 / 2 / -1;
   }
 
   .cast {
@@ -2148,6 +2385,14 @@ kbd svg {
 }
 
 @container overlay (orientation: portrait) and (height < 720px) {
+  .cast {
+    gap: 10px;
+  }
+
+  .cast-picture {
+    width: 60px;
+  }
+
   .hud-map {
     bottom: calc(136px + var(--bottom));
   }
@@ -2211,7 +2456,7 @@ kbd svg {
 
   .character-side,
   .race-options {
-    align-self: center;
+    align-self: safe center;
   }
 
   .steppers {
@@ -2272,8 +2517,29 @@ kbd svg {
     font-size: 1.1rem;
   }
 
+  .race .sheet-body {
+    grid-template-rows: 315px auto;
+    grid-template-columns: 560px minmax(0, 1fr);
+    align-content: safe center;
+    gap: 18px 40px;
+  }
+
+  .map-words h3 {
+    font-size: 2rem;
+  }
+
   .race-fields {
     gap: 28px;
+  }
+
+  .maps .choice-row {
+    display: grid;
+    grid-template-columns: repeat(4, max(72px, 5.5rem));
+    gap: 12px 20px;
+  }
+
+  .maps .choice-option {
+    width: auto;
   }
 
   .cast-picture {

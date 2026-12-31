@@ -1,4 +1,5 @@
 import { Color, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
+import type { SeaLook } from '../maps';
 import { SEA_LEVEL, SHORE } from './coast';
 
 const VERTEX = `
@@ -46,7 +47,7 @@ void main() {
 export class Sea {
   readonly mesh: Mesh<PlaneGeometry, ShaderMaterial>;
 
-  constructor(mazeHalf: number) {
+  constructor(mazeHalf: number, { deep, shallow, crest }: SeaLook) {
     const material = new ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
@@ -54,9 +55,9 @@ export class Sea {
         mazeHalf: { value: mazeHalf },
         seconds: { value: 0 },
         shore: { value: SHORE - 1.5 },
-        deep: { value: new Color(0x1b5f86) },
-        shallow: { value: new Color(0x3fa7ad) },
-        crest: { value: new Color(0xbfe6df) },
+        deep: { value: new Color(deep) },
+        shallow: { value: new Color(shallow) },
+        crest: { value: new Color(crest) },
       },
     });
     this.mesh = new Mesh(new PlaneGeometry(900, 900).rotateX(-Math.PI / 2), material);

@@ -84,12 +84,19 @@ export class FakeElement extends EventTarget {
         this.text += node;
         continue;
       }
+      node.remove();
       node.parent = this;
       this.children.push(node);
     }
   }
 
+  remove(): void {
+    this.parent?.children.splice(this.parent.children.indexOf(this), 1);
+    this.parent = null;
+  }
+
   replaceChildren(...nodes: (FakeElement | string)[]): void {
+    for (const child of this.children) child.parent = null;
     this.children.length = 0;
     this.text = '';
     this.append(...nodes);

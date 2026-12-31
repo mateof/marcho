@@ -29,8 +29,8 @@ function onTheWay<Body extends PackMember>(from: PackMember | undefined, to: Bod
   return { ...to, x: between(from.x, to.x, share), z: between(from.z, to.z, share) };
 }
 
-export function levelFor({ difficulty, seed, round }: MatchSetup): Level {
-  return generateLevel(difficulty, seed, round);
+export function levelFor({ map, difficulty, seed, round }: MatchSetup): Level {
+  return generateLevel(difficulty, seed, round, map);
 }
 
 export class MatchRun {

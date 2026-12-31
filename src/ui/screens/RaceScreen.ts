@@ -1,13 +1,17 @@
-import { fill } from '../../i18n/format';
-import type { Messages } from '../../i18n/messages';
-import { DIFFICULTIES, type Difficulty } from '../../sim/types';
-import { RIVAL_CHOICES, type RivalChoice } from '../../storage/profile';
+import { fill, formatTime } from '../../i18n/format';
+import { mapText } from '../../i18n/maps';
+import { MESSAGES, type Messages } from '../../i18n/messages';
+import { DIFFICULTIES, type Difficulty, type MapId } from '../../sim/types';
+import { MAP_CHOICES, type MapChoice, RIVAL_CHOICES, type RivalChoice, type Settings } from '../../storage/profile';
 import { type Choice, createChoice } from '../choice';
 import { element, setText } from '../dom';
+import { MapStrip } from '../MapStrip';
+import { Postcard } from '../Postcard';
 import { createScrollArea } from '../scrollArea';
 import { createSheet, type Sheet, type TextButton, textButton } from '../sheet';
 
 export interface RaceActions {
+  chooseMap(map: MapChoice): void;
   chooseDifficulty(difficulty: Difficulty): void;
   chooseRivals(rivals: RivalChoice): void;
   play(): void;
@@ -16,22 +20,30 @@ export interface RaceActions {
 
 export class RaceScreen {
   readonly root: HTMLElement;
-  readonly map = element('canvas', { class: 'maze-map', 'aria-hidden': 'true' });
   private readonly sheet: Sheet;
-  private readonly difficulty: Choice<Difficulty>;
-  private readonly rivals: Choice<RivalChoice>;
+  private readonly postcard = new Postcard();
+  private readonly name = element('h3');
+  private readonly nickname = element('p', { class: 'map-nickname', lang: 'gl' });
+  private readonly line = element('p', { class: 'map-line' });
+  private readonly newMaze = element('p', { class: 'note map-line' });
   private readonly best = element('p', { class: 'best' });
+  private readonly strip: MapStrip | null;
+  private readonly difficulty: Choice<Difficulty>;
+  private readonly difficultyNote = element('p', { class: 'note', 'aria-hidden': 'true' });
+  private readonly rivals: Choice<RivalChoice>;
   private readonly play: TextButton;
 
   constructor(actions: RaceActions) {
     this.sheet = createSheet('race', actions.back);
     this.root = this.sheet.root;
+    this.strip = MAP_CHOICES.length > 1 ? new MapStrip(MAP_CHOICES, actions.chooseMap) : null;
     this.difficulty = createChoice('difficulty', DIFFICULTIES, 'levels', actions.chooseDifficulty);
     this.rivals = createChoice('rivals', RIVAL_CHOICES, 'short', actions.chooseRivals);
     this.play = textButton('primary', actions.play);
     this.sheet.body.append(
-      element('div', { class: 'map-frame' }, this.map),
-      createScrollArea('race-options', element('div', { class: 'race-fields' }, this.difficulty.root, this.rivals.root, this.best)),
+      this.postcard.root,
+      element('div', { class: 'map-words' }, this.name, this.best, this.nickname, this.line, this.newMaze),
+      createScrollArea('race-options', element('div', { class: 'race-fields' }, ...(this.strip ? [this.strip.root] : []), element('div', { class: 'level-field' }, this.difficulty.root, this.difficultyNote), this.rivals.root)),
     );
     this.sheet.foot.append(this.play.root);
   }
@@ -45,12 +57,30 @@ export class RaceScreen {
     );
     this.rivals.translate(messages.rivals, { '1': '1', '2': '2', '3': '3' });
     this.play.say(messages.play);
+    setText(this.newMaze, messages.newMaze);
   }
 
-  show(difficulty: Difficulty, rivals: RivalChoice, best: string): void {
+  show({ map, difficulty, rivals, language }: Settings, bestTime: (map: MapId) => number | null): void {
+    const messages = MESSAGES[language];
+    const { name, nickname, line } = mapText(map, language);
+    const bestOf = (id: MapId): string | null => {
+      const time = bestTime(id);
+      return time === null ? null : fill(messages.bestOn, { difficulty: messages[difficulty], time: formatTime(time) });
+    };
+    this.postcard.show(map);
+    setText(this.name, name);
+    setText(this.nickname, nickname);
+    this.nickname.hidden = nickname === '';
+    setText(this.line, line);
+    setText(this.best, map === 'random' ? messages.bestPerPlace : (bestOf(map) ?? messages.noBest));
+    this.strip?.show(map, language, bestOf);
     this.difficulty.set(difficulty);
+    setText(this.difficultyNote, messages[`${difficulty}Note`]);
     this.rivals.set(rivals);
-    setText(this.best, best);
+  }
+
+  focusMap(): void {
+    this.strip?.focus();
   }
 }
 
