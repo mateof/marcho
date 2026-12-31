@@ -1,7 +1,9 @@
 import { MeshBasicMaterial } from 'three';
 import { expect, it } from 'vitest';
 import { laneOf, ThreadTrail } from '../../src/render/actors/threadPieces';
-import { edgeSpots, MARK_REACH } from '../../src/render/effects/EdgeMarks';
+import { CAMERA_FIELD, CAMERA_TILT, CameraRig } from '../../src/render/CameraRig';
+import { BODY_ROOM, Vision } from '../../src/render/core/Vision';
+import { EdgeMarks, edgeSpots, MARK_REACH } from '../../src/render/effects/EdgeMarks';
 import { KNOCK, Particles } from '../../src/render/effects/Particles';
 import { lookOf } from '../../src/render/maps';
 import { buildCoast } from '../../src/render/maze/coast';
@@ -56,6 +58,35 @@ it.each(SCREENS)('sticks the marks to the edge of the screen, apart and out of t
 it('points straight at what it marks when nothing is in the way', () => {
   const [spot] = edgeSpots({ left: 0, top: 0, width: 400, height: 800 }, [], { x: 100, y: 300 }, [{ x: 0, y: 5 }]);
   expect(spot).toMatchObject({ x: expect.closeTo(100), y: expect.closeTo(800 - MARK_REACH), turnX: 0, turnY: 1 });
+});
+
+it.each([
+  ['north', 0, -40, 0, -1],
+  ['south', 0, 40, 0, 1],
+  ['east', 40, 0, 1, 0],
+  ['west', -40, 0, -1, 0],
+])('puts the mark of what is to the %s on that side of the screen and points it there', (_, x, z, across, down) => {
+  const [width, height] = [800, 600];
+  const rig = new CameraRig();
+  rig.resize(width, height);
+  rig.show({ x: 0, z: 0, distance: 40, tilt: CAMERA_TILT });
+  const marks = new EdgeMarks();
+  marks.update({ x: 0, z: 0 }, rig, [{ x, z, kind: 'chaser' }]);
+  const spot = [width / 2 + across * (width / 2 - MARK_REACH), height / 2 + down * (height / 2 - MARK_REACH), across, down];
+  expect([...marks.mesh.geometry.getAttribute('place').array.slice(0, 4)]).toEqual(spot.map((value) => expect.closeTo(value, 3)));
+  marks.dispose();
+});
+
+it('still sees a body whose centre has just left the picture, but not one further away', () => {
+  const rig = new CameraRig();
+  rig.resize(800, 600);
+  rig.show({ x: 0, z: 0, distance: 40, tilt: CAMERA_TILT });
+  const vision = new Vision();
+  vision.look(rig.camera);
+  const right = (Math.tan((CAMERA_FIELD * Math.PI) / 360) * 40 * 800) / 600;
+  expect(vision.sees(right + 1, 0)).toBe(false);
+  expect(vision.sees(right + 1, 0, BODY_ROOM)).toBe(true);
+  expect(vision.sees(right + 6, 0, BODY_ROOM)).toBe(false);
 });
 
 it('splits the landmarks so that the ones out of the picture are not drawn', () => {

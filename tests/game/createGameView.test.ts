@@ -83,6 +83,16 @@ describe('createGameView', () => {
     expect(shares).toEqual([...shares].sort((a, b) => a - b));
   });
 
+  it('tells the race its frame and what is covered, before and after it is ready', async () => {
+    const leaveFree = vi.spyOn(WorldView.prototype, 'leaveFree');
+    view.setFreeArea('race', place);
+    view.setCovered([place]);
+    await view.prepare(setup(1), () => {});
+    expect(leaveFree).toHaveBeenLastCalledWith(place, [place]);
+    view.setCovered([]);
+    expect(leaveFree).toHaveBeenLastCalledWith(place, []);
+  });
+
   it('keeps the match still until it starts, and while it is paused', async () => {
     const seen = ticks();
     await view.prepare(setup(1), () => {});
