@@ -3,10 +3,11 @@ import { distancesFrom, pathTo } from './maze/distances';
 import { isOpen, neighbour, sideBetween, SIDES, STEP_X } from './maze/grid';
 import { isExposed, reel } from './setbacks';
 import { cellAt, centreX, centreZ, nearestCell } from './space';
-import { bite, isDog, stepBite } from './dogs';
+import { bite, isDog, letGo, stepBite } from './dogs';
+import { GARLIC } from './tricks/tables';
 import { isInTruce } from './truces';
 import { CHASER, DOGS, PLAYER, RULES } from './tuning';
-import type { ChaserState, Level, MatchState, PackMember } from './types';
+import type { ChaserState, Level, MatchState, PackMember, PlayerState } from './types';
 
 const CATCH_DISTANCE = CHASER.radius + PLAYER.radius;
 const CLOSE_STEPS = 2;
@@ -49,12 +50,17 @@ function isInStraightLine(level: Level, from: number, to: number): boolean {
   });
 }
 
+function isTempting({ chaser }: MatchState, player: PlayerState): boolean {
+  if (!isExposed(player)) return false;
+  return player.effects.garlic === 0 || lengthOf(player.x - chaser.x, player.z - chaser.z) > GARLIC.keepsAway;
+}
+
 function nearestPrey(level: Level, state: MatchState, sees: (steps: number, cell: number) => boolean): number | null {
   const { cells } = level.territory;
   const { chaser } = state;
   const candidates = state.players
     .map((player, index) => ({ player, index, cell: cellAt(level.size, player.x, player.z) }))
-    .filter(({ player, cell }) => isExposed(player) && cells.includes(cell));
+    .filter(({ player, cell }) => isTempting(state, player) && cells.includes(cell));
   if (candidates.length === 0) return null;
   const { steps } = distancesFrom(level, [cellAt(level.size, chaser.x, chaser.z)], (cell) => cells.includes(cell));
   let nearest: number | null = null;
@@ -104,6 +110,12 @@ function giveUp(state: MatchState): void {
   state.events.push({ type: 'chaserGivesUp' });
 }
 
+export function shooChaser(state: MatchState): void {
+  const { chaser } = state;
+  if (chaser.mode === 'biting' && chaser.target !== null) letGo(state, chaser.target);
+  if (chaser.mode === 'warning' || chaser.mode === 'chasing' || chaser.mode === 'biting') giveUp(state);
+}
+
 function chase(level: Level, state: MatchState): void {
   const { chaser } = state;
   const speed = chaserSpeed(level);
@@ -113,7 +125,7 @@ function chase(level: Level, state: MatchState): void {
     const target = state.players[chaser.target ?? 0];
     chaser.unseenTicks += 1;
     const hasLeft = !level.territory.cells.includes(cellAt(level.size, target.x, target.z));
-    if (hasLeft || !isExposed(target) || chaser.unseenTicks >= CHASER.giveUpTicks) {
+    if (hasLeft || !isTempting(state, target) || chaser.unseenTicks >= CHASER.giveUpTicks) {
       giveUp(state);
       return;
     }

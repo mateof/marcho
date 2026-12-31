@@ -22,8 +22,12 @@ export const channelOf = ({ kind }: Pick<Stream, 'kind'>): number => CHANNELS[ki
 
 type Piece = (size: Triple, at: Triple, color: number, chamfer?: number) => void;
 
-function leap(put: Piece, seed: number): void {
-  for (const bank of [-1, 1]) put([0.44, 0.34, 0.5], [bank * (CHANNELS.leap / 2 + 0.24), 0.17, bank * 0.98], BANK[(seed + 1 + bank) % 3], 0.14);
+function leap(put: Piece): void {
+  for (const bank of [-1, 1]) {
+    put([0.52, 0.03, MAZE.corridor], [bank * (CHANNELS.leap / 2 + 0.22), 0.005, 0], PALETTE.ink, 0);
+    put([0.3, 0.12, MAZE.corridor], [bank * (CHANNELS.leap / 2 + 0.2), 0.06, 0], SLAB, 0.03);
+    for (const end of [-1, 1]) put([0.4, 0.62, 0.36], [bank * (CHANNELS.leap / 2 + 0.24), 0.3, end * 1.06], SLAB, 0.1);
+  }
 }
 
 function ford(shape: ShapeBuilder): void {
@@ -58,7 +62,7 @@ export function buildCrossings(shape: ShapeBuilder, { size, seed, streams }: Lev
         }
         put([edge * 2, 0.4, 0.1], [0, -0.1, bank * (MAZE.corridor / 2 + 0.02)], PALETTE.ink, 0.02);
       }
-      if (kind === 'leap') leap(put, seed & 3);
+      if (kind === 'leap') leap(put);
       else if (kind === 'ford') ford(part);
       else bridge(put);
     });

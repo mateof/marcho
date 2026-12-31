@@ -10,6 +10,7 @@ import { WorldView } from '../../src/render/WorldView';
 import { HAZARD_VARIANTS, type HazardVariantId } from '../../src/sim/hazards';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { centreX, centreZ } from '../../src/sim/space';
+import { NO_TRICKS } from '../../src/sim/tricks';
 import type { ChaserKind, HazardKind, Level, MapId } from '../../src/sim/types';
 import { stubCanvas } from '../support/blankCanvas';
 
@@ -42,7 +43,7 @@ function stageOf(map: MapId, kind: HazardKind, variant: HazardVariantId, chaser:
   let step = steps.next();
   while (!step.done) step = steps.next();
   const world = step.value;
-  const run = new MatchRun(level, { map, difficulty: 'normal', seed: 5, round: 0, rules: { slaps: false, items: false }, seats: [{ character: 'maruxa', skill: null }] });
+  const run = new MatchRun(level, { map, difficulty: 'normal', seed: 5, round: 0, rules: NO_TRICKS, seats: [{ character: 'maruxa', skill: null }] });
   const { cell } = level.hazards[0];
   Object.assign(run.state.players[0], { x: centreX(level.size, cell), z: centreZ(level.size, cell) });
   run.state.tick = 1;

@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { MESSAGES } from '../../src/i18n/messages';
 import { createMatch } from '../../src/sim/match';
 import { generateLevel } from '../../src/sim/maze/generate';
+import { noEffects } from '../../src/sim/tricks/effects';
 import { Hud } from '../../src/ui/Hud';
 import { installFakePage } from '../support/fakeDom';
 
@@ -43,6 +45,40 @@ describe('Hud', () => {
     expect(isStained()).toBe(true);
     show({ stainTicks: 0 });
     expect(isStained()).toBe(false);
+  });
+
+  it.each([
+    ['slapped', 'slap'],
+    ['scalded', 'pemento'],
+    ['slipping', 'platano'],
+    ['seated', 'vieira'],
+    ['inked', 'tinta'],
+    ['drizzled', 'orballo'],
+    ['gripped', 'polbo'],
+  ] as const)('puts on the face what is wrong with whoever is %s, and says it', (effect, name) => {
+    const ail = (): HTMLElement => hud.root.querySelector<HTMLElement>('.hud-ail')!;
+    show({});
+    expect(ail().hidden).toBe(true);
+    show({ effects: { ...noEffects(), [effect]: 1 } });
+    expect(ail().hidden).toBe(false);
+    expect(hud.root.querySelector('.hud-seat .unseen')?.textContent).toContain(`, ${MESSAGES.gl[name]}`);
+    show({});
+    expect(ail().hidden).toBe(true);
+  });
+
+  it('shows apart what is carried for the chaser and the item, each with its own drawing', () => {
+    const shown = (): string[] =>
+      Array.from(hud.root.querySelectorAll<HTMLElement>('.hud-bag'))
+        .filter(({ hidden }) => !hidden)
+        .map(({ textContent }) => textContent);
+    show({});
+    expect(shown()).toEqual([]);
+    show({ carries: 'chestnut', armed: true, item: 'queimada' });
+    expect(shown()).toEqual([MESSAGES.gl.chestnut, MESSAGES.gl.queimada]);
+    show({ item: 'vieira' });
+    expect(shown()).toEqual([MESSAGES.gl.vieira]);
+    show({ item: null });
+    expect(shown()).toEqual([]);
   });
 
   it('only reads aloud what already has a bubble in the world', () => {

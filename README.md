@@ -18,12 +18,14 @@ A race to get out of a maze, in the browser. You see the whole map for a few sec
 
 ## Controls
 
-| | Move | Jump | Use | Pause |
-| --- | --- | --- | --- | --- |
-| Keyboard | Arrows, WASD | Space | E, Shift | Esc, P |
-| Gamepad | Stick, cross | A, RB | X, LB | Start |
-| One thumb | Swipe to run to the next wall, hold to brake | Tap | Button, when it does something | Button |
-| Two thumbs | Floating stick | Button | Button | Button |
+| | Move | Jump | Use | Item | Pause |
+| --- | --- | --- | --- | --- | --- |
+| Keyboard | Arrows, WASD | Space | E, Shift | Q | Esc, P |
+| Gamepad | Stick, cross | A, RB | X, LB | Y | Start, B |
+| One thumb | Swipe to run to the next wall, hold to brake | Tap | Button, when it does something | The same button | Button |
+| Two thumbs | Floating stick | Button | Button | The same button | Button |
+
+The use button does what its label says: with nothing more urgent at hand, it uses the item too.
 
 North is always up. Any other gamepad can be set up button by button. The menus also work with the keyboard and with a gamepad.
 
@@ -81,7 +83,7 @@ A map with a `town` in its look has houses instead of walls. `layTown` turns the
 
 `ReliefView` draws what the relief adds: the lip and the wall of each drop, with its nets at the foot, and the water, the banks and the crossing of each stream. It does not exist on a level map. A drop is open on one side only, so `isWalled(level, cell, side)`, in `src/render/maze/wallLayout.ts`, is what says whether to draw a wall, and never `passages` alone.
 
-Which way is up has to be clear at a glance: the floor is lighter the higher it is, stairs have dark risers and light treads, and each slope carries an arrow that points uphill (`slopesOf`). `Silhouette` shows the own player, in their colour, through the walls and the relief that cover them; those are drawn first, with `COVERS_ORDER`. The floor skips the pixels the silhouette has painted (`SILHOUETTE_STENCIL`), so the street above a drop does not hide whoever is at its foot.
+Which way is up has to be clear at a glance: the floor is lighter the higher it is, stairs have dark risers and light treads, and each flight goes from dark at its foot to light at its top. No slope carries an arrow, because it can be walked both ways: only the drops, which have one way, are marked with triangles. A stream to jump has pale stone banks, and the houses that would hide it stay low during the race. `Silhouette` shows the own player, in their colour, through the walls and the relief that cover them; those are drawn first, with `COVERS_ORDER`. The floor skips the pixels the silhouette has painted (`SILHOUETTE_STENCIL`), so the street above a drop does not hide whoever is at its foot.
 
 The `guises` of a look change how a neighbour looks, is called and sounds in that map, and never how it behaves: in Redes the tide takes the place of the barnacles, wet paint of the cockles, Moncho paints and don Evaristo chases instead of the boar. Each one has its own text in `src/i18n/neighbours.ts` and its own card in the guide, which says in which maps every neighbour lives.
 
@@ -226,13 +228,13 @@ All the players get their gull at the same tick, chosen by the seed: the first f
 
 ### Tricks and rides
 
-`createMatch(level, { players, round, rules })` takes `rules: { slaps, items }`, and `MatchSetup.rules` carries them from the screens. Without rules both are off, `state.tricks` is `null` and the race is the one it always was, with the same fingerprint. With any of them on, `state.tricks` has the `rules`, its own `seed`, the `bodies` that fly or lie on the floor, the log of `hits` and when the next trick on everybody can be used (`farReadyAt`). The maze does not depend on them.
+`createMatch(level, { players, round, rules })` takes `rules: { slaps, items }`, and `MatchSetup.rules` carries them from the screens. Without rules both are off, `state.tricks` is `null` and the race is the one it always was, with the same fingerprint. With any of them on, `state.tricks` has the `rules`, its own `seed`, the `bodies` that fly or lie on the floor, the `threats` that are about to happen, the `cloud` and its `puddles`, the log of `hits` and when the next trick on everybody can be used (`farReadyAt`). The maze does not depend on them.
 
 **The order of a step.** Every player moves. The effects wear off. The turbos are met. The tricks are settled, all of them with the same picture of the race, so that the seat gives no advantage. Then come the movers, the chaser and the gulls. What is given while settling lasts all the ticks of its table.
 
 **The use button.** `act` in `src/sim/match.ts` tries, in order: shake off the dog, greet, ask for music, shout at the dogs and throw at the chaser. If there is nothing to do and the race has tricks, it asks the step of the tricks, which goes on with the slap, throwing at a rival, the item and, last of all, the gesture. The `item` button asks only for the item.
 
-**The only door.** A trick never touches a player by itself: it gives a `Blow` with its `victim`, `by`, `trick` and `distance`, and `landBlows` returns what happened to each:
+**The only door.** A trick never touches a player by itself: it gives a `Blow` with its `victim`, `by`, `trick` and `distance`, and `landBlows` returns what happened to each and tells it to the `settle` of the blow, if it has one:
 
 | Verdict | When |
 | --- | --- |
@@ -242,18 +244,64 @@ All the players get their gull at the same tick, chosen by the seed: the first f
 | `umbrella` | The umbrella takes it and is spent |
 | `hit` | The effect of the table, `guardTicks` and a line in `hits` |
 
-Only one blow a tick lands on each victim: the nearest. A tie goes by the start of each player and the seed.
+Only one blow a tick lands on each victim, the nearest, and only one on whoever the same `body` reaches: a shell or a skin is spent on one player. A tie goes by a shuffle made from the seed, the tick and the start of each player, so no seat and no start wins more often.
 
-**Tables**, in `src/sim/tricks/tables.ts`. `EFFECTS` has how long each effect lasts, its `pace`, its `grip` and whether it takes the controls away (`isHelpless`) or protects (`shields`). Of the `gift` effects, or of the `harm` ones, only one at a time. Hurries never add up: the biggest counts, a greeting included, and none may go above 1.5. Among the slow ones, the heaviest. `TRICKS` says which effect each trick gives and how it is avoided. `ITEMS` has the group and the weights of each item and whether it `isFar`, for everybody and once every twelve seconds. `TRICK_LIMITS` has the caps.
+Nothing hits without a warning of at least twenty ticks: the slap has 21, a shell spins 20 in the hand, and what goes through `threats` has its own in `WARN_TICKS`. The cloud that jumps from one head to another, the skins and the puddles do not warn, because they are in sight all along.
 
-**Where to plug in.** The turbos and the slides are in; nothing uses the rest yet. The shared files (`types.ts`, `player.ts`, `match.ts`, `gulls.ts`, `view.ts`, `driver.ts`, `MatchRun.ts`, `WorldView.ts`, `messages.ts`) already call them:
+**On uneven ground.** Slaps, fire and the arm of the octopus need ground that can be walked both ways, so nobody reaches from the top of a drop to its foot, and jumping down during the warning is an escape. A shell does fall, warns whoever is below, and bounces off the wall if it comes back; whoever jumps down with one in the hand keeps it. Nothing touches a player in the air over a stream that has to be jumped, who would end up in it. No basket, skin or puddle is ever at the edge or the foot of a drop or in a stream that has to be jumped, and no basket or puddle in any stream. The mouth, the foot and the ground under a slide are free of the three as well (`brokenFloor`).
+
+**The slap holds back.** While the hand is up, whoever raised it does not run faster than the victim, as long as the victim is within reach and ahead (`mostSpeedBehindVictim`): without that, most slaps missed because the slapper had run past. Against rivals who neither jump nor dodge, over 70 races for each case, this share of the slaps lands:
+
+| | Easy | Normal | Hard |
+| --- | --- | --- | --- |
+| Porto Marchar | 48 % | 61 % | 71.2 % |
+| Redes | 57 % | 57 % | 65 % |
+
+The aim was from 40 % to 70 %, so Porto Marchar on hard goes over the limit that had been set, and it is accepted like that. Against rivals who always jump at the warning, over as many races, none lands.
+
+**Tables**, in `src/sim/tricks/tables.ts`. `EFFECTS` has how long each effect lasts, its `pace`, its `grip` and whether it takes the controls away (`isHelpless`). The one of the flame counts as a shield for as long as it lasts, in `shieldLeft`. Of the `gift` effects, or of the `harm` ones, only one at a time. Hurries never add up: the biggest counts, a greeting included, and none may go above 1.5. Among the slow ones, the heaviest. `TRICKS` says which effect each trick gives and how it is avoided. `ITEMS` has the group and the weights of each item and whether it `isFar`, for everybody and once every twelve seconds. `TRICK_LIMITS` has the caps.
+
+**The fair.** `fairOf`, in `src/sim/tricks/fair.ts`, chooses the items of a race from its map, its difficulty and its round: the first two easy races have the simplest three, and after them each block of three races goes through the three rows of `FAIR_ROWS` in a shuffled order, each with the speciality of its map.
+
+**The baskets.** Three on each way out and two off them, the same for everybody but opened by each player on their own: `openedBy` has who has already taken theirs. Running over one with the hand empty gives an item, with more weight for the ones that suit whoever is ahead or behind. With the hand full it stays there. A map with slides has one more on each, on a lane that is free and with another free lane beside it: `ride` says which slide, how far `along` and in which `lane`, and only whoever slides over it opens it.
+
+**What to draw.** Each thing is in the state for as long as it lasts, and the events are for what happens once:
+
+| Thing | State | Events |
+| --- | --- | --- |
+| Basket | `tricks.baskets[n]`: `cell`, `ride` when it is on a slide, and `openedBy` to hide it from whoever took theirs | `basket` with its `player`, `basket` and `item` |
+| Item in the hand | `player.item` | `itemUsed` when it leaves the hand, `itemWaits` when `isItemReady` says it cannot be used now |
+| Queimada | `effects.flame`, the ticks left | `itemUsed`, and `effectEnds` with `flame` |
+| Paraugas | `effects.umbrella` | `itemUsed`, and `umbrellaFlips` with the `trick` it stopped, or `gull` |
+| Allo | `effects.garlic` | `itemUsed`, `letGo` if a dog was biting, and `effectEnds` with `garlic` |
+| Augardente de herbas | `effects.herbs`, and `effects.grazed` when it touches a wall. `swayAt` gives the push of each tick | `itemUsed`, and `effectEnds` with `herbs` |
+| Pemento | `effects.pepper` if it does not burn. If it does, a threat with `trick: 'fire'` while the face is red, and then a body with `trick: 'fire'`: `x`, `z` and the way of the flame in `vx` and `vz`, three units long | `itemUsed`, and `pepperBurns` if it is hot |
+| Pela de plátano | `snapshot.bodies` with `trick: 'platano'`. Then `effects.slipping` in who trod on it | `itemUsed`, and `trick` or `trickMisses` |
+| Orballo | A threat with `trick: 'orballo'` on its way. Then `tricks.cloud`, whose `holder` is who it rains on, with `effects.drizzled`, and `tricks.puddles`. `effects.wet` in who steps on one | `itemUsed`, `trickWarns`, `trick`, and `cloudPasses` with its `player` and `from` |
+| Vieira | `snapshot.bodies` with `trick: 'vieira'`: `x`, `z`, `vx`, `vz` and `bouncesLeft`, which goes down at each wall. While `spinLeft` is not zero it spins in the hand of `by` | `itemUsed`, `trickWarns` for each player it is heading for, and `trick` or `trickMisses` |
+| Tinta de lura | A threat with `trick: 'tinta'` for each rival. Then `effects.inked`, which shaking takes down faster | `itemUsed`, `trickWarns`, `trick`, and `effectEnds` with `inked` |
+| Polbo | A threat with `trick: 'polbo'` from `by` to `victim`. Then `effects.gripped` | `itemUsed`, `trickWarns`, and `trick` or `trickMisses` |
+| Chestnut or loaf at a rival | A threat with `trick: 'chestnut'` or `'loaf'`, whose `x` and `z` are where it falls, in a ring of `RING.radius`. Then `effects.scalded` | `thrown`, `trickWarns`, and `trick` or `trickMisses` |
+| Slap | `tricks.slaps`: `by`, `victim` and `ticksLeft` until the hand comes down. Then `effects.slapped` in the victim and `effects.winded` in the slapper | `trickWarns` as the hand goes up, and `trick` or `trickMisses`, whose `why` is `short` if the victim got away |
+
+A threat is in `tricks.threats` from its warning until it happens: `trick`, `by`, `victim`, `x`, `z` and `ticksLeft`. `WARN_TICKS` has how long each warning is.
+
+The stains on the screen of who is inked are in `src/render/effects/InkLayer.ts`, over the vignette and under the marks at the edge and the bubbles. They never cover more than 35 % of it nor the two cells around the player. The rivals see less too, and may let a danger pass until they shake it off: over 200 splashes for each difficulty, half in Porto Marchar and half in Redes, the ink costs them a median of 77 ticks on easy, 109 on normal and 29 on hard. It is accepted that it costs so little on hard. `EdgeMarks` has a mark for the shell that comes and another for the cloud.
+
+**How it is drawn.** `TrickStage` asks for each thing by its name with `put`, which adds the height of the ground and nowhere else, and tilts with the slope what lies on the floor, or hangs it from a bone of whoever has it. `Props` draws them all in one call, from `ITEM_SHAPES` and `PROP_SHAPES`, and `FloorMarks` draws in another what lies on the floor: shadows, rings, puddles, trails and the symbol of whose each skin and each shell is. Neither casts a shadow. Above `MOST_TRIANGLES` the shapes lose their ink outline, from the last one asked for to the first, but nothing is ever left out. A new item needs a silhouette that is told apart in black at 20 px.
+
+What each body does is in `ANTICS`, in `src/characters/animation/antics.ts`: poses that go over the clip of the moment, chosen by `Antics` from the effects, the slaps, the `threats` and the `bodies`. What flies between two players goes from the height of one to the height of the other. The flame of the pepper and the arm of the octopus stop at the first wall, which is what `clearWay` measures. With less movement nothing sways nor spins, and the warnings go on. Nothing comes and goes more than three times a second.
+
+`InkedOutlines` puts a cream outline around the hazards that warn or strike while the player is inked, over the ink, which has to be drawn below `OVER_THE_INK`.
+
+**Where to plug in.** The shared files (`types.ts`, `player.ts`, `match.ts`, `gulls.ts`, `view.ts`, `driver.ts`, `MatchRun.ts`, `WorldView.ts`, `messages.ts`) already call them:
 
 | Part | Hook | What it is |
 | --- | --- | --- |
-| Tricks | `ITEM_MOVES`, in `src/sim/tricks/index.ts` | What each item does: its blows, `[]` if it hits nobody now, or `null` to keep it in the hand |
+| Tricks | `ITEM_MOVES`, in `src/sim/tricks/index.ts` | What each item does: its blows, `[]` if it hits nobody now, or `null` to keep it in the hand. `isItemReady` says beforehand if it can be used |
 | Tricks | `answer` and `stepTricks`, in the same file | The slap and the throw go before `useItem`; what `bodies` do goes before `landBlows` |
-| Tricks | `Tricks`, `TrickBody` and `TrickEvent`, in `src/sim/tricks/types.ts` | Their state and events, for example the baskets |
-| Tricks | `TRICK_PLAYS`, in `src/sim/ai/tricks.ts` | How the rivals play. `view.tricks` has the rivals and `bodies` in sight |
+| Tricks | `Tricks`, `TrickBody` and `TrickEvent`, in `src/sim/tricks/types.ts` | Their state and events |
+| Tricks | `TRICK_PLAYS`, in `src/sim/ai/tricks.ts` | How the rivals play. `view.tricks` has the rivals, `bodies` and `threats` in sight |
 | Tricks | `TrickStage`, in `src/render/tricks/TrickStage.ts` | The drawing. `snapshot.bodies` is already between two steps |
 | Rides | `RIDES`, in `src/sim/slides.ts` | `startsSliding` after each step of a player and `keepSliding` instead of it while `player.slide` |
 | Rides | `Slide`, `Sliding` and `RideEvent`, in the same file | Their data in `level.slides` and `player.slide`, and their events |
@@ -264,7 +312,9 @@ Only one blow a tick lands on each victim: the nearest. A tie goes by the start 
 
 **Slides.** A map with `slides` has that many by difficulty, two, two and three, in `level.slides`. Each one crosses two to five solid cells in a straight line, from its mouth, `path[0]`, to its foot, and only that way: its cells stay solid in `level.open`, and `level.passages` has the one-way steps. They are there for fun, not as shortcuts: the mouth lies three steps or less from a route, the foot leaves you a little further on along the way to the same exit, and no route gets more than 3 % cheaper or dearer, counting `cheapestRoutes`, so nobody needs one. The mouth and the foot are on level ground, never on a slope, a stream or a drop, and the foot is never higher than the mouth; the cells between them are levelled with the foot. `placeSlides` may build over side alleys that no route uses, as long as nobody is shut in and every drop still saves its six cells, and it spreads the slides over different routes. Each rival fancies about half of the slides (`mind.fancied`), and those count as free when working out the way. Whoever runs into the mouth goes down three lanes: sideways changes lane, downhill crouches, uphill brakes and `jump` hops over what lies there. `freeLanesAt` says which lanes have nothing on them at each point. The sides are those of the screen. The one of the park is 1.4 times the pace, answers at once and has a brake; the one of water is 1.6 times, drifts, has no brake and washes the ink and the stain off. A clean run ends in a short rush. `RideStage.lifted` raises whoever is on one, and the height of the ground comes only from `groundAt`, which goes down from the mouth to the foot under the slide.
 
-`isCarried(player)` is true while falling or on a slide: nothing hurts them and their hands are busy.
+`isCarried(player)` is true while falling or on a slide: nothing hurts them and their hands are busy. On a slide no item is used, nothing is thrown and nobody slaps or is slapped: what was already coming fails, and a hand that was up or a shell that was spinning is lost by getting on. What they had on goes on wearing off, and the cloud goes down with them without passing to anybody. Shells bounce at the mouth and at the foot (`isStreetAhead`), and whoever is slipping, seated or gripped stays at the mouth.
+
+**How fast.** Of all that hurries a player only the highest counts (`boostOf`), so a turbo on top of the herbs or the pepper never goes above 1.5, and of all that holds them back only the lowest. Whoever has the hand up keeps the pace of the victim for as long as that victim can still be slapped.
 
 ### Adding a map
 

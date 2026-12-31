@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MESSAGES } from '../../src/i18n/messages';
 import { InputHub } from '../../src/input/InputHub';
 import { TouchControls } from '../../src/ui/TouchControls';
+import { MEANINGS } from '../../src/ui/useMeanings';
 import { type FakeElement, type FakePage, installFakePage, send } from '../support/fakeDom';
 
 let page: FakePage;
@@ -78,5 +79,17 @@ describe('TouchControls', () => {
     controls.mean('greet', MESSAGES.gl);
     expect(root.querySelector('.touch-use')?.textContent).toBe('Saudar');
     expect(root.dataset.use).toBe('greet');
+  });
+
+  it('has a single button for everything, which says what it will do', () => {
+    const use = root.querySelector('.touch-use')!;
+    expect(root.querySelectorAll('.touch-button')).toHaveLength(2);
+    for (const meaning of ['slap', 'vieira', 'queimada', 'itemWaits'] as const) {
+      controls.mean(meaning, MESSAGES.gl);
+      expect(root.dataset.use).toBe(meaning);
+      expect(use.textContent).toBe(MESSAGES.gl[MEANINGS[meaning].label]);
+    }
+    finger('pointerdown', 0, 0, use as unknown as EventTarget);
+    expect(hub.playInput()).toMatchObject({ act: true, item: false });
   });
 });

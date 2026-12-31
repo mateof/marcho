@@ -4,11 +4,16 @@ import { hazardPose, type HazardStage, hazardTick, isHazardCalm, mechanicOf } fr
 import { lengthOf } from '../sim/math';
 import { neighbour, SIDES } from '../sim/maze/grid';
 import { cellAt, centreX, centreZ } from '../sim/space';
+import { isItemReady } from '../sim/tricks';
+import { slapTargetOf } from '../sim/tricks/slaps';
+import { throwTargetOf } from '../sim/tricks/throws';
+import type { ItemId } from '../sim/tricks/types';
 import { DOGS, GULLS, PIPER, TICK_RATE } from '../sim/tuning';
 import type { Carried, Hazard, Level, MatchState, PlayerState } from '../sim/types';
 import { hasPassage } from '../sim/walls';
+import { isWithinThrow } from '../sim/weapons';
 
-export type UseMeaning = 'shout' | 'greet' | 'playIt' | 'throw' | 'gesture';
+export type UseMeaning = 'shout' | 'greet' | 'playIt' | 'throw' | 'slap' | 'itemWaits' | ItemId | 'gesture';
 
 const BRAKING_TICKS = 0.35 * TICK_RATE + 8;
 
@@ -54,7 +59,13 @@ export function meaningOfUse(level: Level, state: MatchState, player: PlayerStat
   const piper = level.helpers.findIndex(({ kind, cell }) => kind === 'farruco' && isNear(level, player, cell, PIPER.reach));
   if (piper >= 0) return state.helpersReadyAt[piper] > state.tick ? 'gesture' : 'playIt';
   if (canScareDogs(level, state, player)) return 'shout';
-  return player.carries ? 'throw' : 'gesture';
+  if (state.tricks === null) return player.carries ? 'throw' : 'gesture';
+  if (player.armed && state.chaser.mode !== 'defeated' && isWithinThrow(player, state.chaser)) return 'throw';
+  const seat = state.players.indexOf(player);
+  if (slapTargetOf(level, state, seat) !== null) return 'slap';
+  if (throwTargetOf(level, state, seat) !== null) return 'throw';
+  if (player.item !== null) return isItemReady(level, state, seat) ? player.item : 'itemWaits';
+  return 'gesture';
 }
 
 export type GroundAhead = 'drop' | 'uphill' | 'leap';

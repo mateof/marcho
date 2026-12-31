@@ -38,7 +38,7 @@ describe('GamepadSetup', () => {
     lean(1, 1);
     lean(0, -1);
     lean(0, 1);
-    for (const button of [3, 5, 11, 3, 4]) tap(button);
+    for (const button of [3, 5, 6, 11, 3, 4]) tap(button);
     expect(setup.action).toBeNull();
     pad.axes[0] = 1;
     pad.hold(3);

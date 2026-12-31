@@ -2,6 +2,7 @@ import { INPUT_RANGE } from '../sim/tuning';
 import type { PlayerInput } from '../sim/types';
 import { type Bindings, commandsFromBindings, inputFromBindings } from './bindings';
 import { commandsFromGamepad, type GamepadSnapshot, inputFromGamepad, type MenuCommand } from './controls';
+import { BUTTONS } from './Pulses';
 
 export interface ConnectedPad extends GamepadSnapshot {
   id: string;
@@ -47,7 +48,7 @@ function controlsInUse(input: PlayerInput, commands: MenuCommand[]): Set<string>
   const inUse = new Set<string>(commands);
   if (Math.abs(input.x) > LEAN_IN_USE) inUse.add(input.x > 0 ? 'lean-right' : 'lean-left');
   if (Math.abs(input.z) > LEAN_IN_USE) inUse.add(input.z > 0 ? 'lean-down' : 'lean-up');
-  for (const action of ['jump', 'act'] as const) if (input[action]) inUse.add(action);
+  for (const action of BUTTONS) if (input[action]) inUse.add(action);
   return inUse;
 }
 

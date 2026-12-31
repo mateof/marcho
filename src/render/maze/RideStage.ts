@@ -3,18 +3,19 @@ import type { Level, SimEvent } from '../../sim/types';
 import type { Particles } from '../effects/Particles';
 import type { Vision } from '../core/Vision';
 import type { Snapshot } from '../WorldView';
-import type { GroundAt } from './ground';
+import { type GroundAt, type LieAt, lieOf } from './ground';
 import { Slides } from './Slides';
 import { Turbos } from './Turbos';
 
 export class RideStage {
   readonly group = new Group();
   isStill = false;
+  readonly lieAt: LieAt = (x, z) => this.slides.footingAt(x, z) ?? lieOf(this.groundAt, x, z);
   private readonly turbos: Turbos;
   private readonly slides: Slides;
   private readonly hasSlides: boolean;
 
-  constructor(level: Level, players: number, material: Material, vision: Vision, particles: Particles, groundAt: GroundAt) {
+  constructor(level: Level, players: number, material: Material, vision: Vision, particles: Particles, private readonly groundAt: GroundAt) {
     this.turbos = new Turbos(level, players, material, vision, particles, groundAt);
     this.slides = new Slides(level, players, material, vision, particles, groundAt);
     this.hasSlides = level.slides.length > 0;

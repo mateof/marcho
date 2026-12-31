@@ -35,6 +35,7 @@ float contact = max(max(shade.x, shade.z), max(shade.y * 0.7, shade.w));
 float corner = 1.0 - smoothstep(0.0, 0.5, length(max(vec2(${(MAZE.corridor / 2).toFixed(2)}) - near * ${(MAZE.cell / 2).toFixed(2)}, 0.0)));
 contact = max(contact, corner * vPosts);
 float level = vPlace.y / ${RELIEF.levelHeight.toFixed(2)};
+float climb = fract(level - 0.02);
 ground *= pow(vec3(0.895, 0.885, 0.935), vec3(clamp(${BRIGHTEST.toFixed(1)} - level, 0.0, 6.0) * hilliness));
 ground = mix(vec3(1.0, 0.97, 0.88), ground, pow(0.7, max(0.0, level)));
 if (vSteep > 0.5) {
@@ -43,7 +44,8 @@ if (vSteep > 0.5) {
   float tread = smoothstep(${RISER_SHARE.toFixed(2)} - soft, ${RISER_SHARE.toFixed(2)} + soft, rise) * (1.0 - smoothstep(1.0 - soft, 1.0, rise));
   vec3 nosing = mix(ground, vec3(1.0, 0.95, 0.82), 0.7);
   vec3 stone = mix(ground, nosing, 1.0 - smoothstep(0.5, 0.85, rise));
-  ground = mix(ground * vec3(0.3, 0.21, 0.3), stone, tread);
+  ground = mix(ground * vec3(0.56, 0.44, 0.52), stone, tread);
+  ground *= mix(vec3(0.6, 0.52, 0.66), vec3(1.1, 1.08, 1.02), climb);
   vec4 kerbs = (1.0 - step(0.13, gaps)) * vWalls;
   ground = mix(ground, vec3(0.8, 0.76, 0.78), max(max(kerbs.x, kerbs.y), max(kerbs.z, kerbs.w)));
 }

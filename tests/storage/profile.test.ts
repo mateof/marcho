@@ -142,4 +142,26 @@ describe('profile', () => {
     expect(new ProfileStore('gl', store).bindingsFor('__proto__')).toEqual({ jump: { kind: 'button', index: 1 } });
     expect(new ProfileStore('gl', store).bindingsFor('another')).toBeNull();
   });
+
+  it('keeps the times with tricks apart, also in Porto Marchar', () => {
+    const store = memoryStore();
+    const first = new ProfileStore('gl', store);
+    first.addTime('normal', 72);
+    expect(first.addTime('normal', 90, 'porto', true)).toBe(true);
+    expect(first.addTime('normal', 95, 'porto', true)).toBe(false);
+    first.addTime('easy', 40, 'redes', true);
+    const second = new ProfileStore('gl', store);
+    expect([second.bestTime('normal'), second.bestTime('normal', 'porto', true)]).toEqual([72, 90]);
+    expect([second.bestTime('easy', 'redes'), second.bestTime('easy', 'redes', true)]).toEqual([null, 40]);
+  });
+
+  it('opens an old profile with items, without slaps and with its times untouched', () => {
+    const { settings, records, trickRecords } = parseProfile(JSON.stringify({ settings: {}, records: { easy: 61 } }), 'gl');
+    expect(settings).toMatchObject({ slaps: false, items: true });
+    expect(records.easy).toBe(61);
+    expect(trickRecords).toEqual({});
+    const odd = parseProfile(JSON.stringify({ settings: { slaps: 'yes', items: 0 }, trickRecords: { porto: { easy: -3 }, nowhere: {} } }), 'gl');
+    expect(odd.settings).toMatchObject({ slaps: false, items: true });
+    expect(odd.trickRecords).toEqual({ porto: { easy: null, normal: null, hard: null } });
+  });
 });

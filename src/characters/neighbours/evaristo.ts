@@ -20,7 +20,7 @@ const TEAL = 0x1f7f86;
 const POSTCARDS = [0x4fc0d8, 0xffc22e, 0xe8604c, 0x6fbf5f];
 
 export const EVARISTO_BONES: readonly BoneSpec[] = [
-  ...BODY_BONES.filter(({ name }) => name !== 'skirt' && name !== 'back'),
+  ...BODY_BONES.filter(({ name }) => name !== 'skirt' && name !== 'back' && name !== 'hat'),
   { name: 'lid', parent: 'held', at: [0.397, 0.12, 0.03] },
   { name: 'parrot', parent: 'head', at: [0, 1.55, -0.03] },
 ];

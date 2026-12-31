@@ -23,7 +23,12 @@ export function sculptPerson(id: PersonId, outfit: Outfit = PEOPLE[id].outfit, d
   const body = BODY_PIECES[outfit.body];
   const sculpt = new Sculpt(detail);
   person.head(sculpt);
-  HEAD_PIECES[outfit.head](sculpt, person.hair);
+  const hat = new Sculpt(detail);
+  HEAD_PIECES[outfit.head](hat, person.hair);
+  hat.data.skins.forEach((weights, index) => {
+    hat.data.skins[index] = weights.map(([bone, weight]) => [bone === 'head' ? 'hat' : bone, weight]);
+  });
+  sculpt.merge(hat);
   body.build(sculpt, person.skin);
   sewMend(sculpt, body.mend);
   for (const side of SIDES) hand(sculpt, side, person.skin);
@@ -79,6 +84,20 @@ export class CharacterModel {
   set isPatched(patched: boolean) {
     this.patched = patched;
     this.setMorph('patched', patched ? 1 : 0);
+  }
+
+  liftHat(lift: number, turn: number): void {
+    const [hat, rest] = [this.bones.get('hat'), this.rest.get('hat')];
+    if (!hat || !rest) throw new Error('This character has no hat to lift');
+    hat.position.set(rest.x, rest.y + lift, rest.z);
+    hat.rotation.set(0, turn, 0);
+  }
+
+  worldOf(name: string): Matrix4 {
+    const bone = this.bones.get(name);
+    if (!bone) throw new Error(`This character has no bone called ${name}`);
+    bone.updateWorldMatrix(true, false);
+    return bone.matrixWorld.clone();
   }
 
   show({ bones, faces, shift, stretch }: Pose): void {

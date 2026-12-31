@@ -1,5 +1,6 @@
 import { clamp } from '../../sim/math';
 import { type Side, SIDES, STEP_X, STEP_Z, neighbour } from '../../sim/maze/grid';
+import { isUnderSlide } from '../../sim/slides';
 import { cellAt, centreX, centreZ } from '../../sim/space';
 import { MAZE, RELIEF } from '../../sim/tuning';
 import type { Level } from '../../sim/types';
@@ -13,6 +14,8 @@ export interface Lie {
   alongZ: number;
 }
 
+export type LieAt = (x: number, z: number) => Lie;
+
 export const SLOPE_FROM = 0.5;
 export const SHORE_FROM = 4.6;
 export const CLIFF = RELIEF.levelHeight * 0.75;
@@ -21,10 +24,6 @@ const HALF = MAZE.cell / 2;
 const INSIDE = HALF * 0.9999;
 
 export const isHilly = ({ heights }: Pick<Level, 'heights'>): boolean => heights.some((height) => height !== 0);
-
-function isUnderSlide({ slides }: Level, cell: number, beyond: number): boolean {
-  return slides.some(({ path }) => path.includes(cell) && path.includes(beyond));
-}
 
 export function heightAtSide(level: Level, cell: number, side: Side): number | null {
   const beyond = neighbour(level.size, cell, side);
@@ -55,23 +54,6 @@ export function groundOf(level: Level): GroundAt {
     const past = Math.max(Math.abs(x), Math.abs(z)) - size * HALF;
     return (total / weights) * RELIEF.levelHeight * clamp(1 - past / SHORE_FROM, 0, 1);
   };
-}
-
-export interface Slope {
-  x: number;
-  z: number;
-  turn: number;
-}
-
-export function slopesOf(level: Level): Slope[] {
-  const { size, heights } = level;
-  return Array.from(heights.keys()).flatMap((cell) =>
-    SIDES.filter((side) => hasPassage(level, cell, side) && !isUnderSlide(level, cell, neighbour(size, cell, side)) && heights[neighbour(size, cell, side)] > heights[cell]).map((side) => ({
-      x: centreX(size, cell) + STEP_X[side] * HALF,
-      z: centreZ(size, cell) + STEP_Z[side] * HALF,
-      turn: Math.atan2(-STEP_X[side], -STEP_Z[side]),
-    })),
-  );
 }
 
 export function lieOf(groundAt: GroundAt, x: number, z: number, reach = 0.6): Lie {

@@ -2,7 +2,7 @@ import { INPUT_RANGE } from '../sim/tuning';
 import type { PlayerInput } from '../sim/types';
 
 export type MenuCommand = 'up' | 'down' | 'left' | 'right' | 'accept' | 'back' | 'pause';
-export type PlayAction = 'up' | 'down' | 'left' | 'right' | 'jump' | 'act';
+export type PlayAction = 'up' | 'down' | 'left' | 'right' | 'jump' | 'act' | 'item';
 
 export const KEY_ACTIONS: Readonly<Record<string, PlayAction>> = {
   ArrowUp: 'up',
@@ -17,6 +17,7 @@ export const KEY_ACTIONS: Readonly<Record<string, PlayAction>> = {
   KeyE: 'act',
   ShiftLeft: 'act',
   ShiftRight: 'act',
+  KeyQ: 'item',
 };
 
 export interface GamepadSnapshot {
@@ -64,7 +65,7 @@ export function inputFromActions(active: ReadonlySet<PlayAction>): PlayerInput {
     ...leaned(side('right', 'left'), side('down', 'up')),
     jump: active.has('jump'),
     act: active.has('act'),
-    item: false,
+    item: active.has('item'),
   };
 }
 
@@ -77,7 +78,7 @@ export function inputFromGamepad(pad: GamepadSnapshot): PlayerInput {
     ...(usesCross ? leaned(crossX, crossZ) : leaned(pad.axes[0] ?? 0, pad.axes[1] ?? 0)),
     jump: pressed(PAD.a) || pressed(PAD.rightShoulder),
     act: pressed(PAD.x) || pressed(PAD.leftShoulder),
-    item: false,
+    item: pressed(PAD.y),
   };
 }
 

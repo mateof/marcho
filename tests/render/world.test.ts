@@ -8,6 +8,7 @@ import { lookOf } from '../../src/render/maps';
 import { Sea } from '../../src/render/maze/Sea';
 import { groundInRace, WorldView } from '../../src/render/WorldView';
 import { centreX, centreZ } from '../../src/sim/space';
+import { NO_TRICKS } from '../../src/sim/tricks';
 import { MATCH, RELIEF } from '../../src/sim/tuning';
 import { MatchRun } from '../../src/game/MatchRun';
 import { generateLevel } from '../../src/sim/maze/generate';
@@ -247,7 +248,7 @@ it('follows whoever falls down a drop without a jerk of the camera, and gives th
   let step = steps.next();
   while (!step.done) step = steps.next();
   const world = step.value;
-  const run = new MatchRun(level, { map: 'redes', difficulty: 'normal', seed: 5, round: 0, rules: { slaps: false, items: false }, seats });
+  const run = new MatchRun(level, { map: 'redes', difficulty: 'normal', seed: 5, round: 0, rules: NO_TRICKS, seats });
   const match = { world, run };
   run.skipOverview();
   while (run.state.tick < 5) play(match, 0.2);

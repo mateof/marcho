@@ -3,7 +3,8 @@ import { columnOf, rowOf, type Side } from '../maze/grid';
 import { crossingCost } from '../maze/routeCost';
 import { nextRandom, type RandomSource } from '../random';
 import { DIFFICULTIES, type Difficulty, type Drop, type Hazard, type Level, type RouteKind, type Stream } from '../types';
-import { type BotSkill, SKILLS } from './skill';
+import { BLINDED, type BotSkill, SKILLS } from './skill';
+import { createTrickMind, type TrickMind } from './tricks';
 import { type BotView, type Briefing, briefingOf, oneWaysFrom } from './view';
 
 export interface Crossing {
@@ -81,6 +82,8 @@ export interface BotMind extends RandomSource {
   shoutAt: number | null;
   advised: { cell: number; points: Side; cellsLeft: number } | null;
   heardAt: number[];
+  tricks: TrickMind;
+  isInked: boolean;
 }
 
 const UNKNOWN = -1;
@@ -90,7 +93,7 @@ const PATCH_CELLS = 3;
 const CHANCE_OF_A_FANCY = 0.5;
 
 export function skillOf(mind: BotMind): BotSkill {
-  return SKILLS[mind.skill];
+  return mind.isInked ? BLINDED[mind.skill] : SKILLS[mind.skill];
 }
 
 function expectedCost(variant: HazardVariantId, skill: Difficulty): number {
@@ -154,6 +157,8 @@ export function createMind(level: Level, skill: Difficulty, seed: number): BotMi
     shoutAt: null,
     advised: null,
     heardAt: [],
+    tricks: createTrickMind(),
+    isInked: false,
   };
   const { recall } = skillOf(mind);
   const dotted = new Set(level.hazards.filter(({ track }) => track.length === 0).map(({ cell }) => cell));

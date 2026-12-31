@@ -10,12 +10,14 @@ import { homesOf, mapsWithSlopes, NEIGHBOUR_GROUPS, VERBS, verbsFor } from '../.
 import type { MapId } from '../../sim/types';
 import { element, icon, ICONS, setText } from '../dom';
 import { STEP_IDS, stepDrawing, type StepId } from '../drawings/steps';
+import { ITEM_IDS } from '../../sim/tricks/types';
+import { FairList } from '../FairList';
 import { padKey } from '../padLabels';
 import { createScrollArea } from '../scrollArea';
 import { createSheet, type Sheet, type TextButton, textButton } from '../sheet';
 import { createTabs, type Tabs } from '../tabs';
 
-type Tab = 'goal' | 'controls' | 'neighbours';
+type Tab = 'goal' | 'controls' | 'fair' | 'neighbours';
 type Row = { label: keyof Messages; keyboard: () => Node[]; gamepad: () => Node[]; touch: () => Node[] };
 
 const STEP_TEXTS: Record<StepId, readonly [title: keyof Messages, text: keyof Messages]> = {
@@ -43,6 +45,8 @@ export class GuideScreen {
   private readonly slopes = element('p', { class: 'homes' });
   private readonly devices = element('div', { class: 'devices' });
   private readonly note = element('p', { class: 'note' });
+  private readonly basketHow = element('p');
+  private readonly fair = new FairList('fair-help-list', 'itemsOption');
   private readonly neighbours: HTMLElement;
   private readonly done: TextButton;
   private device: InputDevice = 'keyboard';
@@ -62,6 +66,7 @@ export class GuideScreen {
         element('ol', { class: 'steps' }, ...this.steps.map(({ id, title, text }) => element('li', { class: 'step', 'data-row': true }, stepDrawing(id), element('div', {}, title, ...(id === 'ground' ? [this.slopes] : []), text)))),
       ),
       controls: createScrollArea('panel', element('div', { class: 'controls-page' }, this.devices, this.note)),
+      fair: createScrollArea('panel', element('div', { class: 'fair-page' }, this.basketHow, this.fair.root)),
       neighbours: createScrollArea('panel', this.neighbours),
     };
     for (const panel of Object.values(panels)) panel.querySelector('.scrolls')?.setAttribute('data-reads', '');
@@ -71,6 +76,7 @@ export class GuideScreen {
     this.done = textButton('primary', onBack);
     this.sheet.body.append(this.tabs.root, ...Object.values(panels));
     this.sheet.foot.append(this.done.root);
+    this.fair.show([...ITEM_IDS, 'slap']);
     this.tabs.open('goal');
   }
 
@@ -85,12 +91,14 @@ export class GuideScreen {
     this.language = language;
     const messages = MESSAGES[language];
     this.sheet.translate(messages.howToPlay, messages.back);
-    this.tabs.translate(messages.howToPlay, { goal: messages.guideGoal, controls: messages.guideControls, neighbours: messages.guideNeighbours });
+    this.tabs.translate(messages.howToPlay, { goal: messages.guideGoal, controls: messages.guideControls, fair: messages.mischief, neighbours: messages.guideNeighbours });
     for (const { id, title, text } of this.steps) {
       const [heading, words] = STEP_TEXTS[id];
       setText(title, messages[heading]);
       setText(text, messages[words]);
     }
+    setText(this.basketHow, messages.basketHow);
+    this.fair.translate(language);
     setText(this.slopes, fill(messages.neighbourHomes, { homes: this.namesOf(mapsWithSlopes()) }));
     setText(this.note, messages.visualNote);
     this.done.say(messages.done);
@@ -108,6 +116,7 @@ export class GuideScreen {
       { label: 'brake', keyboard: () => words('padRelease'), gamepad: () => words('padRelease'), touch: () => words('hold') },
       { label: 'jump', keyboard: () => [key(messages.space)], gamepad: () => pad('jump'), touch: () => words('tap', 'jumpButton') },
       { label: 'use', keyboard: () => [key('E'), key(messages.shiftKey)], gamepad: () => pad('act'), touch: () => words('useButton') },
+      { label: 'useItem', keyboard: () => [key('Q')], gamepad: () => pad('item'), touch: () => words('useButton') },
       { label: 'pause', keyboard: () => [key('Esc'), key('P')], gamepad: () => pad('pause'), touch: () => [icon(ICONS.pause)] },
     ];
     const names: Record<InputDevice, string> = { keyboard: messages.keyboard, gamepad: messages.gamepad, touch: messages.touch };

@@ -34,6 +34,7 @@ const PIECES: Record<PadAction, readonly Piece[]> = {
   right: ['stick-right', 'cross-right'],
   jump: ['a'],
   act: ['x'],
+  item: ['y'],
   pause: ['start'],
   accept: ['a'],
   back: ['b'],

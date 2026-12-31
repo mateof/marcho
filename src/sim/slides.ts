@@ -1,7 +1,7 @@
 import { approach, clamp } from './math';
 import { neighbour, type Side, SIDES, STEP_X, STEP_Z } from './maze/grid';
 import { cellAt, centreX, centreZ, keepInCell } from './space';
-import { burdenOf, grant } from './tricks/effects';
+import { burdenOf, grant, isHelpless } from './tricks/effects';
 import { INPUT_RANGE, MAZE, PLAYER } from './tuning';
 import { meetTurbos } from './turbos';
 import type { Level, MatchState, PlayerInput, PlayerState } from './types';
@@ -93,6 +93,10 @@ export function placeOnSlide(level: Pick<Level, 'size'>, slide: Pick<Slide, 'pat
   };
 }
 
+export function isUnderSlide({ slides }: Pick<Level, 'slides'>, cell: number, beyond: number): boolean {
+  return slides.some(({ path }) => path.includes(cell) && path.includes(beyond));
+}
+
 export const LANES: readonly number[] = [-1, 0, 1];
 
 export function freeLanesAt({ bumps }: Pick<Slide, 'bumps'>, along: number): number[] {
@@ -140,7 +144,7 @@ export function startsSliding(level: Level, state: MatchState, index: number, fr
   const to = cellAt(level.size, player.x, player.z);
   const slide = from === to ? -1 : level.slides.findIndex(({ path }) => path[0] === from && path[1] === to);
   if (slide < 0) return false;
-  if (player.mode !== 'running') {
+  if (player.mode !== 'running' || isHelpless(player)) {
     keepInCell(level.size, player, from);
     return false;
   }
@@ -191,11 +195,12 @@ function hop(state: MatchState, index: number, isPressed: boolean): void {
   }
 }
 
+export function isPassingOver(ride: Pick<Sliding, 'along' | 'lane'>, { along, lane }: Bump): boolean {
+  return Math.abs(along - ride.along) * MAZE.cell < SLIDE.bumpAlong && Math.abs(lane - ride.lane) < SLIDE.bumpAcross;
+}
+
 function meetsBump({ bumps }: Slide, ride: Sliding): boolean {
-  if (hopHeightOf(ride) >= SLIDE.clearHeight) return false;
-  return bumps.some(
-    ({ along, lane }) => Math.abs(along - ride.along) * MAZE.cell < SLIDE.bumpAlong && Math.abs(lane - ride.lane) < SLIDE.bumpAcross,
-  );
+  return hopHeightOf(ride) < SLIDE.clearHeight && bumps.some((bump) => isPassingOver(ride, bump));
 }
 
 function leaveSlide(state: MatchState, index: number, side: Side): void {

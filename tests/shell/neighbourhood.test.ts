@@ -8,6 +8,7 @@ import { HAZARD_VARIANTS } from '../../src/sim/hazards';
 import { createMatch } from '../../src/sim/match';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { centreX, centreZ } from '../../src/sim/space';
+import { bodyAt, trickArena } from '../support/trickArena';
 import type { Hazard, Level, MatchState, PlayerState, SimEvent } from '../../src/sim/types';
 
 const base = generateLevel('normal', 3);
@@ -55,6 +56,26 @@ describe('what the use button means', () => {
     expect(meaningOfUse({ ...dogs.level, chaser: 'xabaril' } as Level, dogs.state, dogs.player)).toBe('throw');
     dogs.state.chaser.x += 1;
     expect(meaningOfUse(dogs.level, dogs.state, dogs.player)).toBe('throw');
+  });
+
+  it('names what will really happen when there are tricks: the chaser at hand, then a slap, then the item', () => {
+    const { level, state, placeAt } = trickArena(2);
+    const [player] = state.players;
+    const meaning = (): string => meaningOfUse(level, state, player);
+    Object.assign(player, { carries: 'chestnut', armed: true, facingX: 1, facingZ: 0 });
+    state.chaser.mode = 'defeated';
+    placeAt(1, 9);
+    expect(meaning()).toBe('gesture');
+    player.item = 'vieira';
+    expect(meaning()).toBe('vieira');
+    placeAt(1, 4, 1);
+    expect(meaning()).toBe('slap');
+    Object.assign(state.chaser, { mode: 'chasing', x: player.x + 3, z: player.z });
+    expect(meaning()).toBe('throw');
+    state.chaser.mode = 'defeated';
+    placeAt(1, 9);
+    state.tricks!.bodies = [{ ...bodyAt(0, 0), trick: 'vieira', by: 0 }];
+    expect(meaning()).toBe('itemWaits');
   });
 
   it('throws what is in the hand', () => {
