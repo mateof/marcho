@@ -2,17 +2,18 @@ import { type HazardVariantId, HAZARD_VARIANTS, VARIANT_IDS } from '../../src/si
 import { generateLevel } from '../../src/sim/maze/generate';
 import { spreadOf } from '../../src/sim/maze/placeHazards';
 import { TICK_RATE } from '../../src/sim/tuning';
-import { DIFFICULTIES, type Difficulty, type RouteKind } from '../../src/sim/types';
+import { DIFFICULTIES, type Difficulty, type Level, type RouteKind } from '../../src/sim/types';
 import { measureCrossing } from './crossings';
 import { cheapestSide, problemsOf } from './levels';
 import { runRace } from './race';
+import { ROUND_CYCLE, roundOf } from './rounds';
 import { walkRoute } from './routes';
 
 const [, , seedsWanted = '10000', wanted = 'normal'] = process.argv;
 const difficulty = wanted as Difficulty;
 const SEEDS = Number(seedsWanted);
 const RACES = 120;
-const WALKED_LEVELS = 80;
+const WALKED_LEVELS = 180;
 const KINDS: readonly RouteKind[] = ['short', 'middle', 'long'];
 
 function mean(values: readonly number[]): number {
@@ -33,7 +34,7 @@ function studyLevels(): void {
   let broken = 0;
   const started = process.cpuUsage().user;
   for (let seed = 1; seed <= SEEDS; seed++) {
-    const level = generateLevel(difficulty, seed);
+    const level = generateLevel(difficulty, seed, roundOf(seed));
     const problems = problemsOf(level);
     if (problems.length > 0) {
       broken += 1;
@@ -55,34 +56,46 @@ function studyLevels(): void {
 }
 
 function walkRoutes(): void {
-  const levels = Array.from({ length: WALKED_LEVELS }, (_, index) => generateLevel(difficulty, index + 1));
-  const rows = DIFFICULTIES.map((skill) => {
-    const times = KINDS.map((kind) =>
+  const rounds = Array.from({ length: ROUND_CYCLE }, (_, round) =>
+    Array.from({ length: WALKED_LEVELS / ROUND_CYCLE }, (_, index) => generateLevel(difficulty, index * ROUND_CYCLE + round + 1, round)),
+  );
+  const timesOf = (levels: readonly Level[], skill: Difficulty): number[] =>
+    KINDS.map((kind) =>
       mean(
-        levels.flatMap((level, seat) =>
+        levels.flatMap((level) =>
           level.exits.flatMap((route, exit) =>
-            route.kind === kind ? [walkRoute(level, { exit, skill, withChaser: true, seat }) / TICK_RATE] : [],
+            route.kind === kind ? [walkRoute(level, { exit, skill, withChaser: true, seat: level.seed }) / TICK_RATE] : [],
           ),
         ),
       ),
     );
+  const rows = DIFFICULTIES.map((skill) => {
+    const times = timesOf(rounds.flat(), skill);
     const seconds = Object.fromEntries(KINDS.map((kind, index) => [kind, times[index].toFixed(1)]));
     return { player: skill, ...seconds, 'spread %': (spreadOf(times) * 100).toFixed(1) };
   });
   console.log('seconds to walk each route knowing the way');
   console.table(rows);
+  console.log('the same for an average player, by round');
+  console.table(
+    rounds.map((levels, round) => {
+      const times = timesOf(levels, 'normal');
+      const seconds = Object.fromEntries(KINDS.map((kind, index) => [kind, times[index].toFixed(1)]));
+      return { round, cast: levels[0].cast.join(' '), ...seconds, 'spread %': (spreadOf(times) * 100).toFixed(1) };
+    }),
+  );
 }
 
 function raceRivals(): void {
   const times: number[] = [];
-  const totals = { stuns: 0, knots: 0, centres: 0, defeats: 0 };
+  const totals = { stuns: 0, shoves: 0, caught: 0, bites: 0, knots: 0, centres: 0, defeats: 0 };
   const exits: Record<RouteKind, number> = { short: 0, middle: 0, long: 0 };
   const changes: number[] = [];
   let unfinished = 0;
   for (let seed = 1; seed <= RACES; seed++) {
-    const level = generateLevel(difficulty, seed);
+    const level = generateLevel(difficulty, seed, roundOf(seed));
     const { state, changesOfMind, ...counts } = runRace(level, [difficulty]);
-    for (const key of ['stuns', 'knots', 'centres', 'defeats'] as const) totals[key] += counts[key];
+    for (const key of ['stuns', 'shoves', 'caught', 'bites', 'knots', 'centres', 'defeats'] as const) totals[key] += counts[key];
     changes.push(...changesOfMind);
     const [{ finishedAt, exit }] = state.players;
     if (finishedAt === null || exit === null) {

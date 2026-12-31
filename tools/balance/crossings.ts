@@ -22,9 +22,9 @@ function runCorridor(variant: HazardVariantId | null, offset: number, skill: Dif
   while (!state.over && state.tick < MATCH.limitTicks) {
     stepMatch(level, state, [decide(mind, observe(level, state, 0))]);
     for (const event of state.events) {
-      if (event.type !== 'stun' && event.type !== 'reel') continue;
+      if (event.type !== 'stun' && event.type !== 'reel' && event.type !== 'shove') continue;
       fails += 1;
-      lost += event.type === 'stun' ? PENALTY.stunTicks : KNOT_COST;
+      lost += event.type !== 'reel' ? PENALTY.stunTicks : KNOT_COST;
     }
   }
   return { ticks: state.tick, lost, fails };

@@ -1,4 +1,4 @@
-import type { Difficulty } from './types';
+import type { ChaserKind, Difficulty } from './types';
 
 export const TICK_RATE = 60;
 
@@ -28,6 +28,48 @@ export const PENALTY = {
   pushSpeed: 0.134,
 };
 
+export const BOOST = {
+  hastePace: 1.2,
+  hasteTicks: 90,
+  greetTicks: 132,
+  greetLimit: 0.7,
+  loafEvery: 900,
+};
+
+export const CONVOY = {
+  contact: 0.8,
+  carryGap: 0.7,
+  mostRideCells: 6,
+  junctionRoom: 0.5,
+  truceBehind: 10.7,
+  truceLinger: 60,
+};
+
+export const PIPER = {
+  reach: 2.8,
+  radius: 10,
+  truceTicks: 240,
+  restTicks: 1200,
+  danceTicks: 24,
+};
+
+export const ADVICE = {
+  cells: 2,
+  misleads: 0.75,
+};
+
+export const DOGS = {
+  pace: 0.96,
+  packSize: 2,
+  bittenPace: 0.55,
+  bittenTicks: 150,
+  shoutsToFree: 3,
+  shoutReach: 2.35,
+  shoutTicks: 24,
+  shoutWait: 60,
+  sitTicks: 120,
+};
+
 export const CHASER = {
   radius: 0.45,
   zoneReach: 4,
@@ -38,7 +80,10 @@ export const CHASER = {
   returnTicks: 900,
 };
 
-export const CHASER_COSTS: Record<Difficulty, number> = { easy: 160, normal: 130, hard: 45 };
+export const CHASER_COSTS: Record<ChaserKind, Record<Difficulty, number>> = {
+  xabaril: { easy: 120, normal: 90, hard: 45 },
+  cans: { easy: 75, normal: 75, hard: 40 },
+};
 
 export const WEAPON = {
   reach: 8.5,

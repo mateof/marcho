@@ -37,5 +37,20 @@ export const spikes = {
         hard: { delay: 0, fails: 0.01 },
       },
     },
+    bakerPeel: {
+      period: 144,
+      activeTicks: 60,
+      warnTicks: 36,
+      jumpable: true,
+      givesLoaf: true,
+      difficulties: ['easy', 'normal', 'hard'],
+      routes: ['long', 'middle', 'short'],
+      penalty: always({ type: 'stun', ticks: PENALTY.stunTicks, pushSpeed: 0 }),
+      costs: {
+        easy: { delay: 1, fails: 0.23 },
+        normal: { delay: 1, fails: 0.13 },
+        hard: { delay: 0, fails: 0.01 },
+      },
+    },
   },
 } satisfies Mechanic;

@@ -36,5 +36,23 @@ export const laser = {
         hard: { delay: 20, fails: 0.04 },
       },
     },
+    rope: {
+      period: 180,
+      activeTicks: 30,
+      warnTicks: 54,
+      jumpable: true,
+      pulses: [
+        [0, 30],
+        [54, 30],
+      ],
+      difficulties: ['easy', 'normal', 'hard'],
+      routes: ['middle', 'short'],
+      penalty: always({ type: 'reel', to: 'knot' }),
+      costs: {
+        easy: { delay: 0, fails: 0.37 },
+        normal: { delay: 0, fails: 0.16 },
+        hard: { delay: 0, fails: 0.02 },
+      },
+    },
   },
 } satisfies Mechanic;

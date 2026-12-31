@@ -1,7 +1,8 @@
+import { chaserOf, kindOf, LOOKS } from '../cast';
 import { HAZARD_VARIANTS, type HazardVariantId, mechanicOf, sideCellsOf, VARIANT_IDS } from '../hazards';
 import { nextRandom, type RandomSource } from '../random';
 import { CHASER_COSTS, MAZE } from '../tuning';
-import { DIFFICULTIES, type Difficulty, type Hazard, type RouteKind, type Territory } from '../types';
+import { DIFFICULTIES, type Difficulty, type Hazard, type HazardKind, type NeighbourKind, type RouteKind, type Territory } from '../types';
 import { distancesFrom, pathTo } from './distances';
 import { hazardSteps, type Route, shuffled } from './exits';
 import { centreCell, corridorAxis, type Grid } from './grid';
@@ -15,8 +16,20 @@ const MOST_DETOURS = 6;
 const OVERSHOOT = 1.15;
 const CARE = 0.75;
 const SAFE_GAP = MAZE.cell / 2;
+export const CONTRARY_CELLS = 3;
 
 export const FEWEST_HAZARDS: Record<RouteKind, number> = { short: 4, middle: 3, long: 2 };
+
+function cellsInLine(size: number, from: number, axis: Hazard['axis'], to: number): number {
+  const cells = Math.abs(axis === 'x' ? to - from : (to - from) / size);
+  const isAligned = axis === 'x' ? Math.floor(from / size) === Math.floor(to / size) : Number.isInteger(cells);
+  return isAligned ? cells : Infinity;
+}
+
+function areContrary(one: HazardVariantId, other: HazardVariantId): boolean {
+  const [a, b] = [mechanicOf(one).demands, mechanicOf(other).demands];
+  return a !== undefined && b !== undefined && a !== b;
+}
 
 export type RouteCosts = Record<Difficulty, number>;
 
@@ -47,6 +60,7 @@ export function placeHazards(
   routes: readonly Route[],
   territory: Territory,
   difficulty: Difficulty,
+  cast: readonly NeighbourKind[],
   random: RandomSource,
 ): PlacedHazards | null {
   const fromCentre = distancesFrom(grid, [centreCell(grid.size)]).steps;
@@ -59,6 +73,7 @@ export function placeHazards(
     difficulty,
     hazards: [],
     surroundings: [],
+    chaser: chaserOf(cast),
     zone: territory.cells,
     zoneSteps: brave.path.filter((cell) => zone.has(cell)).length,
   };
@@ -66,7 +81,13 @@ export function placeHazards(
     zone.has(cell) || (visits.get(cell) ?? 0) > 1 || maze.hazards.some((hazard) => hazard.cell === cell);
   const countOn = ({ path }: Route): number => maze.hazards.filter(({ cell }) => path.includes(cell)).length;
 
-  const add = (route: Route, path: readonly number[], budget: number): boolean => {
+  const playable = VARIANT_IDS.filter(
+    (id) =>
+      HAZARD_VARIANTS[id].difficulties.includes(difficulty) && !HAZARD_VARIANTS[id].roams && cast.includes(kindOf(id)),
+  );
+  const isPlaced = (kind: HazardKind): boolean => maze.hazards.some((hazard) => hazard.kind === kind);
+
+  const add = (route: Route, path: readonly number[], budget: number, wanted: HazardKind | null = null): boolean => {
     const already = maze.hazards.flatMap(({ cell, variant }) => {
       const step = path.indexOf(cell);
       return step >= 0 ? [{ step, variant }] : [];
@@ -76,16 +97,23 @@ export function placeHazards(
       for (let away = 1; away <= sideCellsOf(variant); away++) {
         if (corridorAxis(grid, path[step - away]) !== axis || corridorAxis(grid, path[step + away]) !== axis) return false;
       }
-      return already.every((other) => {
+      const hasRoom = maze.hazards.every((other) => {
+        const cells = other.axis === axis ? cellsInLine(grid.size, path[step], axis!, other.cell) : Infinity;
+        return cells * MAZE.cell - mechanicOf(other.variant).reach - mechanicOf(variant).reach >= SAFE_GAP;
+      });
+      return hasRoom && already.every((other) => {
         const cells = Math.abs(other.step - step);
         const isRepeated = cells === 2 && HAZARD_VARIANTS[other.variant].mechanic === HAZARD_VARIANTS[variant].mechanic;
         const gap = cells * MAZE.cell - mechanicOf(other.variant).reach - mechanicOf(variant).reach;
-        return cells >= 2 && !isRepeated && gap >= SAFE_GAP;
+        const isContrary = cells <= CONTRARY_CELLS && areContrary(variant, other.variant);
+        return cells >= 2 && !isRepeated && !isContrary && gap >= SAFE_GAP;
       });
     };
-    const suited = VARIANT_IDS.filter(
-      (id) => HAZARD_VARIANTS[id].difficulties.includes(difficulty) && HAZARD_VARIANTS[id].routes.includes(route.kind),
-    );
+    const suited = playable.filter((id) => {
+      const kind = kindOf(id);
+      const isAllowed = wanted === null ? !(mechanicOf(id).isGreeter && isPlaced(kind)) : kind === wanted;
+      return isAllowed && HAZARD_VARIANTS[id].routes.includes(route.kind);
+    });
     const steps = hazardSteps(grid, path).filter((step) => !isTaken(path[step]));
     for (const step of shuffled(steps, random)) {
       const cell = path[step];
@@ -104,22 +132,27 @@ export function placeHazards(
       if (!first) continue;
       const variant = nextRandom(random) < CARE && suits(second) > suits(first) ? second : first;
       const offset = Math.floor(nextRandom(random) * HAZARD_VARIANTS[variant].period);
-      maze.hazards.push({ cell, axis, variant, offset });
+      const kind = kindOf(variant);
+      const look = Math.floor(nextRandom(random) * (LOOKS[kind] ?? 1));
+      maze.hazards.push({ cell, axis, variant, offset, kind, look, track: [] });
       maze.surroundings.push(surroundings);
       return true;
     }
     return false;
   };
 
+  for (const kind of shuffled([...new Set(playable.map(kindOf))], random)) {
+    if (!shuffled(routes, random).some((route) => add(route, route.path, Infinity, kind))) return null;
+  }
   for (const route of routes) {
-    for (let i = 0; i < FEWEST_HAZARDS[route.kind]; i++) if (!add(route, route.path, Infinity)) return null;
+    while (countOn(route) < FEWEST_HAZARDS[route.kind]) if (!add(route, route.path, Infinity)) return null;
   }
   const directCosts = (): number[] =>
     routes.map(({ path }) =>
       maze.hazards.reduce(
         (sum, { cell, variant }, index) =>
           path.includes(cell) ? sum + crossingCost(variant, difficulty, 'normal', maze.surroundings[index]) : sum,
-        (path.length - 1) * TICKS_PER_CELL + (path === brave.path ? CHASER_COSTS.normal : 0),
+        (path.length - 1) * TICKS_PER_CELL + (path === brave.path ? CHASER_COSTS[maze.chaser].normal : 0),
       ),
     );
   const evenOut = (costs: readonly number[], pathOf: (route: Route) => readonly number[]): boolean => {

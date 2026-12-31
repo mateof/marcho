@@ -7,6 +7,7 @@ import { generateLevel } from '../../../src/sim/maze/generate';
 import { centreX, centreZ } from '../../../src/sim/space';
 import { MAZE } from '../../../src/sim/tuning';
 import type { Difficulty, Level } from '../../../src/sim/types';
+import { roundOf } from '../../../tools/balance/rounds';
 
 const SEEDS = 12;
 const MARGIN = MAZE.cell * 2;
@@ -17,7 +18,9 @@ function withCellsChanged(level: Level, isHidden: (cell: number) => boolean): Le
     open: level.open.map((sides, cell) => (isHidden(cell) ? sides ^ 0b1111 : sides)),
     passages: level.passages.map((sides, cell) => (isHidden(cell) ? sides ^ 0b1111 : sides)),
     hazards: level.hazards.map((hazard) =>
-      isHidden(hazard.cell) ? { ...hazard, variant: hazard.variant === 'gate' ? 'spikes' : 'gate', offset: 0 } : hazard,
+      isHidden(hazard.cell) && hazard.track.length === 0
+        ? { ...hazard, variant: hazard.variant === 'gate' ? 'spikes' : 'gate', kind: 'centola', offset: 0 }
+        : hazard,
     ),
     weapons: level.weapons.map((cell) => (isHidden(cell) ? level.territory.den : cell)),
   };
@@ -29,7 +32,7 @@ it.each(['easy', 'normal', 'hard'] as const)(
     let compared = 0;
     let changedCells = 0;
     for (let seed = 1; seed <= SEEDS; seed++) {
-      const level = generateLevel(difficulty, seed);
+      const level = generateLevel(difficulty, seed, roundOf(seed));
       const state = createMatch(level, { players: 1 });
       skipOverview(state);
       const mind = createBot(level, difficulty, 0);

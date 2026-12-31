@@ -1,6 +1,6 @@
 import { HAZARD_VARIANTS, type HazardVariantId, penaltyOf } from '../hazards';
 import { CHASER_COSTS, MAZE, PENALTY, PLAYER } from '../tuning';
-import type { Difficulty, Hazard } from '../types';
+import type { ChaserKind, Difficulty, Hazard } from '../types';
 import { type CheapestPaths, cheapestInGrid } from './cheapest';
 import { centreCell, type Grid, isJunction, neighbour, type Side } from './grid';
 
@@ -22,6 +22,7 @@ export function crossingCost(
   const { delay, fails } = HAZARD_VARIANTS[variant].costs[skill];
   const penalty = penaltyOf(variant, difficulty);
   if (penalty.type === 'stun') return delay + fails * penalty.ticks;
+  if (penalty.type !== 'reel') return delay;
   if (penalty.to === 'knot') return delay + fails * (PENALTY.knotTicks + toKnot * TICKS_PER_CELL);
   return delay + fails * (PENALTY.centreTicks + toCentre * TICKS_PER_CELL);
 }
@@ -53,14 +54,15 @@ export interface CostlyMaze {
   difficulty: Difficulty;
   hazards: readonly Hazard[];
   surroundings: readonly Surroundings[];
+  chaser: ChaserKind;
   zone: readonly number[];
   zoneSteps: number;
 }
 
 export function cheapestRoutes(maze: CostlyMaze, skill: Difficulty): CheapestPaths {
-  const { grid, difficulty, hazards, surroundings, zone, zoneSteps } = maze;
+  const { grid, difficulty, hazards, surroundings, chaser, zone, zoneSteps } = maze;
   const extra = new Float64Array(grid.size * grid.size);
-  for (const cell of zone) extra[cell] = CHASER_COSTS[skill] / zoneSteps;
+  for (const cell of zone) extra[cell] = CHASER_COSTS[chaser][skill] / zoneSteps;
   hazards.forEach(({ cell, variant }, index) => {
     extra[cell] += crossingCost(variant, difficulty, skill, surroundings[index]);
   });

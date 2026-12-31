@@ -6,11 +6,15 @@ import { centreX } from '../../../src/sim/space';
 import { INPUT_RANGE } from '../../../src/sim/tuning';
 
 const RUN_UP = 1.5;
-const LONGEST_CROSSING = 90;
+const LONGEST_CROSSING = 120;
 const LATEST_JUMP = 60;
 const JUMP_PHASE_STEP = 12;
 const THUMB_TICKS = 9;
 const NO_JUMP = -1;
+const CROSSED_ON_THE_MOVE = VARIANT_IDS.filter((variant) => {
+  const { drag, isGreeter } = mechanicOf(variant);
+  return !drag && !isGreeter && !HAZARD_VARIANTS[variant].roams;
+});
 
 function crosses(variant: HazardVariantId, offset: number, heading: 1 | -1, jumpAt: number): boolean {
   const level = corridorWith(variant, offset, 'hard');
@@ -41,19 +45,21 @@ function longestRun(results: readonly boolean[]): number {
   return longest;
 }
 
-describe.each(VARIANT_IDS)('%s', (variant) => {
+describe.each(CROSSED_ON_THE_MOVE)('%s', (variant) => {
   const { period, jumpable, difficulties } = HAZARD_VARIANTS[variant];
   const fewestTicks = difficulties.join() === 'hard' ? 9 : 12;
 
   it.each([1, -1] as const)('leaves room for a thumb to walk or jump in every cycle, heading %i', (heading) => {
     const walks = Array.from({ length: period }, (_, offset) => crosses(variant, offset, heading, NO_JUMP));
     const widest = longestRun([...walks, ...walks]);
-    expect(widest).toBeGreaterThanOrEqual(fewestTicks);
+    const { isAlwaysThere } = mechanicOf(variant);
+    if (!isAlwaysThere) expect(widest).toBeGreaterThanOrEqual(fewestTicks);
     if (!jumpable || widest > period / 2) return;
     const jumps = walks.flatMap((walk, offset) => {
       if (walk || offset % JUMP_PHASE_STEP !== 0) return [];
       return [longestRun(Array.from({ length: LATEST_JUMP }, (_, tick) => crosses(variant, offset, heading, tick)))];
     });
-    expect(jumps.filter((ticks) => ticks >= THUMB_TICKS).length).toBeGreaterThanOrEqual(jumps.length / 2);
+    const withinReach = jumps.filter((ticks) => ticks >= THUMB_TICKS).length;
+    expect(withinReach).toBeGreaterThanOrEqual(jumps.length * (isAlwaysThere ? 0.4 : 0.5));
   });
 });

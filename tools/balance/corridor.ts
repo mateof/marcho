@@ -1,4 +1,5 @@
 import { centreCell, EAST, type Grid, isPlaza, link, SIDES, neighbour } from '../../src/sim/maze/grid';
+import { kindOf } from '../../src/sim/cast';
 import type { HazardVariantId } from '../../src/sim/hazards';
 import type { Difficulty, Hazard, Level } from '../../src/sim/types';
 
@@ -18,7 +19,7 @@ export function corridorWith(variant: HazardVariantId | null, offset: number, di
     path.push(isPlaza(SIZE, neighbour(SIZE, cell, EAST)) ? neighbour(SIZE, cell, EAST) : link(grid, cell, EAST));
   }
   const cell = path[HAZARD_STEPS];
-  const hazards: Hazard[] = variant ? [{ cell, axis: 'x', variant, offset }] : [];
+  const hazards: Hazard[] = variant ? [{ cell, axis: 'x', variant, offset, kind: kindOf(variant), look: 0, track: [] }] : [];
   const passages = grid.open.slice();
   const last = path[path.length - 1];
   passages[last] |= 1 << EAST;
@@ -46,5 +47,10 @@ export function corridorWith(variant: HazardVariantId | null, offset: number, di
     territory: { den: 0, cells: [0] },
     weapons: [],
     lookouts: [],
+    round: 0,
+    cast: [],
+    chaser: 'xabaril',
+    helpers: [],
+    advice: [],
   };
 }

@@ -1,12 +1,27 @@
+import { HAZARD_VARIANTS } from '../hazards';
 import { cellAt, centreX, centreZ } from '../space';
 import { LOOKOUT, MAZE, RULES } from '../tuning';
-import type { ChaserMode, Exit, Hazard, Level, MatchState, PlayerState } from '../types';
+import type { Side } from '../maze/grid';
+import type { ChaserKind, ChaserMode, Exit, Hazard, Level, MatchState, PlayerState } from '../types';
 
 export interface SeenCell {
   cell: number;
   passages: number;
   hazard: Hazard | null;
   hasWeapon: boolean;
+  calmUntil: number;
+}
+
+export interface SeenMover {
+  x: number;
+  z: number;
+  facingX: number;
+  facingZ: number;
+}
+
+export interface HeardAdvice {
+  cell: number;
+  points: Side;
 }
 
 export interface SeenChaser {
@@ -20,8 +35,11 @@ export interface BotView {
   cell: number;
   self: Pick<
     PlayerState,
-    'x' | 'z' | 'vx' | 'vz' | 'facingX' | 'facingZ' | 'mode' | 'shieldTicks' | 'airTicks' | 'armed' | 'place'
+    'x' | 'z' | 'vx' | 'vz' | 'facingX' | 'facingZ' | 'mode' | 'shieldTicks' | 'airTicks' | 'armed' | 'place' | 'heldBy' | 'bittenTicks' | 'shouts'
   >;
+  greetedCells: number[];
+  movers: SeenMover[];
+  advice: HeardAdvice | null;
   look: () => SeenCell[];
   chaser: SeenChaser | null;
 }
@@ -30,6 +48,7 @@ export interface Briefing {
   size: number;
   exits: Pick<Exit, 'cell' | 'side' | 'kind'>[];
   zone: number[];
+  chaser: ChaserKind;
 }
 
 export function briefingOf(level: Level): Briefing {
@@ -37,6 +56,7 @@ export function briefingOf(level: Level): Briefing {
     size: level.size,
     exits: level.exits.map(({ cell, side, kind }) => ({ cell, side, kind })),
     zone: [...level.territory.cells],
+    chaser: level.chaser,
   };
 }
 
@@ -63,19 +83,41 @@ function cellsInSight(level: Level, player: PlayerState): number[] {
   return cells;
 }
 
+function hazardOn(level: Level, state: MatchState, cell: number): Pick<SeenCell, 'hazard' | 'calmUntil'> {
+  const index = level.hazardsNear[cell].find((hazard) => level.hazards[hazard].cell === cell);
+  if (index === undefined) return { hazard: null, calmUntil: 0 };
+  const hazard = level.hazards[index];
+  const { delay, calmUntil } = state.hazardClocks[index];
+  return { hazard: delay === 0 ? hazard : { ...hazard, offset: hazard.offset - delay }, calmUntil };
+}
+
+function heardBy(level: Level, { adviceHeard }: PlayerState): HeardAdvice | null {
+  if (adviceHeard === null) return null;
+  const { helper, points } = level.advice[adviceHeard];
+  return { cell: level.helpers[helper].cell, points };
+}
+
 export function observe(level: Level, state: MatchState, index: number): BotView {
   const player = state.players[index];
-  const { x, z, vx, vz, facingX, facingZ, mode, shieldTicks, airTicks, armed, place } = player;
+  const { x, z, vx, vz, facingX, facingZ, mode, shieldTicks, airTicks, armed, place, heldBy, bittenTicks, shouts } = player;
   const { chaser } = state;
   return {
     tick: state.tick,
     cell: cellAt(level.size, x, z),
-    self: { x, z, vx, vz, facingX, facingZ, mode, shieldTicks, airTicks, armed, place },
+    self: { x, z, vx, vz, facingX, facingZ, mode, shieldTicks, airTicks, armed, place, heldBy, bittenTicks, shouts },
+    greetedCells: player.greeted.map((hazard) => level.hazards[hazard].cell),
+    movers: state.movers.filter(
+      ({ hazard, isActive, x: moverX, z: moverZ }) =>
+        isActive &&
+        HAZARD_VARIANTS[level.hazards[hazard].variant].roams !== undefined &&
+        isInSight(level, player, moverX, moverZ),
+    ),
+    advice: heardBy(level, player),
     look: () =>
       cellsInSight(level, player).map((cell) => ({
         cell,
         passages: level.passages[cell],
-        hazard: level.hazards[level.hazardsNear[cell].find((hazard) => level.hazards[hazard].cell === cell) ?? -1] ?? null,
+        ...hazardOn(level, state, cell),
         hasWeapon: level.weapons.some((weapon, order) => weapon === cell && state.weapons[order].readyAt <= state.tick),
       })),
     chaser:

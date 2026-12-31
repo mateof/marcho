@@ -1,9 +1,11 @@
-import { hazardTouches, isHazardActive, mechanicOf, penaltyOf } from './hazards';
+import { hazardTick, isHazardActive, isHazardCalm, mechanicOf } from './hazards';
 import { approach, clamp, lengthOf } from './math';
 import { centreCell, EAST, isJunction, isPlaza, neighbour, NORTH, SOUTH, WEST } from './maze/grid';
 import { cellAt, centreX, centreZ } from './space';
+import { meetHazards, paceOf } from './neighbours';
 import { INPUT_RANGE, LOOKOUT, MAZE, PENALTY, PLAYER } from './tuning';
-import type { Hazard, Level, MatchState, PlayerInput, PlayerState } from './types';
+import { isExposed, placeInHazard, punish, release } from './setbacks';
+import type { Level, MatchState, PlayerInput, PlayerState } from './types';
 import { hasPassage, keepInsideWalls } from './walls';
 
 const SNUG = MAZE.corridor / 2 - PLAYER.radius - 0.05;
@@ -48,16 +50,29 @@ export function createPlayer(size: number, place: number): PlayerState {
     reelFromZ: z,
     exit: null,
     finishedAt: null,
+    heldBy: null,
+    greeted: [],
+    hasteTicks: 0,
+    sinkTicks: 0,
+    bittenTicks: 0,
+    shouts: 0,
+    isPatched: false,
+    carries: null,
+    holdToX: x,
+    holdToZ: z,
+    greetTicks: 0,
+    greetSide: 0,
+    danceTicks: 0,
+    shoutTicks: 0,
+    loafReadyAt: 0,
+    rideCells: 0,
+    adviceHeard: null,
   };
 }
 
 export function heightOf(airTicks: number): number {
   const share = airTicks / PLAYER.jumpTicks;
   return PLAYER.jumpHeight * 4 * share * (1 - share);
-}
-
-export function isExposed(player: PlayerState): boolean {
-  return player.mode === 'running' && player.shieldTicks === 0;
 }
 
 function steer(level: Level, x: number, z: number, wantX: number, wantZ: number): { x: number; z: number } {
@@ -88,58 +103,6 @@ function steer(level: Level, x: number, z: number, wantX: number, wantZ: number)
     }
   }
   return alongX ? { x: major, z: correction } : { x: correction, z: major };
-}
-
-function placeInHazard(level: Level, hazard: Hazard, x: number, z: number): { along: number; across: number } {
-  const offsetX = x - centreX(level.size, hazard.cell);
-  const offsetZ = z - centreZ(level.size, hazard.cell);
-  return hazard.axis === 'x' ? { along: offsetX, across: offsetZ } : { along: offsetZ, across: offsetX };
-}
-
-function stun(state: MatchState, index: number, hazard: number, ticks: number): void {
-  const player = state.players[index];
-  player.mode = 'stunned';
-  player.modeTicks = ticks;
-  player.airTicks = 0;
-  player.vx = 0;
-  player.vz = 0;
-  state.events.push({ type: 'stun', player: index, hazard });
-}
-
-function pathBackWithoutLoops(thread: readonly number[]): number[] {
-  const path: number[] = [];
-  for (let i = thread.length - 1; i >= 0; i = thread.indexOf(thread[i]) - 1) path.push(thread[i]);
-  return path;
-}
-
-export function reel(level: Level, state: MatchState, index: number, to: 'knot' | 'centre', hazard: number | null): void {
-  const player = state.players[index];
-  player.mode = 'reeled';
-  player.reelTicks = to === 'knot' ? PENALTY.knotTicks : PENALTY.centreTicks;
-  player.modeTicks = player.reelTicks;
-  player.airTicks = 0;
-  player.vx = 0;
-  player.vz = 0;
-  player.reelFromX = player.x;
-  player.reelFromZ = player.z;
-  const laid = to === 'knot' ? player.thread.slice(player.thread.lastIndexOf(player.knot)) : player.thread;
-  player.reelPath = pathBackWithoutLoops(laid);
-  if (to === 'centre') player.knot = centreCell(level.size);
-  state.events.push({ type: 'reel', player: index, to, hazard });
-}
-
-function punish(level: Level, state: MatchState, index: number, hazardIndex: number, along: number): void {
-  const player = state.players[index];
-  const { axis, variant } = level.hazards[hazardIndex];
-  const penalty = penaltyOf(variant, level.difficulty);
-  if (penalty.type === 'reel') {
-    reel(level, state, index, penalty.to, hazardIndex);
-    return;
-  }
-  stun(state, index, hazardIndex, penalty.ticks);
-  const away = along < 0 ? -penalty.pushSpeed : penalty.pushSpeed;
-  if (axis === 'x') player.vx = away;
-  else player.vz = away;
 }
 
 function reelPoint(level: Level, player: PlayerState, step: number): { x: number; z: number } {
@@ -179,7 +142,7 @@ function moveBody(level: Level, state: MatchState, index: number): void {
   for (const hazardIndex of level.hazardsNear[from]) {
     const hazard = level.hazards[hazardIndex];
     const { isSolid, reach } = mechanicOf(hazard.variant);
-    if (!isSolid || !isHazardActive(hazard, state.tick)) continue;
+    if (!isSolid || isHazardCalm(state, hazardIndex) || !isHazardActive(hazard, hazardTick(state, hazardIndex))) continue;
     const { along } = placeInHazard(level, hazard, player.x, player.z);
     if (Math.abs(along) >= reach) continue;
     const before = placeInHazard(level, hazard, beforeX, beforeZ).along;
@@ -196,19 +159,6 @@ function leaveThread(level: Level, player: PlayerState): void {
   if (cell === player.thread[player.thread.length - 1]) return;
   player.thread.push(cell);
   if (isJunction(level, cell)) player.knot = cell;
-}
-
-function sufferHazards(level: Level, state: MatchState, index: number): void {
-  const player = state.players[index];
-  const cell = cellAt(level.size, player.x, player.z);
-  for (const hazardIndex of level.hazardsNear[cell]) {
-    if (!isExposed(player)) return;
-    const hazard = level.hazards[hazardIndex];
-    if (mechanicOf(hazard.variant).isSolid) continue;
-    const { along, across } = placeInHazard(level, hazard, player.x, player.z);
-    if (!hazardTouches(hazard, state.tick, along, across, heightOf(player.airTicks))) continue;
-    punish(level, state, index, hazardIndex, along);
-  }
 }
 
 function useLookouts(level: Level, state: MatchState, index: number, isStill: boolean): void {
@@ -275,10 +225,15 @@ export function stepPlayer(level: Level, state: MatchState, index: number, input
   if (player.mode === 'reeled') {
     followReel(level, state, index);
   } else if (player.mode === 'stunned') {
-    const slowing = PENALTY.pushSpeed / PENALTY.pushTicks;
-    player.vx = approach(player.vx, 0, slowing);
-    player.vz = approach(player.vz, 0, slowing);
-    moveBody(level, state, index);
+    if (player.heldBy === null) {
+      const slowing = PENALTY.pushSpeed / PENALTY.pushTicks;
+      player.vx = approach(player.vx, 0, slowing);
+      player.vz = approach(player.vz, 0, slowing);
+      moveBody(level, state, index);
+    } else {
+      player.x += (player.holdToX - player.x) / player.modeTicks;
+      player.z += (player.holdToZ - player.z) / player.modeTicks;
+    }
     if (isOutside(level, player)) {
       escape(level, state, index);
       return;
@@ -288,13 +243,22 @@ export function stepPlayer(level: Level, state: MatchState, index: number, input
     if (player.modeTicks === 0) {
       player.mode = 'running';
       player.shieldTicks = PENALTY.shieldTicks;
+      release(state, index);
     }
+  } else if (player.heldBy !== null) {
+    leaveThread(level, player);
   } else {
     if (player.shieldTicks > 0) player.shieldTicks -= 1;
-    jumpOrFall(state, index, input);
-    const wanted = steer(level, player.x, player.z, input.x / INPUT_RANGE, input.z / INPUT_RANGE);
-    player.vx = approach(player.vx, wanted.x * PLAYER.speed, PLAYER.acceleration);
-    player.vz = approach(player.vz, wanted.z * PLAYER.speed, PLAYER.acceleration);
+    if (player.hasteTicks > 0) player.hasteTicks -= 1;
+    if (player.danceTicks > 0) player.danceTicks -= 1;
+    if (player.shoutTicks > 0) player.shoutTicks -= 1;
+    const isDancing = player.danceTicks > 0;
+    jumpOrFall(state, index, isDancing ? { ...input, jump: false } : input);
+    const push = isDancing ? 0 : 1 / INPUT_RANGE;
+    const wanted = steer(level, player.x, player.z, input.x * push, input.z * push);
+    const speed = PLAYER.speed * paceOf(level, player);
+    player.vx = approach(player.vx, wanted.x * speed, PLAYER.acceleration);
+    player.vz = approach(player.vz, wanted.z * speed, PLAYER.acceleration);
     const strength = lengthOf(wanted.x, wanted.z);
     if (strength > 0) {
       player.facingX = wanted.x / strength;
@@ -306,7 +270,7 @@ export function stepPlayer(level: Level, state: MatchState, index: number, input
       return;
     }
     leaveThread(level, player);
-    sufferHazards(level, state, index);
+    meetHazards(level, state, index);
     useLookouts(level, state, index, player.vx === 0 && player.vz === 0);
   }
   player.jumpHeld = input.jump;

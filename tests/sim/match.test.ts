@@ -70,8 +70,8 @@ describe('the end', () => {
   });
 });
 
-it('carries on the same after the state travels as JSON', () => {
-  const level = generateLevel('normal', 9);
+it.each([0, 1, 2])('carries on the same after the state travels as JSON, with the cast of round %i', (round) => {
+  const level = generateLevel('normal', 9, round);
   const bots = [0, 1, 2].map((seat) => createBot(level, 'normal', seat));
   const seats = JSON.parse(JSON.stringify(bots)) as typeof bots;
   const state = createMatch(level, { players: 3 });

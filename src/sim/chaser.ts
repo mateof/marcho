@@ -1,13 +1,17 @@
 import { clamp, lengthOf } from './math';
 import { distancesFrom, pathTo } from './maze/distances';
 import { isOpen, neighbour, sideBetween, SIDES, STEP_X } from './maze/grid';
-import { isExposed, reel } from './player';
+import { isExposed, reel } from './setbacks';
 import { cellAt, centreX, centreZ } from './space';
-import { CHASER, PLAYER, RULES } from './tuning';
-import type { ChaserState, Level, MatchState } from './types';
+import { bite, isDog, stepBite } from './dogs';
+import { isInTruce } from './truces';
+import { CHASER, DOGS, PLAYER, RULES } from './tuning';
+import type { ChaserState, Level, MatchState, PackMember } from './types';
 
 const CATCH_DISTANCE = CHASER.radius + PLAYER.radius;
 const CLOSE_STEPS = 2;
+const PACK_GAP = 0.6;
+const PACK_ROOM = 0.9;
 
 export function createChaser(level: Level): ChaserState {
   const { den } = level.territory;
@@ -22,6 +26,16 @@ export function createChaser(level: Level): ChaserState {
     goal: den,
     unseenTicks: 0,
   };
+}
+
+export function createPack(level: Level): PackMember[] {
+  const { x, z, facingX, facingZ } = createChaser(level);
+  if (!isDog(level)) return [];
+  return Array.from({ length: DOGS.packSize }, (_, index) => ({ x: x + (index * 2 - 1) * PACK_GAP, z, facingX, facingZ }));
+}
+
+function chaserSpeed(level: Level): number {
+  return isDog(level) ? PLAYER.speed * DOGS.pace : RULES[level.difficulty].chaserSpeed;
 }
 
 function isInStraightLine(level: Level, from: number, to: number): boolean {
@@ -53,7 +67,7 @@ function nearestPrey(level: Level, state: MatchState, sees: (steps: number, cell
   return nearest;
 }
 
-function moveStraight(chaser: ChaserState, x: number, z: number, speed: number): void {
+function moveStraight(chaser: PackMember, x: number, z: number, speed: number): void {
   const toX = x - chaser.x;
   const toZ = z - chaser.z;
   const distance = lengthOf(toX, toZ);
@@ -65,14 +79,15 @@ function moveStraight(chaser: ChaserState, x: number, z: number, speed: number):
   chaser.facingZ = toZ / distance;
 }
 
-function moveToCell(level: Level, chaser: ChaserState, goal: number, speed: number): void {
+function moveToCell(level: Level, chaser: PackMember, goal: number, speed: number): void {
   const { cells } = level.territory;
   const here = cellAt(level.size, chaser.x, chaser.z);
   if (here === goal) {
     moveStraight(chaser, centreX(level.size, goal), centreZ(level.size, goal), speed);
     return;
   }
-  const [, next] = pathTo(distancesFrom(level, [here], (cell) => cells.includes(cell)), goal);
+  const isHome = cells.includes(here);
+  const [, next] = pathTo(distancesFrom(level, [here], (cell) => !isHome || cells.includes(cell)), goal);
   const goesAlongX = STEP_X[sideBetween(level.size, here, next)] !== 0;
   const offAxis = goesAlongX ? centreZ(level.size, here) - chaser.z : centreX(level.size, here) - chaser.x;
   const aligning = clamp(offAxis, -speed, speed);
@@ -90,7 +105,7 @@ function giveUp(state: MatchState): void {
 
 function chase(level: Level, state: MatchState): void {
   const { chaser } = state;
-  const speed = RULES[level.difficulty].chaserSpeed;
+  const speed = chaserSpeed(level);
   const here = cellAt(level.size, chaser.x, chaser.z);
   const seen = nearestPrey(level, state, (steps, cell) => steps <= CLOSE_STEPS || isInStraightLine(level, here, cell));
   if (seen === null) {
@@ -111,12 +126,27 @@ function chase(level: Level, state: MatchState): void {
   if (chaser.goal === here) moveStraight(chaser, prey.x, prey.z, speed);
   else moveToCell(level, chaser, chaser.goal, speed);
   if (lengthOf(prey.x - chaser.x, prey.z - chaser.z) >= CATCH_DISTANCE) return;
+  if (isDog(level)) {
+    bite(state, seen);
+    return;
+  }
   reel(level, state, seen, level.difficulty === 'easy' ? 'knot' : 'centre', null);
   chaser.mode = 'returning';
   chaser.target = null;
 }
 
+function stepPack(level: Level, state: MatchState): void {
+  const { chaser, pack } = state;
+  const isHunting = chaser.mode === 'chasing';
+  for (const dog of pack) {
+    if (isHunting && lengthOf(chaser.x - dog.x, chaser.z - dog.z) < PACK_ROOM) continue;
+    moveToCell(level, dog, isHunting ? cellAt(level.size, chaser.x, chaser.z) : level.territory.den, chaserSpeed(level));
+  }
+}
+
 export function stepChaser(level: Level, state: MatchState): void {
+  stepPack(level, state);
+  if (state.chaser.mode !== 'biting' && isInTruce(state, state.chaser.x, state.chaser.z)) return;
   const { chaser } = state;
   const { den } = level.territory;
   if (chaser.mode === 'asleep') {
@@ -135,8 +165,13 @@ export function stepChaser(level: Level, state: MatchState): void {
   } else if (chaser.mode === 'chasing') {
     chase(level, state);
   } else if (chaser.mode === 'returning') {
-    moveToCell(level, chaser, den, RULES[level.difficulty].chaserSpeed);
+    moveToCell(level, chaser, den, chaserSpeed(level));
     if (chaser.x === centreX(level.size, den) && chaser.z === centreZ(level.size, den)) chaser.mode = 'asleep';
+  } else if (chaser.mode === 'biting') {
+    stepBite(state);
+  } else if (chaser.mode === 'sitting') {
+    chaser.modeTicks -= 1;
+    if (chaser.modeTicks === 0) chaser.mode = 'returning';
   } else {
     chaser.modeTicks -= 1;
     if (chaser.modeTicks > 0) return;
