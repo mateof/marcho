@@ -65,6 +65,7 @@ export function createPlayer(size: number, place: number): PlayerState {
     danceTicks: 0,
     shoutTicks: 0,
     throwTicks: 0,
+    stainTicks: 0,
     loafReadyAt: 0,
     rideCells: 0,
     adviceHeard: null,

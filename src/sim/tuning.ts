@@ -1,4 +1,4 @@
-import type { ChaserKind, Difficulty } from './types';
+import type { ChaserKind, Difficulty, GullFrequency } from './types';
 
 export const TICK_RATE = 60;
 
@@ -97,6 +97,23 @@ export const LOOKOUT = {
   stillTicks: 60,
   viewTicks: 150,
   viewCells: 9,
+};
+
+export const GULLS = {
+  calendar: {
+    none: { passes: 0, firstAt: 0, wait: 0 },
+    rare: { passes: 2, firstAt: 2100, wait: 3000 },
+    common: { passes: 4, firstAt: 1200, wait: 1500 },
+  } satisfies Record<GullFrequency, { passes: number; firstAt: number; wait: number }>,
+  spread: 120,
+  followTicks: 54,
+  fixedTicks: { easy: 48, normal: 30, hard: 30 } satisfies Record<Difficulty, number>,
+  fallTicks: 18,
+  leaveTicks: 60,
+  radius: 0.65,
+  clearCells: 2,
+  stainTicks: 120,
+  stainedPace: 0.6,
 };
 
 export const MATCH = {

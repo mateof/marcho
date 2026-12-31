@@ -31,18 +31,24 @@ export interface SeenChaser {
   mode: ChaserMode;
 }
 
+export interface SeenShadow {
+  x: number;
+  z: number;
+}
+
 export interface BotView {
   tick: number;
   cell: number;
   self: Pick<
     PlayerState,
-    'x' | 'z' | 'vx' | 'vz' | 'facingX' | 'facingZ' | 'mode' | 'shieldTicks' | 'airTicks' | 'armed' | 'place' | 'heldBy' | 'bittenTicks' | 'shouts'
+    'x' | 'z' | 'vx' | 'vz' | 'facingX' | 'facingZ' | 'mode' | 'shieldTicks' | 'airTicks' | 'armed' | 'place' | 'heldBy' | 'bittenTicks' | 'shouts' | 'stainTicks'
   >;
   greetedCells: number[];
   movers: SeenMover[];
   advice: HeardAdvice | null;
   look: () => SeenCell[];
   chaser: SeenChaser | null;
+  shadow: SeenShadow | null;
 }
 
 export interface Briefing {
@@ -98,14 +104,20 @@ function heardBy(level: Level, { adviceHeard }: PlayerState): HeardAdvice | null
   return { cell: level.helpers[helper].cell, points };
 }
 
+function shadowSeenBy(level: Level, state: MatchState, index: number): SeenShadow | null {
+  const { phase, x, z } = state.gulls[index];
+  const isStill = phase === 'fixed' || phase === 'falling';
+  return isStill && isInSight(level, state.players[index], x, z) ? { x, z } : null;
+}
+
 export function observe(level: Level, state: MatchState, index: number): BotView {
   const player = state.players[index];
-  const { x, z, vx, vz, facingX, facingZ, mode, shieldTicks, airTicks, armed, place, heldBy, bittenTicks, shouts } = player;
+  const { x, z, vx, vz, facingX, facingZ, mode, shieldTicks, airTicks, armed, place, heldBy, bittenTicks, shouts, stainTicks } = player;
   const { chaser } = state;
   return {
     tick: state.tick,
     cell: cellAt(level.size, x, z),
-    self: { x, z, vx, vz, facingX, facingZ, mode, shieldTicks, airTicks, armed, place, heldBy, bittenTicks, shouts },
+    self: { x, z, vx, vz, facingX, facingZ, mode, shieldTicks, airTicks, armed, place, heldBy, bittenTicks, shouts, stainTicks },
     greetedCells: player.greeted.map((hazard) => level.hazards[hazard].cell),
     movers: state.movers.filter(
       ({ hazard, isActive, x: moverX, z: moverZ }) =>
@@ -125,5 +137,6 @@ export function observe(level: Level, state: MatchState, index: number): BotView
       chaser.mode !== 'defeated' && isInSight(level, player, chaser.x, chaser.z)
         ? { x: chaser.x, z: chaser.z, mode: chaser.mode }
         : null,
+    shadow: shadowSeenBy(level, state, index),
   };
 }

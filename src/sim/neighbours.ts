@@ -3,7 +3,7 @@ import { lengthOf } from './math';
 import { heightOf } from './player';
 import { grab, isExposed, placeInHazard, punish } from './setbacks';
 import { cellAt, centreX, centreZ } from './space';
-import { BOOST, DOGS, PENALTY, PIPER, PLAYER } from './tuning';
+import { BOOST, DOGS, GULLS, PENALTY, PIPER, PLAYER } from './tuning';
 import type { Level, MatchState, PlayerState } from './types';
 
 const LOAF_REACH = 0.4;
@@ -29,7 +29,10 @@ export function paceOf(level: Level, player: PlayerState): number {
   const sinking = player.airTicks > 0 ? null : hazardWith(level, player, 'drag');
   const drag = sinking ? mechanicOf(level.hazards[sinking.hazard].variant).drag! : null;
   return (
-    (player.hasteTicks > 0 ? BOOST.hastePace : 1) * (player.bittenTicks > 0 ? DOGS.bittenPace : 1) * (drag?.pace ?? 1)
+    (player.hasteTicks > 0 ? BOOST.hastePace : 1) *
+    (player.bittenTicks > 0 ? DOGS.bittenPace : 1) *
+    (player.stainTicks > 0 ? GULLS.stainedPace : 1) *
+    (drag?.pace ?? 1)
   );
 }
 
