@@ -119,6 +119,7 @@ export interface Tricks extends RandomSource {
   bodiesMade: number;
   bodies: TrickBody[];
   hits: Hit[];
+  dancedAt: number[];
 }
 
 export interface Blow {

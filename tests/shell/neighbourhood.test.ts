@@ -87,14 +87,14 @@ describe('what the use button means', () => {
     state.tricks!.baskets = [];
     Object.assign(player, { facingX: 1, facingZ: 0, item: 'polbo' });
     placeAt(1, 1);
-    expect(labelsOf()).toEqual(['Ninguén a tiro', 'Nadie a tiro', 'Nobody in range']);
+    expect(labelsOf()).toEqual(['Ninguén a tiro', 'Nadie a tiro', 'No one near']);
     rival.mode = 'out';
     expect(labelsOf()).toEqual(['Sen rivais', 'Sin rivales', 'Nobody left']);
     player.item = 'tinta';
     expect(labelsOf()).toEqual(['Sen rivais', 'Sin rivales', 'Nobody left']);
     rival.mode = 'running';
     state.tricks!.farReadyAt = state.tick + 60;
-    expect(labelsOf()).toEqual(['Agarda un chisco', 'Espera un poquito', 'Wait a moment']);
+    expect(labelsOf()).toEqual(['Agarda', 'Espera', 'Wait']);
     player.item = 'platano';
     placeAt(0, 9);
     expect(labelsOf()).toEqual(['Aquí non', 'Aquí no', 'Not here']);

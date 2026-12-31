@@ -81,6 +81,10 @@ export function isComingAt(level: Level, shell: Rolling, spot: { x: number; z: n
   return here >= 0 && there >= 0 && isStraightWalk(level, here, there, side, SHELL.warnReach);
 }
 
+export function isStillHarmlessTo({ by, bouncesLeft }: Pick<TrickBody, 'by' | 'bouncesLeft'>, seat: number): boolean {
+  return seat === by && SHELL.bounces - bouncesLeft < SHELL.bouncesBeforeOwn;
+}
+
 export function rollOn(level: Level, state: MatchState, tricks: Tricks): Blow[] {
   const blows: Blow[] = [];
   for (const shell of tricks.bodies) {
@@ -95,7 +99,7 @@ export function rollOn(level: Level, state: MatchState, tricks: Tricks): Blow[] 
     }
     if (shell.ticksLeft <= 0) continue;
     state.players.forEach((player, victim) => {
-      if (player.mode === 'out' || shell.passed.includes(victim)) return;
+      if (player.mode === 'out' || shell.passed.includes(victim) || isStillHarmlessTo(shell, victim)) return;
       const distance = lengthOf(player.x - shell.x, player.z - shell.z);
       const warning = shell.warned.find((known) => known.victim === victim);
       if (warning === undefined) {

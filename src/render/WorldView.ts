@@ -3,7 +3,7 @@ import { createCharacterMaterial } from '../characters/characterMaterial';
 import { lengthOf } from '../sim/math';
 import { centreX, centreZ } from '../sim/space';
 import { LOOKOUT, MATCH, MAZE, RELIEF, RULES } from '../sim/tuning';
-import { isComingAt } from '../sim/tricks/shells';
+import { isComingAt, isStillHarmlessTo } from '../sim/tricks/shells';
 import type { TrickBody } from '../sim/tricks/types';
 import type { Gull, Level, MatchState, Mover, PackMember, SimEvent } from '../sim/types';
 import { Chaser } from './actors/Chaser';
@@ -427,7 +427,7 @@ export class WorldView {
     }
     const lambona = gulls[0].phase === 'following' ? this.lambonas.whereOwnIs() : null;
     if (lambona) marks.push({ x: lambona.x, z: lambona.z, kind: 'gull' });
-    for (const shell of bodies) if (shell.trick === 'vieira' && isComingAt(this.level, shell, me)) marks.push({ x: shell.x, z: shell.z, kind: 'shell' });
+    for (const shell of bodies) if (shell.trick === 'vieira' && isComingAt(this.level, shell, me) && !isStillHarmlessTo(shell, 0)) marks.push({ x: shell.x, z: shell.z, kind: 'shell' });
     for (const { trick, by, victim } of state.tricks?.threats ?? []) if (trick === 'orballo' && victim === 0) marks.push({ x: rivals[by - 1].x, z: rivals[by - 1].z, kind: 'cloud' });
     if (state.tick >= BEACONS_LIT_AT) marks.push(...this.level.exits.map((exit): EdgeMark => ({ ...exitPlace(this.level, exit, 0), kind: 'exit' })));
     return marks.filter(({ x, z }) => !this.vision.sees(x, z));

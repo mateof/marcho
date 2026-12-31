@@ -136,6 +136,10 @@ describe('the marks at the edge', () => {
     expect(kindsOf(match)).toContain(4);
     match.world.update({ ...match.run.snapshot(), bodies: [{ ...far, vx: -SHELL.speed }] }, 0);
     expect(kindsOf(match)).not.toContain(4);
+    match.world.update({ ...match.run.snapshot(), bodies: [{ ...far, by: 0, bouncesLeft: SHELL.bounces - 1 }] }, 0);
+    expect(kindsOf(match)).not.toContain(4);
+    match.world.update({ ...match.run.snapshot(), bodies: [{ ...far, by: 0, bouncesLeft: SHELL.bounces - 2 }] }, 0);
+    expect(kindsOf(match)).toContain(4);
     state.players[1].x = me.x + along;
     state.tricks!.threats = [threat('orballo')];
     match.draw();

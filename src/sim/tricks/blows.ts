@@ -60,7 +60,18 @@ function hasHadEnough(state: MatchState, { hits }: Tricks, victim: number, trick
   );
 }
 
+export function watchDances({ players, tick }: MatchState, { dancedAt }: Tricks): void {
+  players.forEach(({ danceTicks }, index) => {
+    if (danceTicks > 0) dancedAt[index] = tick;
+  });
+}
+
+function hasJustDanced({ tick }: MatchState, { dancedAt }: Tricks, victim: number): boolean {
+  return tick - dancedAt[victim] < TRICK_LIMITS.afterDanceTicks;
+}
+
 export function canBeHit(level: Level, state: MatchState, tricks: Tricks, victim: number, trick: TrickId): boolean {
+  if (TRICKS[trick].isJumped && state.players[victim].danceTicks > 0) return false;
   return isFairVictim(level, state, victim) && !hasHadEnough(state, tricks, victim, trick);
 }
 
@@ -69,6 +80,7 @@ function judge(level: Level, state: MatchState, tricks: Tricks, { victim, trick 
   const { isJumped, isStoppedByUmbrella } = TRICKS[trick];
   if (!isFairVictim(level, state, victim)) return 'unfair';
   if (isJumped && airTicks > 0) return 'jumped';
+  if (isJumped && hasJustDanced(state, tricks, victim)) return 'spared';
   if (hasHadEnough(state, tricks, victim, trick)) return 'spared';
   return isStoppedByUmbrella && effects.umbrella > 0 ? 'umbrella' : 'hit';
 }
