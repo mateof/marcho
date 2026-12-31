@@ -1,8 +1,10 @@
-import { Color, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
+import { BufferGeometry, Color, Float32BufferAttribute, Mesh, ShaderMaterial } from 'three';
+import { MAZE } from '../../sim/tuning';
 import { INK_HEAD, inkUniform } from '../core/ink';
 import { Owned } from '../core/Owned';
+import { type GroundAt, SLOPE_FROM } from './ground';
 
-export const DECALS = ['dot', 'stripes', 'paw', 'eye', 'path', 'track', 'rose', 'mat'] as const;
+export const DECALS = ['dot', 'stripes', 'paw', 'eye', 'path', 'track', 'rose', 'mat', 'suitcase', 'uphill'] as const;
 export type DecalKind = (typeof DECALS)[number];
 
 export interface Decal {
@@ -17,6 +19,9 @@ export interface Decal {
 }
 
 const HEIGHT = 0.03;
+const JUST_INSIDE = 0.9998;
+const KINKS = [-MAZE.cell / 2, -SLOPE_FROM, SLOPE_FROM, MAZE.cell / 2];
+const CORNERS = [[0, 0], [0, 1], [1, 0], [0, 1], [1, 1], [1, 0]] as const;
 const MOMENTS = { overview: 0, race: 1, always: 2 } as const;
 
 const VERTEX = `
@@ -30,7 +35,7 @@ void main() {
   vSpot = uv * 2.0 - 1.0;
   vTint = tint;
   vKind = kind;
-  vec4 place = modelMatrix * instanceMatrix * vec4(position, 1.0);
+  vec4 place = modelMatrix * vec4(position, 1.0);
   vPlace = place.xyz;
   gl_Position = projectionMatrix * viewMatrix * place;
 }`;
@@ -83,11 +88,24 @@ void main() {
     alpha = fill(r - 0.98) * 0.92;
     color = mix(vTint * 0.72, vTint, fill(swirl));
     color = mix(inkColor, color, fill(r - 0.92));
-  } else {
+  } else if (vKind.x < 7.5) {
     float edge = max(abs(p.x), abs(p.y));
     float step1 = abs(fract(p.y * 2.0 + abs(p.x) * 0.8 + 0.25) - 0.5) - 0.18;
     alpha = fill(edge - 0.97);
     color = mix(inkColor, mix(vTint * 0.78, vTint, fill(step1)), fill(edge - 0.87));
+  } else if (vKind.x > 8.5) {
+    float across = abs(p.x);
+    float arrow = max(abs(p.y + across * 0.75 - 0.3) - 0.24, across - 0.72);
+    alpha = fill(arrow - 0.13);
+    color = mix(inkColor, vTint, fill(arrow));
+  } else {
+    vec2 beyond = abs(p - vec2(0.0, -0.22)) - vec2(0.6, 0.32);
+    float body = length(max(beyond, 0.0)) - 0.08;
+    float handle = max(abs(length(p - vec2(0.0, 0.18)) - 0.36) - 0.08, 0.1 - p.y);
+    float seam = max(abs(p.y + 0.06) - 0.035, body);
+    alpha = fill(length(p) - 0.98);
+    color = mix(vTint, inkColor, fill(min(handle, body)));
+    color = mix(color, vTint, fill(seam));
   }
   float moment = vKind.y < 0.5 ? overview : vKind.y < 1.5 ? 1.0 - overview : 1.0;
   gl_FragColor = vec4(color, alpha * moment);
@@ -96,14 +114,18 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+const cutsOf = (length: number): number[] => [-length / 2, ...KINKS.filter((kink) => Math.abs(kink) < length / 2), length / 2];
+
 export class Decals {
-  readonly mesh: InstancedMesh<PlaneGeometry, ShaderMaterial>;
+  readonly mesh: Mesh<BufferGeometry, ShaderMaterial>;
   private readonly owned = new Owned();
 
-  constructor(decals: readonly Decal[]) {
-    const geometry = this.owned.keep(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
-    const tints = new Float32Array(decals.length * 3);
-    const kinds = new Float32Array(decals.length * 2);
+  constructor(decals: readonly Decal[], groundAt: GroundAt = () => 0) {
+    const geometry = this.owned.keep(new BufferGeometry());
+    const positions: number[] = [];
+    const spots: number[] = [];
+    const tints: number[] = [];
+    const kinds: number[] = [];
     const material = this.owned.keep(
       new ShaderMaterial({
         vertexShader: VERTEX,
@@ -117,18 +139,32 @@ export class Decals {
       }),
     );
     Object.assign(material.uniforms, inkUniform());
-    this.mesh = this.owned.keep(new InstancedMesh(geometry, material, Math.max(1, decals.length)));
-    this.mesh.count = decals.length;
-    const matrix = new Matrix4();
+    this.mesh = new Mesh(geometry, material);
     const color = new Color();
-    decals.forEach(({ kind, x, z, width, depth, turn = 0, color: tint, when }, index) => {
-      matrix.makeRotationY(turn).scale(new Vector3(width, 1, depth)).setPosition(x, HEIGHT, z);
-      this.mesh.setMatrixAt(index, matrix);
-      color.set(tint).toArray(tints, index * 3);
-      kinds.set([DECALS.indexOf(kind), MOMENTS[when]], index * 2);
+    decals.forEach(({ kind, x, z, width, depth, turn = 0, color: tint, when }) => {
+      const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+      const [columns, rows] = [cutsOf(width), cutsOf(depth)];
+      color.set(tint);
+      for (let column = 1; column < columns.length; column++) {
+        for (let row = 1; row < rows.length; row++) {
+          const placeAt = (across: number, along: number): readonly [number, number] => [x + across * cos + along * sin, z - across * sin + along * cos];
+          const [middleX, middleZ] = placeAt((columns[column - 1] + columns[column]) / 2, (rows[row - 1] + rows[row]) / 2);
+          for (const [right, down] of CORNERS) {
+            const [across, along] = [columns[column - 1 + right], rows[row - 1 + down]];
+            const [atX, atZ] = placeAt(across, along);
+            const ground = groundAt(middleX + (atX - middleX) * JUST_INSIDE, middleZ + (atZ - middleZ) * JUST_INSIDE);
+            positions.push(atX, ground + HEIGHT, atZ);
+            spots.push(across / width + 0.5, 0.5 - along / depth);
+            tints.push(color.r, color.g, color.b);
+            kinds.push(DECALS.indexOf(kind), MOMENTS[when]);
+          }
+        }
+      }
     });
-    geometry.setAttribute('tint', new InstancedBufferAttribute(tints, 3));
-    geometry.setAttribute('kind', new InstancedBufferAttribute(kinds, 2));
+    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('uv', new Float32BufferAttribute(spots, 2));
+    geometry.setAttribute('tint', new Float32BufferAttribute(tints, 3));
+    geometry.setAttribute('kind', new Float32BufferAttribute(kinds, 2));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 1;
   }

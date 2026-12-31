@@ -8,6 +8,7 @@ import { Owned } from '../core/Owned';
 import { PALETTE } from '../core/palette';
 import { ShapeBuilder, type Triple } from '../core/ShapeBuilder';
 import { createToyMaterial } from '../core/toyMaterial';
+import { type GroundAt, groundOf } from './ground';
 
 const BOARD_OUT = [3.4, 3.4, 3.4, 2.2] as const;
 const BOARD_UP = 2.3;
@@ -67,12 +68,17 @@ export class Exits {
   readonly group = new Group();
   private readonly owned = new Owned();
   private readonly boards: { mesh: Mesh; exit: Exit }[] = [];
+  private readonly groundAt: GroundAt;
   private readonly beacons: InstancedMesh<CylinderGeometry, MeshBasicMaterial>;
 
   constructor(private readonly level: Level) {
     const material = this.owned.keep(createToyMaterial());
+    this.groundAt = groundOf(level);
     const gates = new ShapeBuilder();
-    for (const exit of level.exits) gate(gates, level, exit);
+    for (const exit of level.exits) {
+      const { x, z } = exitPlace(level, exit, 0.75);
+      gates.placed([0, this.groundAt(x, z), 0], 0, (part) => gate(part, level, exit));
+    }
     const gateMesh = new Mesh(this.owned.keep(gates.build({ floor: 0.7, reach: 1.4 })), material);
     gateMesh.castShadow = true;
     this.group.add(gateMesh);
@@ -88,7 +94,7 @@ export class Exits {
     this.beacons = this.owned.keep(new InstancedMesh(cone, light, level.exits.length));
     level.exits.forEach((exit, index) => {
       const { x, z } = exitPlace(level, exit, 0.75);
-      this.beacons.setMatrixAt(index, new Matrix4().makeTranslation(x, BEACON_HEIGHT / 2, z));
+      this.beacons.setMatrixAt(index, new Matrix4().makeTranslation(x, this.groundAt(x, z) + BEACON_HEIGHT / 2, z));
     });
     this.beacons.visible = false;
     this.group.add(this.beacons);
@@ -102,7 +108,7 @@ export class Exits {
       const far = !isTall ? { size: OVERVIEW_BOARD, out: near.out } : isEastWest ? UPRIGHT_BOARD : ROOMY_BOARD;
       const { x, z } = exitPlace(this.level, exit, near.out + (far.out - near.out) * overview);
       mesh.scale.setScalar(near.size + (far.size - near.size) * overview);
-      mesh.position.set(isEastWest ? x : x + aside, BOARD_UP, isEastWest ? z - aside : z);
+      mesh.position.set(isEastWest ? x : x + aside, this.groundAt(x, z) + BOARD_UP, isEastWest ? z - aside : z);
       mesh.rotation.set(-tilt, 0, isTall && isEastWest ? (Math.PI / 2) * overview : 0);
     }
     const lit = Math.min(1, Math.max(0, (tick - BEACONS_LIT_AT) / 90));

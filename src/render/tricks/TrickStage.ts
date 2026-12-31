@@ -6,6 +6,7 @@ import type { Level, SimEvent } from '../../sim/types';
 import { Owned } from '../core/Owned';
 import { ShapeBuilder } from '../core/ShapeBuilder';
 import { BODY_ROOM, type Vision } from '../core/Vision';
+import type { GroundAt } from '../maze/ground';
 import type { Snapshot } from '../WorldView';
 import { fairBasket, flameRing, ITEM_SHAPES, openHand } from './shapes';
 
@@ -29,6 +30,7 @@ export class TrickStage {
     players: number,
     private readonly material: Material,
     private readonly vision: Vision,
+    private readonly groundAt: GroundAt,
   ) {
     for (const id of ITEM_IDS) {
       const shape = new ShapeBuilder();
@@ -62,32 +64,33 @@ export class TrickStage {
     tricks.baskets.forEach(({ cell, openedBy }, index) => {
       const [x, z] = [centreX(this.level.size, cell), centreZ(this.level.size, cell)];
       const size = state.tick >= 0 && !openedBy.includes(OWN_BASKETS_OF) && isSeen(x, z) ? 1.1 : 0;
-      this.baskets!.setMatrixAt(index, matrix.compose(new Vector3(x, 0.05, z), upright, new Vector3(size, size, size)));
+      this.baskets!.setMatrixAt(index, matrix.compose(new Vector3(x, this.groundAt(x, z) + 0.05, z), upright, new Vector3(size, size, size)));
     });
     if (this.baskets) this.baskets.instanceMatrix.needsUpdate = true;
     places.forEach(({ x, z, height }, index) => {
       const { item, effects, facingX, facingZ } = players[index];
+      const ground = this.groundAt(x, z);
       const held = this.inHand[index];
       held.visible = item !== null && isSeen(x, z);
       if (item) held.geometry = this.shapes.get(item)!;
-      held.position.set(x - 0.62, height + HAND_HEIGHT, z);
+      held.position.set(x - 0.62, ground + height + HAND_HEIGHT, z);
       const flame = this.flames[index];
       flame.visible = effects.flame > 0 && isSeen(x, z);
-      flame.position.set(x, 0.15, z);
+      flame.position.set(x, ground + 0.15, z);
       flame.scale.setScalar(0.6 + 0.4 * (effects.flame / EFFECTS.flame.ticks));
       flame.rotation.y = this.isStill ? 0 : seconds;
       const slap = tricks.slaps.find(({ by }) => by === index);
       const hand = this.hands[index];
       hand.visible = slap !== undefined && isSeen(x, z);
       const reach = slap ? 1 - slap.ticksLeft / SLAP.warnTicks : 0;
-      hand.position.set(x + facingX * (0.4 + reach * 0.6), 1.9 - reach * 0.5, z + facingZ * (0.4 + reach * 0.6));
+      hand.position.set(x + facingX * (0.4 + reach * 0.6), ground + 1.9 - reach * 0.5, z + facingZ * (0.4 + reach * 0.6));
       hand.rotation.y = Math.atan2(facingX, facingZ);
     });
     this.shells.forEach((shell, index) => {
       const body = bodies.find(({ trick, by }) => trick === 'vieira' && by === index);
       shell.visible = body !== undefined && isSeen(body.x, body.z);
       if (!body) return;
-      shell.position.set(body.x, SHELL.radius + 0.1, body.z);
+      shell.position.set(body.x, this.groundAt(body.x, body.z) + SHELL.radius + 0.1, body.z);
       shell.rotation.set(0, Math.atan2(-body.vz, body.vx), this.isStill ? 0 : -seconds * SPIN);
     });
   }

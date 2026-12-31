@@ -25,6 +25,17 @@ it('leaves a few coloured footprints after wet paint, smaller and smaller, and n
   tracks.dispose();
 });
 
+it('has its colours ready before the race, so that the first footprint stops nothing', () => {
+  const tracks = new PaintTracks(1);
+  const colours = tracks.mesh.instanceColor;
+  expect(colours).not.toBeNull();
+  expect(new Set(Array.from({ length: 3 }, (_, index) => [colours!.getX(index), colours!.getY(index), colours!.getZ(index)].join())).size).toBe(3);
+  walk(tracks, 0, 6, 5);
+  expect(tracks.mesh.count).toBeGreaterThan(3);
+  expect(tracks.mesh.instanceColor).toBe(colours);
+  tracks.dispose();
+});
+
 it('leaves none in the air, and they dry out', () => {
   const tracks = new PaintTracks(1);
   walk(tracks, 0, 1, 5);

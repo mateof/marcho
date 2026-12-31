@@ -3,7 +3,7 @@ import { type Language, LANGUAGES } from '../../src/i18n/languages';
 import { NEIGHBOUR_IDS } from '../../src/i18n/neighbours';
 import { Commentary, type Notice } from '../../src/shell/Commentary';
 import { carriedBy, hazardsAround, kindOf, meaningOfUse } from '../../src/shell/neighbourhood';
-import { homesOf, NEIGHBOUR_GROUPS, verbsFor } from '../../src/shell/neighbours';
+import { homesOf, mapsWithSlopes, NEIGHBOUR_GROUPS, verbsFor } from '../../src/shell/neighbours';
 import { HAZARD_VARIANTS } from '../../src/sim/hazards';
 import { createMatch } from '../../src/sim/match';
 import { generateLevel } from '../../src/sim/maze/generate';
@@ -197,4 +197,8 @@ describe('Commentary', () => {
   it('announces the first rival that gets out and the time left', () => {
     expect(read({ type: 'finish', player: 1, exit: 0 })).toMatch(/^Suso saíu! Quedan \d+ s$/);
   });
+});
+
+it('says in which places there are slopes, only where the rules ask for them', () => {
+  expect(mapsWithSlopes()).toEqual(['redes']);
 });

@@ -3,6 +3,7 @@ import { HAZARD_VARIANTS } from '../../sim/hazards';
 import { centreX, centreZ } from '../../sim/space';
 import type { Level, MatchState, Mover, SimEvent } from '../../sim/types';
 import { BODY_ROOM, type Vision } from '../core/Vision';
+import { type GroundAt, groundOf } from '../maze/ground';
 import type { Standing } from '../maze/WallLowering';
 import { lookInMap, lookOfHazard } from '../roles';
 import { isOnTheRoad, poseOfHazard } from './clock';
@@ -18,6 +19,7 @@ export class HazardStage {
   readonly group = new Group();
   readonly models: HazardModel[] = [];
   private readonly mats: DangerMats;
+  private readonly groundAt: GroundAt;
   private readonly presence: number[];
   private readonly gestures = new Map<number, { name: string; seconds: number }>();
 
@@ -27,7 +29,8 @@ export class HazardStage {
     private readonly kit: ModelKit,
   ) {
     this.presence = level.hazards.map(({ track }) => (track.length > 0 ? 0 : 1));
-    this.mats = new DangerMats(level.size, level.hazards);
+    this.groundAt = groundOf(level);
+    this.mats = new DangerMats(level.size, level.hazards, this.groundAt);
     this.group.add(this.mats.mesh);
   }
 
@@ -35,7 +38,8 @@ export class HazardStage {
     const { hazards, size } = this.level;
     for (const [index, hazard] of hazards.entries()) {
       const model = createHazardModel(hazard, this.kit, lookInMap(hazard, this.level.map));
-      model.group.position.set(centreX(size, hazard.cell), 0, centreZ(size, hazard.cell));
+      const [x, z] = [centreX(size, hazard.cell), centreZ(size, hazard.cell)];
+      model.group.position.set(x, this.groundAt(x, z), z);
       model.group.visible = false;
       this.models.push(model);
       this.group.add(model.group);
@@ -61,7 +65,7 @@ export class HazardStage {
       if (isTraveller) this.presence[index] = Math.max(0, Math.min(1, this.presence[index] + (isHere ? delta : -delta) * ARRIVAL_PACE));
       model.group.scale.setScalar(Math.max(0.01, this.presence[index] * grown));
       if (mover && model.rides && isHere) {
-        model.group.position.set(mover.x, 0, mover.z);
+        model.group.position.set(mover.x, this.groundAt(mover.x, mover.z), mover.z);
         model.group.rotation.y = Math.atan2(mover.facingX, mover.facingZ) - model.group.children[0].rotation.y;
       }
       const { x, z } = model.group.position;

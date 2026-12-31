@@ -15,7 +15,7 @@ const BACK_SLOPE = 0xd8ccd4;
 const COAT = { glow: 0.3 };
 const PLINTH_HEIGHT = 0.15;
 const LOW = 0.34;
-const TERRACE = 0.94;
+const LOW_EAVES = 0.94;
 
 type Point = readonly [z: number, y: number];
 type Corner = readonly [x: number, y: number, z: number];
@@ -137,42 +137,44 @@ function corner(): PaintedShape {
 }
 
 const SIDE = { width: 0.6, depth: 1.5, height: 1.4 };
+const ALONG = { turn: [0, Math.PI / 2, 0] } as const;
+const RIDGE = 0xffe3d0;
 
 function sideHouse(): PaintedShape {
   const shape = new PaintedShape();
-  const { fixed, coat, roof } = shape;
+  const { fixed, coat, parapet, roof } = shape;
   const { width, depth, height } = SIDE;
-  const [half, eaves] = [depth / 2, height * 0.72];
-  const reach = width / 2 + 0.19;
-  coat.add(strip([[half, 0], [half, eaves + 0.03]], -width / 2, width / 2), SHADE, COAT);
+  const [half, long, eaves] = [width / 2, depth / 2, height * 0.74];
+  const reach = half + ROW_EAVES;
   const gable: readonly Point[] = [[half, 0], [half, eaves], [0, height - 0.02], [-half, eaves], [-half, 0]];
-  for (const at of [-1, 1]) coat.add(side(gable, (at * width) / 2), SHADE, COAT);
-  roof.add(strip([[half, eaves - 0.04], [half, eaves + 0.05], [0, height]], -reach, reach), SHADE);
-  roof.add(strip([[0, height], [-half, eaves + 0.05]], -reach, reach), BACK_SLOPE);
-  crate(roof, [reach * 2, 0.07, 0.1], 0xffe3d0, [0, height + 0.02, 0]);
+  coat.add(strip([[half, 0], [half, eaves]], -long, long), SHADE, { ...COAT, ...ALONG }).add(strip([[-half, eaves], [-half, 0]], -long, long), SHADE, { ...COAT, ...ALONG });
+  coat.add(side(gable, -long), SHADE, { ...COAT, ...ALONG });
+  roof.add(strip([[reach, eaves - 0.05], [reach, eaves + 0.03], [0, height]], -long, long), SHADE, ALONG);
+  roof.add(strip([[0, height], [-reach, eaves + 0.03], [-reach, eaves - 0.05]], -long, long), BACK_SLOPE, ALONG);
+  parapet.add(strip([[reach, eaves + 0.07], [0, height + 0.05], [-reach, eaves + 0.07]], long - 0.09, long), SHADE, { ...COAT, ...ALONG });
+  crate(roof, [0.12, 0.05, depth], RIDGE, [0, height + 0.02, 0]);
   plinth(shape, width, depth);
-  opening(fixed, 0, eaves * 0.74, 0.36, 0.34, half);
   for (const at of [-1, 1]) {
     for (const [z, color] of [[-0.36, DOOR], [0.36, GLASS]] as const) {
       const [wide, tall] = [0.36, color === DOOR ? 0.62 : 0.42];
       for (const [inset, tint, out] of [[0, LIME, 0.012], [0.12, color, 0.024]] as const) {
-        fixed.panel(wide - inset, tall - inset, tint, { at: [at * (width / 2 + out), 0.12 + tall / 2, z], turn: [0, (at * Math.PI) / 2, 0] });
+        fixed.panel(wide - inset, tall - inset, tint, { at: [at * (half + out), 0.12 + tall / 2, z], turn: [0, (at * Math.PI) / 2, 0] });
       }
     }
   }
   return shape;
 }
 
-const YARD = { width: 0.6, depth: 1.5, height: 1.1 };
+const YARD = { width: 0.6, depth: 1.5, height: 1.5 };
 const LAUNDRY = [0xfff6e3, 0xe8604c, 0x4fa3c7, 0xf3d36b] as const;
 
 function yard(): PaintedShape {
   const shape = new PaintedShape();
   const { fixed, coat, roof } = shape;
   const { width, depth, height } = YARD;
-  const wall = 0.62;
+  const wall = 1.06;
   crate(coat, [width, wall, depth], SHADE, [0, wall / 2, 0], COAT.glow);
-  crate(roof, [width + 0.14, 0.09, depth], SHADE, [0, wall + 0.04, 0]);
+  crate(roof, [width + ROW_EAVES * 2, 0.09, depth], SHADE, [0, wall + 0.04, 0]);
   plinth(shape, width, depth);
   for (const z of [-0.62, 0.62]) crate(fixed, [0.09, height - wall, 0.09], LIME, [0, (height + wall) / 2, z]);
   LAUNDRY.forEach((color, index) => {
@@ -247,6 +249,16 @@ function plain(): PaintedShape {
   return shape;
 }
 
+function plainSide(): PaintedShape {
+  const shape = new PaintedShape();
+  const { width, depth, height } = SIDE;
+  const [half, long, eaves] = [width / 2, depth / 2, height * 0.74];
+  shape.coat.add(strip([[half, 0], [half, eaves]], -long, long), SHADE, { ...COAT, ...ALONG }).add(strip([[-half, eaves], [-half, 0]], -long, long), SHADE, { ...COAT, ...ALONG });
+  shape.coat.add(side([[half, 0], [half, eaves], [0, height - 0.02], [-half, eaves], [-half, 0]], -long), SHADE, { ...COAT, ...ALONG });
+  shape.roof.add(strip([[half + ROW_EAVES, eaves], [0, height]], -long, long), SHADE, ALONG).add(strip([[0, height], [-half - ROW_EAVES, eaves]], -long, long), BACK_SLOPE, ALONG);
+  return shape;
+}
+
 function plainBlock(): PaintedShape {
   const shape = new PaintedShape();
   const { width, depth, height } = DEEP;
@@ -259,10 +271,11 @@ function plainBlock(): PaintedShape {
   return shape;
 }
 
-const model = (size: HouseModel['size'], draw: () => PaintedShape, { back = size.height, lid = LOW, shaded = 0.85 } = {}): HouseModel => ({
+const model = (size: HouseModel['size'], draw: () => PaintedShape, { back = size.height, lid = LOW, shaded = 0.85, shrinks = false } = {}): HouseModel => ({
   size,
   back,
   lid,
+  shrinks,
   build: () => draw().build(shaded, 1.2),
 });
 
@@ -272,8 +285,9 @@ export const houses: TownLook['models'] = {
   wide: model({ ...ROW, width: 2.3 }, () => rowHouse(2.3, 4)),
   side: model(SIDE, sideHouse),
   yard: model(YARD, yard),
-  deep: model(DEEP, deepHouse, { back: BACK, lid: TERRACE }),
-  manor: model(MANOR, manor, { back: BACK, lid: TERRACE }),
+  deep: model(DEEP, deepHouse, { back: BACK, lid: LOW_EAVES, shrinks: true }),
+  manor: model(MANOR, manor, { back: BACK, lid: LOW_EAVES, shrinks: true }),
   plain: model({ ...ROW, width: 1.4 }, plain),
-  plainBlock: model(DEEP, plainBlock, { back: BACK, lid: TERRACE }),
+  plainSide: model(SIDE, plainSide),
+  plainBlock: model(DEEP, plainBlock, { back: BACK, lid: LOW_EAVES, shrinks: true }),
 };

@@ -2,12 +2,14 @@ import { isOnTheRoad } from '../render/hazards/clock';
 import { shownAs } from '../render/maps';
 import { hazardPose, type HazardStage, hazardTick, isHazardCalm, mechanicOf } from '../sim/hazards';
 import { lengthOf } from '../sim/math';
-import { centreX, centreZ } from '../sim/space';
+import { neighbour, SIDES } from '../sim/maze/grid';
+import { cellAt, centreX, centreZ } from '../sim/space';
 import { isItemReady } from '../sim/tricks';
 import { slapTargetOf } from '../sim/tricks/slaps';
 import type { ItemId } from '../sim/tricks/types';
 import { DOGS, GULLS, PIPER, TICK_RATE } from '../sim/tuning';
 import type { Carried, Hazard, Level, MatchState, PlayerState } from '../sim/types';
+import { hasPassage } from '../sim/walls';
 import { isWithinThrow } from '../sim/weapons';
 
 export type UseMeaning = 'shout' | 'greet' | 'playIt' | 'throw' | 'slap' | 'itemWaits' | ItemId | 'gesture';
@@ -62,6 +64,17 @@ export function meaningOfUse(level: Level, state: MatchState, player: PlayerStat
   if (slapTargetOf(level, state, seat) !== null) return 'slap';
   if (player.item !== null) return isItemReady(state, seat) ? player.item : 'itemWaits';
   return 'gesture';
+}
+
+export type GroundAhead = 'drop' | 'uphill' | 'leap';
+
+export function groundAhead(level: Level, { x, z }: Pick<PlayerState, 'x' | 'z'>): GroundAhead | null {
+  const here = cellAt(level.size, x, z);
+  if (here < 0) return null;
+  const around = SIDES.filter((side) => hasPassage(level, here, side)).map((side) => neighbour(level.size, here, side));
+  if (level.drops.some(({ from }) => from === here || (around.includes(from) && level.heights[from] >= level.heights[here]))) return 'drop';
+  if (level.streams.some(({ kind, cell }) => kind === 'leap' && around.includes(cell))) return 'leap';
+  return around.some((cell) => level.heights[cell] > level.heights[here]) ? 'uphill' : null;
 }
 
 export interface NearbyHazard {

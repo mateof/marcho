@@ -54,7 +54,7 @@ function entrantOf({ character, outfit }: { character: string; outfit?: Entrant[
 }
 
 export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameViewOptions = {}): MeasuredGameView {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const renderer = new WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = NeutralToneMapping;
   renderer.shadowMap.enabled = true;

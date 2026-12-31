@@ -8,11 +8,14 @@ import { WorldView } from '../../src/render/WorldView';
 import type { MatchState } from '../../src/sim/types';
 import { stubCanvas } from '../support/blankCanvas';
 
-const { drawn } = vi.hoisted(() => ({ drawn: [] as unknown[] }));
+const { drawn, asked } = vi.hoisted(() => ({ drawn: [] as unknown[], asked: [] as unknown[] }));
 
 vi.mock('three', async (original) => ({
   ...(await original<typeof import('three')>()),
   WebGLRenderer: class {
+    constructor(options: unknown) {
+      asked.push(options);
+    }
     readonly info = { render: { calls: 1, triangles: 1 }, memory: { geometries: 0, textures: 0 } };
     readonly shadowMap = {};
     readonly renderLists = { dispose(): void {} };
@@ -53,6 +56,10 @@ function ticks(): number[] {
 }
 
 describe('createGameView', () => {
+  it('asks for a stencil, without which the street above hides the silhouette of whoever is at the foot of a drop', () => {
+    expect(asked.at(-1)).toMatchObject({ stencil: true });
+  });
+
   beforeEach(() => {
     stubCanvas();
     drawn.length = 0;

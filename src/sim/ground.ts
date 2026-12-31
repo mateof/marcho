@@ -10,7 +10,7 @@ export function dropAt(level: Level, x: number, z: number, nextX: number, nextZ:
   return from === to ? -1 : level.drops.findIndex((drop) => drop.from === from && drop.to === to);
 }
 
-export function fallDown(level: Level, state: MatchState, index: number, drop: number): void {
+export function fallDown(level: Level, state: MatchState, index: number, drop: number, jumpHeight: number): void {
   const player = state.players[index];
   const { from, to } = level.drops[drop];
   const side = SIDES.find((candidate) => neighbour(level.size, from, candidate) === to)!;
@@ -24,6 +24,7 @@ export function fallDown(level: Level, state: MatchState, index: number, drop: n
     ticksLeft: RELIEF.fallTicks,
     toX: isAlongX ? centreX(level.size, to) : player.x,
     toZ: isAlongX ? player.z : centreZ(level.size, to),
+    jumpHeight,
   };
   state.events.push({ type: 'fall', player: index, drop });
 }
