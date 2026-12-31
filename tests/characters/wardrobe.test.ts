@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { poseAt } from '../../src/characters/animation/Animator';
+import { playerClips } from '../../src/characters/animation/playerClips';
+import { sculptPerson } from '../../src/characters/CharacterModel';
+import { SIDES, hand } from '../../src/characters/limbs';
+import { PEOPLE, PERSON_IDS } from '../../src/characters/people';
+import { BODY_BONES } from '../../src/characters/rig';
+import { Sculpt } from '../../src/characters/Sculpt';
+import { BODY_PIECES } from '../../src/characters/wardrobe/bodies';
+import { EXTRA_PIECES } from '../../src/characters/wardrobe/extras';
+import { HEAD_PIECES } from '../../src/characters/wardrobe/heads';
+import { BODIES, EXTRAS, HEADS } from '../../src/characters/wardrobe/pieces';
+import { boneMatrices, crossings, posed, type PosedPiece } from './crossings';
+import { outfits } from './outfits';
+
+const built = (shape: (sculpt: Sculpt) => void): Sculpt => {
+  const sculpt = new Sculpt();
+  shape(sculpt);
+  return sculpt;
+};
+
+const moments = (['idle', 'run', 'jump'] as const).flatMap((name) => [0, 0.2, 0.4, 0.6, 0.8].map((share) => ({ name, share })));
+const everyFit = BODIES.flatMap((body) => EXTRAS.map((extra) => ({ body, extra })));
+
+function matricesFor(body: (typeof BODIES)[number], { name, share }: (typeof moments)[number]): ReturnType<typeof boneMatrices> {
+  const clip = playerClips('maruxa', body)[name];
+  return boneMatrices(BODY_BONES, poseAt(clip, clip.seconds * share));
+}
+
+const only = (sculpt: Sculpt, { points, triangles }: PosedPiece, wanted: (bone: string) => boolean): PosedPiece => ({
+  points,
+  triangles: triangles.filter((corners) => corners.every((index) => sculpt.data.skins[index].every(([bone]) => wanted(bone)))),
+});
+
+const carriedOnly = (body: (typeof BODIES)[number], extra: (typeof EXTRAS)[number]): Sculpt => built((sculpt) => EXTRA_PIECES[extra](sculpt, BODY_PIECES[body], false));
+
+describe('interchangeable wardrobe', () => {
+  it('offers every player all the combinations of the five pieces', () => {
+    expect(outfits()).toHaveLength(HEADS.length * BODIES.length * EXTRAS.length * 9);
+    for (const id of PERSON_IDS) for (const outfit of outfits()) expect(sculptPerson(id, outfit).triangles).toBeGreaterThan(1000);
+  });
+
+  it.each(everyFit)('keeps $extra clear of every hat over the $body body', ({ body, extra }) => {
+    for (const moment of moments) {
+      const matrices = matricesFor(body, moment);
+      const carried = posed(carriedOnly(body, extra), matrices);
+      for (const head of HEADS) {
+        const hat = posed(built(HEAD_PIECES[head]), matrices);
+        expect(crossings(carried, hat), `${head} ${moment.name} ${moment.share}`).toBe(0);
+      }
+    }
+  });
+
+  it.each(everyFit)('keeps the hanging part of $extra clear of the head over the $body body', ({ body, extra }) => {
+    for (const moment of moments) {
+      const matrices = matricesFor(body, moment);
+      const piece = carriedOnly(body, extra);
+      const carried = only(piece, posed(piece, matrices), (bone) => bone !== 'chest' && bone !== 'hips');
+      for (const id of PERSON_IDS) {
+        const head = posed(built((sculpt) => PEOPLE[id].head(sculpt)), matrices);
+        expect(crossings(carried, head), `${id} ${moment.name} ${moment.share}`).toBe(0);
+      }
+    }
+  });
+
+  it.each(BODIES)('keeps the hands and what hangs from them out of the %s body', (body) => {
+    for (const moment of moments) {
+      const matrices = matricesFor(body, moment);
+      const clothes = built((sculpt) => BODY_PIECES[body].build(sculpt, 0));
+      const trunk = only(clothes, posed(clothes, matrices), (bone) => !bone.includes('Arm'));
+      for (const side of SIDES) expect(crossings(posed(built((sculpt) => hand(sculpt, side, 0)), matrices), trunk), `hand ${moment.name} ${moment.share}`).toBe(0);
+      expect(crossings(posed(carriedOnly(body, 'lantern'), matrices), trunk), `lantern ${moment.name} ${moment.share}`).toBe(0);
+    }
+  });
+
+  it.each(everyFit.filter(({ extra }) => extra !== 'lantern'))('keeps $extra off the arms and the clothes of the $body body', ({ body, extra }) => {
+    for (const moment of moments) {
+      const matrices = matricesFor(body, moment);
+      const piece = carriedOnly(body, extra);
+      const load = only(piece, posed(piece, matrices), (bone) => bone === 'back');
+      const clothes = posed(built((sculpt) => BODY_PIECES[body].build(sculpt, 0)), matrices);
+      expect(crossings(load, clothes), `${moment.name} ${moment.share}`).toBe(0);
+    }
+  });
+});

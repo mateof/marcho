@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="gl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Armario de personaxes</title>
+    <style>
+      :root { color-scheme: dark; font: 16px/1.4 system-ui, sans-serif; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) 340px; background: #1b1230; color: #fff6e3; }
+      main { display: grid; place-items: center; overflow: auto; padding: 16px; }
+      canvas { display: block; border-radius: 12px; }
+      aside { background: #2a1d47; padding: 20px; display: grid; gap: 16px; align-content: start; overflow: auto; max-height: 100vh; }
+      h1 { font-size: 20px; margin: 0; }
+      fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+      legend { padding: 0 0 6px; color: #b79bff; }
+      button, select { font: inherit; color: inherit; min-height: 44px; border: 2px solid #5b4690; border-radius: 10px; background: #1b1230; padding: 0 12px; }
+      button[aria-pressed='true'] { background: #5fe3c0; border-color: #5fe3c0; color: #1b1230; }
+      :focus-visible { outline: 3px solid #fff6e3; outline-offset: 2px; }
+      label { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px; width: 100%; }
+      output { font-variant-numeric: tabular-nums; }
+      @media (max-width: 760px) { body { grid-template-columns: 1fr; } aside { max-height: none; } }
+    </style>
+  </head>
+  <body>
+    <main><canvas id="stage"></canvas></main>
+    <aside>
+      <h1>Armario de personaxes</h1>
+      <fieldset id="roles"><legend>Personaxe</legend></fieldset>
+      <fieldset id="clips"><legend>Animación</legend></fieldset>
+      <fieldset id="pieces"><legend>Roupa</legend></fieldset>
+      <fieldset id="views"><legend>Vista</legend></fieldset>
+      <fieldset>
+        <legend>Xiro</legend>
+        <label>Ángulo <input id="turn" type="range" min="-180" max="180" value="15" /></label>
+        <button id="spin" type="button" aria-pressed="false">Xirar só</button>
+        <button id="black" type="button" aria-pressed="false">Silueta</button>
+        <button id="crowd" type="button" aria-pressed="false">Catro e tres veciños</button>
+      </fieldset>
+      <output id="facts"></output>
+    </aside>
+    <script type="module" src="./wardrobe.ts"></script>
+  </body>
+</html>
