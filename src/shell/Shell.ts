@@ -18,7 +18,11 @@ import { castFor } from '../sim/cast';
 import { IDLE_INPUT, phaseOf, standingsOf } from '../sim/match';
 import { PLAYABLE_MAPS } from '../sim/maps';
 import { distancesFrom } from '../sim/maze/distances';
-import { cellAt } from '../sim/space';
+import { lengthOf } from '../sim/math';
+import { cellAt, centreX, centreZ } from '../sim/space';
+import { atTheFair } from '../sim/tricks';
+import { BASKETS } from '../sim/tricks/tables';
+import type { ItemId } from '../sim/tricks/types';
 import { TICK_RATE } from '../sim/tuning';
 import type { Level, MatchState, SimEvent } from '../sim/types';
 import { MAP_CHOICES, type ProfileStore, type Settings } from '../storage/profile';
@@ -39,7 +43,7 @@ import { type Outcome, ResultsScreen } from '../ui/screens/ResultsScreen';
 import { SettingsScreen } from '../ui/screens/SettingsScreen';
 import { type Hands, TouchControls } from '../ui/TouchControls';
 import { Commentary } from './Commentary';
-import { hazardsAround, helpersAround, isDodgedByBraking, meaningOfUse } from './neighbourhood';
+import { hazardsAround, helpersAround, isDodgedByBraking, meaningOfUse, type UseMeaning } from './neighbourhood';
 import { randomOutfit, type Slot, withPiece } from './outfits';
 import { freshSeed, pickMap, planMatch } from './plan';
 import { ScreenStack } from './ScreenStack';
@@ -57,7 +61,7 @@ const HINT_REACH = 6.5;
 const MENU_KEYS: Readonly<Record<string, MenuCommand>> = { ArrowUp: 'up', ArrowDown: 'down' };
 const GULL_HINT = 'lambona';
 const SPEAKERS = ['quico', 'herminia'];
-const BLOWS: Readonly<Partial<Record<SimEvent['type'], number>>> = { stun: 60, caught: 40, shove: 60, reel: 110, bite: 110, chaserWakes: 30 };
+const BLOWS: Readonly<Partial<Record<SimEvent['type'], number>>> = { stun: 60, caught: 40, shove: 60, reel: 110, bite: 110, chaserWakes: 30, trick: 60 };
 
 const canTakeFocus = (): boolean => window.self === window.top || navigator.userActivation?.hasBeenActive !== false;
 
@@ -391,7 +395,9 @@ export class Shell {
     this.names = setup.seats.map(({ character }) => PEOPLE[character as PersonId].name);
     this.hud.begin(this.names);
     setup.seats.forEach(({ character, outfit }, seat) => this.portraits.show(this.hud.images[seat], { id: character, outfit, framing: 'face' }));
-    this.loading.begin(setup.map, castFor(setup.difficulty, setup.round, setup.map).map((kind) => shownAs(setup.map, kind)), (image, id) => this.portraits.show(image, { id, framing: 'face' }));
+    const fair = this.fairOf(setup);
+    this.pauseScreen.offer(fair);
+    this.loading.begin(setup.map, castFor(setup.difficulty, setup.round, setup.map).map((kind) => shownAs(setup.map, kind)), fair, (image, id) => this.portraits.show(image, { id, framing: 'face' }));
     for (const id of SPEAKERS) this.portraits.show(element('img'), { id, framing: 'face' });
     this.view.setPaused(true);
     this.stack.reset('loading');
@@ -410,6 +416,10 @@ export class Shell {
       return;
     }
     if (attempt === this.attempt) this.begin();
+  }
+
+  private fairOf(setup: MatchSetup): ItemId[] {
+    return setup.rules.items ? atTheFair(setup) : [];
   }
 
   private begin(): void {
@@ -513,7 +523,8 @@ export class Shell {
     this.hud.teach(phase === 'overview' || this.hasMoved || !isPlaying || state.tick >= HELP_TICKS ? null : this.controlsHelp());
     const meaning = meaningOfUse(level, state, player);
     this.touch.mean(meaning, this.messages);
-    this.hud.ask(meaning, isPlaying && !this.hub.touching ? this.useKey() : null);
+    const showsKeys = isPlaying && !this.hub.touching;
+    this.hud.ask(meaning, showsKeys ? this.keyFor('act', 'E') : null, showsKeys ? this.keyFor('item', 'Q') : null);
     this.stepsToExit ??= distancesFrom(level, level.exits.map(({ cell }) => cell)).steps;
     const steps = this.stepsToExit;
     const stepsLeft = state.players.map(({ x, z }) => steps[cellAt(level.size, x, z)] ?? Infinity);
@@ -522,13 +533,15 @@ export class Shell {
     if (phase !== 'race' || !isPlaying) return;
     this.watchRivals(state, level, stepsLeft);
     this.teach(state, level);
+    this.teachTricks(state, level, meaning);
   }
 
-  private useKey(): HTMLElement {
+  private keyFor(action: 'act' | 'item', key: string): HTMLElement | null {
     const { inHand } = this.hub.gamepads;
-    if (this.hub.inUse !== 'gamepad' || !inHand) return element('kbd', {}, 'E');
-    const [label] = labelsInUse(gamepadFamily(inHand.id), this.hub.gamepads.bindingsOf(inHand), 'act');
-    return label ? padKey(label, this.messages) : element('kbd', {}, 'E');
+    if (this.hub.inUse !== 'gamepad' || !inHand) return element('kbd', {}, key);
+    const [label] = labelsInUse(gamepadFamily(inHand.id), this.hub.gamepads.bindingsOf(inHand), action);
+    if (label) return padKey(label, this.messages);
+    return action === 'act' ? element('kbd', {}, key) : null;
   }
 
   private watchRivals(state: MatchState, level: Level, stepsLeft: readonly number[]): void {
@@ -555,6 +568,14 @@ export class Shell {
     }
   }
 
+  private teachTricks(state: MatchState, level: Level, meaning: UseMeaning): void {
+    if (state.tricks === null || !this.hud.isQuiet) return;
+    if (meaning === 'slap' && this.store.noteHint('slap')) this.hud.say(this.commentary.itemHelp('slap'));
+    const { item, x, z } = state.players[PLAYER];
+    const isOverBasket = state.tricks.baskets.some(({ cell, openedBy }) => !openedBy.includes(PLAYER) && lengthOf(centreX(level.size, cell) - x, centreZ(level.size, cell) - z) < BASKETS.reach);
+    if (item !== null && isOverBasket && this.store.noteHint('handsFull')) this.hud.say(this.commentary.handsFull());
+  }
+
   private controlsHelp(): string {
     const { messages } = this;
     const { inUse: device, gamepads } = this.hub;
@@ -572,7 +593,7 @@ export class Shell {
     for (const event of events) {
       if (this.isRacing) this.sound.hear(event, level);
       if (event.type === 'finish' && event.player === PLAYER) this.noteTime(state);
-      const notice = this.commentary.read(event, state, level);
+      const notice = this.isRacing && event.type === 'basket' && event.player === PLAYER && this.store.noteHint(event.item) ? this.commentary.itemHelp(event.item) : this.commentary.read(event, state, level);
       if (notice && this.isRacing) this.hud.say(notice);
       if (event.type === 'gullFixes' && event.player === PLAYER && this.isRacing && isDodgedByBraking(state) && this.store.noteHint(GULL_HINT)) this.hud.say(this.commentary.gullWarning());
       const blow = BLOWS[event.type];
@@ -585,7 +606,7 @@ export class Shell {
   private noteTime(state: MatchState): void {
     const { finishedAt } = state.players[PLAYER];
     if (finishedAt === null || !this.setup || this.isKnownMaze) return;
-    this.isRecord = this.store.addTime(this.setup.difficulty, finishedAt / TICK_RATE, this.setup.map);
+    this.isRecord = this.store.addTime(this.setup.difficulty, finishedAt / TICK_RATE, this.setup.map, this.setup.rules.slaps || this.setup.rules.items);
   }
 
   private shake(milliseconds: number): void {
@@ -647,8 +668,8 @@ export class Shell {
     const { language } = this.settings;
     const { messages } = this;
     document.title = messages.title;
-    for (const screen of [this.home, this.race, this.pauseScreen, this.settingsScreen, this.gamepad, this.lost]) screen.translate(messages);
-    for (const screen of [this.character, this.guide, this.loading, this.results, this.hud]) screen.translate(language);
+    for (const screen of [this.home, this.race, this.settingsScreen, this.gamepad, this.lost]) screen.translate(messages);
+    for (const screen of [this.character, this.guide, this.loading, this.pauseScreen, this.results, this.hud]) screen.translate(language);
     this.touch.translate(messages);
     this.refreshTexts();
   }
@@ -656,8 +677,9 @@ export class Shell {
   private refreshTexts(): void {
     const { messages, person, outfit, settings } = this;
     const { language, difficulty, rivals } = settings;
+    const hasTricks = settings.slaps || settings.items;
     const map = MAP_CHOICES.includes(settings.map) ? settings.map : PLAYABLE_MAPS[0];
-    const best = map === 'random' ? null : this.store.bestTime(difficulty, map);
+    const best = map === 'random' ? null : this.store.bestTime(difficulty, map, hasTricks);
     const bestText = best === null ? messages.noBest : formatTime(best);
     this.home.show({
       name: PEOPLE[person].name,
@@ -667,9 +689,9 @@ export class Shell {
       race: [messages[difficulty], rivalsText(rivals, messages), ...(map === 'random' ? [] : [bestText])].join(' · '),
     });
     this.character.show(person, outfit, language);
-    this.race.show({ ...settings, map }, (id) => this.store.bestTime(difficulty, id));
+    this.race.show({ ...settings, map }, (id) => this.store.bestTime(difficulty, id, hasTricks));
     this.pauseScreen.show(settings.hands);
-    this.settingsScreen.show(settings);
+    this.settingsScreen.show(settings, this.setup !== null);
     if (this.stack.current === 'home') this.portraits.show(this.home.portrait, { id: person, outfit, framing: 'face' });
     if (this.stack.current !== 'character') return;
     for (const id of PERSON_IDS) this.portraits.show(this.character.portraits[id], { id, outfit: this.store.profile.outfits[id], framing: 'face' });

@@ -41,6 +41,10 @@ function hasHadEnough(state: MatchState, { hits }: Tricks, victim: number, trick
   );
 }
 
+export function canBeHit(level: Level, state: MatchState, tricks: Tricks, victim: number, trick: TrickId): boolean {
+  return isFairVictim(level, state, victim) && !hasHadEnough(state, tricks, victim, trick);
+}
+
 function judge(level: Level, state: MatchState, tricks: Tricks, { victim, trick }: Blow): Verdict {
   const { airTicks, effects } = state.players[victim];
   const { isJumped, isStoppedByUmbrella } = TRICKS[trick];

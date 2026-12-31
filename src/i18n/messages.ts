@@ -259,6 +259,18 @@ const gl = {
   waterSlide: 'Tobogán de auga',
   slideHelp: 'Aos lados: carril. A favor: máis rápido.',
   cleanSlide: 'Baixada limpa!',
+  queimadaDoes: 'Tres segundos sen que nada che faga dano.',
+  paraugasDoes: 'Para un golpe: gaivota, castaña, vieira, tinta ou orballo.',
+  alloDoes: 'Seis segundos sen que se che achegue quen te persegue.',
+  herbasDoes: 'Tres segundos moi rápido, pero facendo eses.',
+  pementoDoes: 'Uns pican e outros non: carreira ou lume pola boca.',
+  platanoDoes: 'Queda detrás de ti. Quen a pise, esvara. Ti tamén.',
+  orballoDoes: 'Unha nube molla o rival máis próximo cinco segundos.',
+  vieiraDoes: 'Roda, rebota e senta o primeiro que toque. Ti tamén.',
+  tintaDoes: 'Mancha a pantalla de todos os rivais.',
+  polboDoes: 'Un raxo agarra o rival que vai diante.',
+  slapDoes: 'Só cun rival diante e a man. Esquívase saltando.',
+  basketHow: 'Pasa por riba dun cesto para abrilo. Só levas un obxecto á vez.',
 };
 
 export type Messages = Record<keyof typeof gl, string>;
@@ -522,6 +534,18 @@ const es: Messages = {
   waterSlide: 'Tobogán de agua',
   slideHelp: 'A los lados: carril. A favor: más rápido.',
   cleanSlide: '¡Bajada limpia!',
+  queimadaDoes: 'Tres segundos sin que nada te haga daño.',
+  paraugasDoes: 'Para un golpe: gaviota, castaña, vieira, tinta u orballo.',
+  alloDoes: 'Seis segundos sin que se te acerque quien te persigue.',
+  herbasDoes: 'Tres segundos muy rápido, pero haciendo eses.',
+  pementoDoes: 'Unos pican y otros no: carrera o fuego por la boca.',
+  platanoDoes: 'Se queda detrás de ti. Quien la pise, resbala. Tú también.',
+  orballoDoes: 'Una nube moja al rival más cercano cinco segundos.',
+  vieiraDoes: 'Rueda, rebota y sienta al primero que toque. A ti también.',
+  tintaDoes: 'Mancha la pantalla de todos los rivales.',
+  polboDoes: 'Un tentáculo agarra al rival que va delante.',
+  slapDoes: 'Solo con un rival delante y a mano. Se esquiva saltando.',
+  basketHow: 'Pasa por encima de un cesto para abrirlo. Solo llevas un objeto a la vez.',
 };
 
 const en: Messages = {
@@ -783,6 +807,18 @@ const en: Messages = {
   waterSlide: 'Water slide',
   slideHelp: 'Sideways: lane. Downhill: faster.',
   cleanSlide: 'Clean run!',
+  queimadaDoes: 'Nothing can hurt you for three seconds.',
+  paraugasDoes: 'Stops one hit: gull, chestnut, scallop, ink or drizzle.',
+  alloDoes: 'Whoever chases you keeps away for six seconds.',
+  herbasDoes: 'Very fast for three seconds, but zigzagging.',
+  pementoDoes: 'Some are hot and some are not: a sprint or fire breath.',
+  platanoDoes: 'Stays behind you. Whoever steps on it slips. You too.',
+  orballoDoes: 'A cloud soaks the nearest rival for five seconds.',
+  vieiraDoes: 'Rolls, bounces and seats the first one it hits. You too.',
+  tintaDoes: 'Stains the screen of every rival.',
+  polboDoes: 'A tentacle grabs the rival ahead of you.',
+  slapDoes: 'Only with a rival right in front of you. Jump to dodge it.',
+  basketHow: 'Run over a basket to open it. You carry one item at a time.',
 };
 
 export const MESSAGES: Record<Language, Messages> = { gl, es, en };

@@ -3,6 +3,7 @@ import { levelFor, MatchRun } from '../../src/game/MatchRun';
 import type { MatchSetup } from '../../src/game/contract';
 import { fingerprint } from '../../src/sim/fingerprint';
 import { MATCH } from '../../src/sim/tuning';
+import { bodyAt } from '../support/trickArena';
 
 vi.mock('../../src/sim/maps', async (original) => {
   const { TRIALS, withTrialRules } = await import('../support/trialMaps');
@@ -110,7 +111,7 @@ describe('a match in motion', () => {
 
   it('draws what flies between two steps where it was going, and a new thing where it appears', () => {
     const run = new MatchRun(levelFor(setup), { ...setup, rules: { slaps: false, items: true } });
-    const body = { id: 7, trick: 'vieira' as const, by: 0, x: 1, z: 2, vx: 0, vz: 0, ticksLeft: 60 };
+    const body = { ...bodyAt(1, 2), id: 7, trick: 'tinta' as const };
     run.state.tricks!.bodies = [body];
     run.advance(1 / 60);
     expect(run.snapshot().bodies).toEqual([body]);

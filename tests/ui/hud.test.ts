@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { MESSAGES } from '../../src/i18n/messages';
 import { createMatch } from '../../src/sim/match';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { Hud } from '../../src/ui/Hud';
@@ -43,6 +44,21 @@ describe('Hud', () => {
     expect(isStained()).toBe(true);
     show({ stainTicks: 0 });
     expect(isStained()).toBe(false);
+  });
+
+  it('shows apart what is carried for the chaser and the item, each with its own drawing', () => {
+    const shown = (): string[] =>
+      Array.from(hud.root.querySelectorAll<HTMLElement>('.hud-bag'))
+        .filter(({ hidden }) => !hidden)
+        .map(({ textContent }) => textContent);
+    show({});
+    expect(shown()).toEqual([]);
+    show({ carries: 'chestnut', armed: true, item: 'queimada' });
+    expect(shown()).toEqual([MESSAGES.gl.chestnut, MESSAGES.gl.queimada]);
+    show({ item: 'vieira' });
+    expect(shown()).toEqual([MESSAGES.gl.vieira]);
+    show({ item: null });
+    expect(shown()).toEqual([]);
   });
 
   it('only reads aloud what already has a bubble in the world', () => {

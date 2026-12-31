@@ -3,7 +3,7 @@ import type { HazardVariantId } from '../../src/sim/hazards';
 import { createMatch, stepMatch } from '../../src/sim/match';
 import { centreX } from '../../src/sim/space';
 import { TRICK_LIMITS } from '../../src/sim/tricks/tables';
-import type { TrickRules } from '../../src/sim/tricks/types';
+import type { TrickBody, TrickRules } from '../../src/sim/tricks/types';
 import type { Level, MatchState, PlayerInput, SimEvent } from '../../src/sim/types';
 
 export const ALL_TRICKS: TrickRules = { slaps: true, items: true };
@@ -33,4 +33,8 @@ export function trickArena(players: number, rules: TrickRules = ALL_TRICKS, vari
     return events;
   };
   return { level, state, placeAt, run };
+}
+
+export function bodyAt(x: number, z: number): TrickBody {
+  return { id: 0, trick: 'platano', by: 1, x, z, vx: 0, vz: 0, ticksLeft: 60, bouncesLeft: 0, warned: [], passed: [] };
 }

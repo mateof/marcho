@@ -1,0 +1,162 @@
+import { describe, expect, it } from 'vitest';
+import { centreX } from '../../../src/sim/space';
+import { SHELL } from '../../../src/sim/tricks/tables';
+import type { PlayerInput, SimEvent } from '../../../src/sim/types';
+import { EASTWARDS, STILL } from '../../support/arena';
+import { trickArena, type TrickArena } from '../../support/trickArena';
+
+const USING: PlayerInput = { ...STILL, item: true };
+const JUMPING: PlayerInput = { ...STILL, jump: true };
+
+function thrown(players: number, victimAt = 6): TrickArena & { still: PlayerInput[] } {
+  const arena = trickArena(players);
+  arena.state.tricks!.baskets = [];
+  Object.assign(arena.state.players[0], { item: 'vieira', facingX: 1, facingZ: 0 });
+  if (players > 1) arena.placeAt(1, victimAt);
+  if (players > 2) arena.placeAt(2, 2);
+  const still = arena.state.players.map(() => STILL);
+  arena.run([USING, ...still.slice(1)], 1);
+  return { ...arena, still };
+}
+
+const ofTrick = (events: readonly SimEvent[], type: SimEvent['type']): SimEvent[] => events.filter((event) => event.type === type);
+
+describe('a scallop', () => {
+  it('rolls at ten units a second along the corridor and lasts three seconds', () => {
+    const { state, run, still } = thrown(1);
+    const [shell] = state.tricks!.bodies;
+    const { x } = shell;
+    run(still, 30);
+    expect(state.tricks!.bodies[0].x - x).toBeCloseTo(5);
+    state.players[0].shieldTicks = 1000;
+    state.tricks!.bodies[0].vx *= -1;
+    state.tricks!.bodies[0].x -= 1;
+    run(still, 149);
+    expect(state.tricks!.bodies).toHaveLength(1);
+    run(still, 1);
+    expect(state.tricks!.bodies).toEqual([]);
+  });
+
+  it('warns whoever has it coming, seats them for seven tenths and stops there', () => {
+    const { state, run, still } = thrown(3);
+    const events = run(still, 60);
+    expect(events).toContainEqual({ type: 'trickWarns', player: 1, trick: 'vieira', by: 0 });
+    expect(ofTrick(events, 'trick')).toEqual([{ type: 'trick', player: 1, trick: 'vieira', by: 0 }]);
+    expect(state.tricks!.bodies).toEqual([]);
+    const seatedFor = ofTrick(run(still, 60), 'effectEnds').length;
+    expect(seatedFor).toBe(1);
+  });
+
+  it('takes the controls away while seated', () => {
+    const { state, run, still } = thrown(2);
+    while (state.players[1].effects.seated === 0) run(still, 1);
+    const { x } = state.players[1];
+    run([STILL, EASTWARDS], 41);
+    expect(state.players[1].x).toBeCloseTo(x);
+    run([STILL, EASTWARDS], 20);
+    expect(state.players[1].x).toBeGreaterThan(x + 0.5);
+  });
+
+  it('is jumped over, and counts as one escape however long it is under the feet', () => {
+    const { state, run, still } = thrown(2);
+    while (state.tricks!.bodies[0].x < state.players[1].x - 2) run(still, 1);
+    const events = run([STILL, JUMPING], 30);
+    expect(ofTrick(events, 'trickMisses')).toEqual([{ type: 'trickMisses', player: 1, trick: 'vieira', by: 0, why: 'jumped' }]);
+    expect(ofTrick(events, 'trick')).toEqual([]);
+    expect(state.tricks!.bodies).toHaveLength(1);
+  });
+
+  it('passes by whoever keeps to the other side of the corridor', () => {
+    const { state, run, still } = thrown(2);
+    state.tricks!.bodies[0].z = 0.8;
+    state.players[1].z = -0.3;
+    expect(ofTrick(run(still, 60), 'trick')).toEqual([]);
+  });
+
+  it('comes back after hitting a wall, also for the one who threw it, and dies at the fourth wall', () => {
+    const { level, state, run, still } = thrown(1);
+    const wall = 7;
+    const side = level.exits[0].path[wall];
+    level.passages[side] &= ~1;
+    level.exits.push({ ...level.exits[0], cell: level.exits[0].path[0] });
+    const [shell] = state.tricks!.bodies;
+    while (shell.vx > 0) run(still, 1);
+    expect(shell.x).toBeLessThanOrEqual(centreX(level.size, side) + 1.3 - SHELL.radius + 1e-9);
+    expect(shell.bouncesLeft).toBe(2);
+    expect(ofTrick(run(still, 90), 'trick')).toEqual([{ type: 'trick', player: 0, trick: 'vieira', by: 0 }]);
+
+    const short = thrown(1);
+    for (const step of [3, 5]) short.level.passages[short.level.exits[0].path[step]] &= ~0b0101;
+    short.level.passages[short.level.exits[0].path[4]] &= ~0b0101;
+    short.state.players[0].shieldTicks = 1000;
+    let bounces = 0;
+    let way = 1;
+    while (short.state.tricks!.bodies.length > 0) {
+      short.run(short.still, 1);
+      const [rolling] = short.state.tricks!.bodies;
+      if (rolling && Math.sign(rolling.vx) !== way) {
+        way = -way;
+        bounces += 1;
+      }
+    }
+    expect(bounces).toBe(3);
+  });
+
+  it('is stopped by an umbrella and goes past whoever nothing can hurt', () => {
+    const covered = thrown(2);
+    covered.state.players[1].effects.umbrella = 500;
+    expect(covered.run(covered.still, 60)).toContainEqual({ type: 'umbrellaFlips', player: 1, trick: 'vieira' });
+    expect(covered.state.tricks!.bodies).toEqual([]);
+    const blessed = thrown(2);
+    blessed.state.players[1].shieldTicks = 500;
+    expect(ofTrick(blessed.run(blessed.still, 60), 'trick')).toEqual([]);
+    expect(blessed.state.tricks!.bodies).toHaveLength(1);
+  });
+
+  it('is one at a time for each player, who keeps the next one until then', () => {
+    const { state, run, still } = thrown(2);
+    state.players[1].shieldTicks = 1000;
+    state.players[0].item = 'vieira';
+    run(still, 1);
+    expect(run([USING, STILL], 1)).toContainEqual({ type: 'itemWaits', player: 0, item: 'vieira' });
+    expect(state.players[0].item).toBe('vieira');
+    state.players[1].item = 'vieira';
+    run([STILL, USING], 1);
+    expect(state.tricks!.bodies.map(({ by }) => by)).toEqual([0, 1]);
+    run(still, 1);
+  });
+
+  it('goes along the corridor even when thrown looking at a wall', () => {
+    const { state, run, placeAt } = trickArena(1);
+    placeAt(0, 4);
+    Object.assign(state.players[0], { item: 'vieira', facingX: 0.2, facingZ: 0.98 });
+    state.tricks!.baskets = [];
+    run([USING], 1);
+    expect(state.tricks!.bodies[0]).toMatchObject({ vz: 0 });
+    expect(state.tricks!.bodies[0].vx).toBeGreaterThan(0);
+  });
+
+  it('leaves by the exit without breaking anything', () => {
+    const { level, state, run, placeAt } = trickArena(1);
+    state.tricks!.baskets = [];
+    placeAt(0, level.exits[0].path.length - 1);
+    Object.assign(state.players[0], { item: 'vieira', facingX: 1, facingZ: 0 });
+    run([USING], 1);
+    run([STILL], 20);
+    expect(state.tricks!.bodies).toEqual([]);
+  });
+});
+
+describe('the queimada', () => {
+  it('protects for three seconds and then ends', () => {
+    const { state, run } = trickArena(1);
+    state.tricks!.baskets = [];
+    state.players[0].item = 'queimada';
+    expect(run([USING], 1)).toEqual([{ type: 'itemUsed', player: 0, item: 'queimada' }]);
+    expect(state.players[0]).toMatchObject({ item: null, shieldTicks: 180 });
+    run([STILL], 179);
+    expect(state.players[0].shieldTicks).toBe(1);
+    expect(run([STILL], 1)).toEqual([{ type: 'effectEnds', player: 0, effect: 'flame' }]);
+    expect(state.players[0].shieldTicks).toBe(0);
+  });
+});

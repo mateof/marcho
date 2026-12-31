@@ -11,6 +11,7 @@ export interface BotSkill {
   stroll: number;
   departureTicks: readonly [soonest: number, latest: number];
   dodges: number;
+  slaps: number;
   preference: Record<RouteKind, number>;
 }
 
@@ -26,6 +27,7 @@ export const SKILLS: Record<Difficulty, BotSkill> = {
     stroll: 0.62,
     departureTicks: [180, 480],
     dodges: 0.3,
+    slaps: 0.2,
     preference: { long: 0.7, middle: 0.1, short: 0.1 },
   },
   normal: {
@@ -39,6 +41,7 @@ export const SKILLS: Record<Difficulty, BotSkill> = {
     stroll: 0.8,
     departureTicks: [20, 120],
     dodges: 0.6,
+    slaps: 0.4,
     preference: { long: 0.25, middle: 0.25, short: 0.25 },
   },
   hard: {
@@ -52,6 +55,7 @@ export const SKILLS: Record<Difficulty, BotSkill> = {
     stroll: 0.78,
     departureTicks: [10, 60],
     dodges: 0.9,
+    slaps: 0.6,
     preference: { long: 0.1, middle: 0.1, short: 0.7 },
   },
 };

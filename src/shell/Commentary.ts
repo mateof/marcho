@@ -2,6 +2,8 @@ import { bubbleText } from '../i18n/bubbles';
 import { fill } from '../i18n/format';
 import type { Language } from '../i18n/languages';
 import { MESSAGES, type Messages } from '../i18n/messages';
+import type { ItemId, TrickId } from '../sim/tricks/types';
+import { ITEM_HELP } from '../ui/FairList';
 import { neighbourText } from '../i18n/neighbours';
 import { shownAs } from '../render/maps';
 import { lengthOf } from '../sim/math';
@@ -20,6 +22,16 @@ export interface Notice {
 }
 
 const PLAYER = 0;
+const TRICK_NAMES: Record<Exclude<TrickId, 'slap'>, keyof Messages> = {
+  chestnut: 'chestnut',
+  loaf: 'loaf',
+  fire: 'pementoHot',
+  platano: 'platano',
+  orballo: 'orballo',
+  vieira: 'vieira',
+  tinta: 'tinta',
+  polbo: 'polbo',
+};
 const ARROWS = ['→', '↓', '←', '↑'];
 
 export class Commentary {
@@ -39,6 +51,14 @@ export class Commentary {
   hint(kind: string): Notice | null {
     const text = neighbourText(kind, this.language);
     return text && { text: text.hint, detail: text.name, tone: 'plain' };
+  }
+
+  itemHelp(id: ItemId | 'slap'): Notice {
+    return { text: this.messages[id], detail: this.messages[ITEM_HELP[id]], tone: 'plain' };
+  }
+
+  handsFull(): Notice {
+    return { text: this.messages.handsFull, detail: this.messages.basketHow, tone: 'plain' };
   }
 
   gullWarning(): Notice {
@@ -108,6 +128,16 @@ export class Commentary {
           isInBubble: true,
         };
       }
+      case 'basket':
+        return { text: messages[event.item], tone: 'good' };
+      case 'itemUsed':
+        return event.item === 'queimada' ? { text: messages.queimadaOn, tone: 'good' } : null;
+      case 'trickWarns':
+        return event.trick === 'vieira' ? { text: messages.vieiraWarns, tone: 'alert' } : null;
+      case 'trick':
+        return this.readTrick(event);
+      case 'trickMisses':
+        return event.why === 'spared' ? null : { text: messages.gullMissed, tone: 'good', yieldsToAlerts: true };
       case 'splat':
         return { text: messages.gullHit, detail: messages.lambona, tone: 'alert' };
       case 'gullMisses':
@@ -120,6 +150,13 @@ export class Commentary {
       default:
         return null;
     }
+  }
+
+  private readTrick({ trick, by }: Extract<SimEvent, { type: 'trick' }>): Notice {
+    const { messages } = this;
+    if (trick === 'slap') return { text: messages.gotSlapped, detail: this.nameOf(by), tone: 'alert' };
+    const name = messages[TRICK_NAMES[trick]];
+    return { text: by === PLAYER ? name : fill(messages.hitBy, { name: this.nameOf(by), trick: name }), tone: 'alert' };
   }
 
   private isCloseShave({ players: [player], gulls: [gull], chaser }: MatchState): boolean {

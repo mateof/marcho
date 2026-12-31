@@ -132,7 +132,7 @@ export class WorldView {
   private readonly ownMark: OwnMark | null;
   private readonly groundEffects: GroundEffects;
   private readonly paintTracks: PaintTracks | null;
-  private readonly tricks = new TrickStage();
+  private readonly tricks: TrickStage;
   private readonly rides = new RideStage();
   private readonly edges = new EdgeMarks();
   private readonly vignette = new Vignette();
@@ -189,6 +189,7 @@ export class WorldView {
     this.chaser = new Chaser(level, cloakroom, this.vision);
     this.helpers = new Helpers(level, cloakroom, this.vision);
     this.pickups = new Pickups(level, entrants.length, toy, this.vision);
+    this.tricks = new TrickStage(level, entrants.length, toy, this.vision);
     this.particles = new Particles(toy);
     this.chatter = new Chatter(level, entrants[0].role, this.vision, this.helpers, speech);
     this.ownMark = speech && this.showcaseRadius === null ? new OwnMark(speech('you')) : null;

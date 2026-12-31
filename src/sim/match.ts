@@ -47,7 +47,7 @@ export function createMatch(level: Level, options: MatchOptions): MatchState {
     helpersReadyAt: level.helpers.map(() => tick),
     sky: createSky(level, options.gulls ?? 'common'),
     gulls: createGulls(players),
-    tricks: createTricks(level, options.rules ?? NO_TRICKS),
+    tricks: createTricks(level, options.players, options.rules ?? NO_TRICKS),
     events: [],
   };
 }

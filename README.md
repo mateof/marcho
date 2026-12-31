@@ -18,12 +18,14 @@ A race to get out of a maze, in the browser. You see the whole map for a few sec
 
 ## Controls
 
-| | Move | Jump | Use | Pause |
-| --- | --- | --- | --- | --- |
-| Keyboard | Arrows, WASD | Space | E, Shift | Esc, P |
-| Gamepad | Stick, cross | A, RB | X, LB | Start |
-| One thumb | Swipe to run to the next wall, hold to brake | Tap | Button, when it does something | Button |
-| Two thumbs | Floating stick | Button | Button | Button |
+| | Move | Jump | Use | Item | Pause |
+| --- | --- | --- | --- | --- | --- |
+| Keyboard | Arrows, WASD | Space | E, Shift | Q | Esc, P |
+| Gamepad | Stick, cross | A, RB | X, LB | Y | Start, B |
+| One thumb | Swipe to run to the next wall, hold to brake | Tap | Button, when it does something | The same button | Button |
+| Two thumbs | Floating stick | Button | Button | The same button | Button |
+
+The use button does what its label says: with nothing more urgent at hand, it uses the item too.
 
 North is always up. Any other gamepad can be set up button by button. The menus also work with the keyboard and with a gamepad.
 
@@ -242,13 +244,29 @@ Only one blow a tick lands on each victim: the nearest. A tie goes by the start 
 
 **Tables**, in `src/sim/tricks/tables.ts`. `EFFECTS` has how long each effect lasts, its `pace`, its `grip` and whether it takes the controls away (`isHelpless`) or protects (`shields`). Of the `gift` effects, or of the `harm` ones, only one at a time. Hurries never add up: the biggest counts, a greeting included, and none may go above 1.5. Among the slow ones, the heaviest. `TRICKS` says which effect each trick gives and how it is avoided. `ITEMS` has the group and the weights of each item and whether it `isFar`, for everybody and once every twelve seconds. `TRICK_LIMITS` has the caps.
 
-**Where to plug in.** Nothing uses these yet. The shared files (`types.ts`, `player.ts`, `match.ts`, `gulls.ts`, `view.ts`, `driver.ts`, `MatchRun.ts`, `WorldView.ts`, `messages.ts`) already call them:
+**The fair.** `fairOf`, in `src/sim/tricks/fair.ts`, chooses the items of a race from its map, its difficulty and its round: the first two easy races have the simplest three, and after them each block of three races goes through the three rows of `FAIR_ROWS` in a shuffled order, each with the speciality of its map. `atTheFair` is the one to ask: it leaves out the items that have no move yet.
+
+**The baskets.** Three on each way out and two off them, the same for everybody but opened by each player on their own: `openedBy` has who has already taken theirs. Running over one with the hand empty gives an item, with more weight for the ones that suit whoever is ahead or behind. With the hand full it stays there.
+
+**What to draw.** `src/render/tricks` has plain shapes for now, one for each item. Each thing is in the state for as long as it lasts, and the events are for what happens once:
+
+| Thing | State | Events |
+| --- | --- | --- |
+| Basket | `tricks.baskets[n]`: `cell`, and `openedBy` to hide it from whoever took theirs | `basket` with its `player`, `basket` and `item` |
+| Item in the hand | `player.item` | `itemUsed` when it leaves the hand, `itemWaits` when it cannot be used yet |
+| Queimada | `player.effects.flame`, the ticks left | `itemUsed`, and `effectEnds` with `flame` |
+| Vieira | `snapshot.bodies` with `trick: 'vieira'`: `x`, `z`, `vx`, `vz` and `bouncesLeft`, which goes down at each wall | `itemUsed`, `trickWarns` for each player it is heading for, and `trick` or `trickMisses` |
+| Slap | `tricks.slaps`: `by`, `victim` and `ticksLeft` until the hand comes down. Then `effects.slapped` in the victim and `effects.winded` in the slapper | `trickWarns` as the hand goes up, and `trick` or `trickMisses`, whose `why` is `short` if the victim got away |
+
+A shell that is out of sight but heading for the player gives a `trickWarns`: a mark at the edge of the screen, on the side it comes from, is still to be drawn.
+
+**Where to plug in.** The shared files (`types.ts`, `player.ts`, `match.ts`, `gulls.ts`, `view.ts`, `driver.ts`, `MatchRun.ts`, `WorldView.ts`, `messages.ts`) already call them:
 
 | Part | Hook | What it is |
 | --- | --- | --- |
 | Tricks | `ITEM_MOVES`, in `src/sim/tricks/index.ts` | What each item does: its blows, `[]` if it hits nobody now, or `null` to keep it in the hand |
 | Tricks | `answer` and `stepTricks`, in the same file | The slap and the throw go before `useItem`; what `bodies` do goes before `landBlows` |
-| Tricks | `Tricks`, `TrickBody` and `TrickEvent`, in `src/sim/tricks/types.ts` | Their state and events, for example the baskets |
+| Tricks | `Tricks`, `TrickBody` and `TrickEvent`, in `src/sim/tricks/types.ts` | Their state and events |
 | Tricks | `TRICK_PLAYS`, in `src/sim/ai/tricks.ts` | How the rivals play. `view.tricks` has the rivals and `bodies` in sight |
 | Tricks | `TrickStage`, in `src/render/tricks/TrickStage.ts` | The drawing. `snapshot.bodies` is already between two steps |
 | Rides | `RIDES`, in `src/sim/slides.ts` | `startsSliding` after each step of a player, `keepSliding` instead of it while `player.slide`, and `meetTurbos` once a tick |

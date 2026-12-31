@@ -36,6 +36,24 @@ describe('gamepad', () => {
     expect(inputFromGamepad(pad)).toEqual({ ...still, z: INPUT_RANGE, jump: true });
   });
 
+  it('uses the item with Y, whatever each gamepad calls it, and still pauses with B', () => {
+    const pad = fakePad();
+    pad.hold(3);
+    expect(inputFromGamepad(pad)).toEqual({ ...still, item: true });
+    pad.hold(3, false);
+    pad.hold(1);
+    expect(inputFromGamepad(pad)).toEqual(still);
+    expect(labelsInUse('deck', null, 'item')).toEqual([{ text: 'Y' }]);
+  });
+
+  it('keeps a gamepad that was set up before there were items', () => {
+    const pad = fakePad();
+    pad.hold(3);
+    const old = parseBindings({ jump: { kind: 'button', index: 0 }, act: { kind: 'button', index: 2 } });
+    expect(Object.keys(old)).toEqual(['jump', 'act']);
+    expect(inputFromBindings(old, pad, new Set())).toMatchObject({ jump: false, act: false, item: false });
+  });
+
   it('moves through the menus with the stick', () => {
     expect(commandsFromGamepad(fakePad({ axes: [0, 1, 0, 0] }))).toEqual(['down']);
   });

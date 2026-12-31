@@ -1,3 +1,5 @@
+import { TICK_RATE } from '../tuning';
+import type { MapId } from '../types';
 import type { EffectId, ItemId, TrickId } from './types';
 
 export interface Effect {
@@ -78,4 +80,45 @@ export const TRICK_LIMITS = {
   mostHits: 3,
   hitsWithin: 3600,
   cellsFromExit: 3,
+};
+
+export const FAIR_ROWS: readonly (readonly ItemId[])[] = [
+  ['queimada', 'pemento', 'platano', 'tinta'],
+  ['paraugas', 'herbas', 'orballo', 'vieira'],
+  ['allo', 'pemento', 'platano', 'polbo'],
+];
+
+export const FIRST_FAIR: readonly ItemId[] = ['queimada', 'platano', 'pemento'];
+
+export const SPECIALITIES: Record<MapId, { item: ItemId; spare: ItemId }> = {
+  porto: { item: 'polbo', spare: 'tinta' },
+  redes: { item: 'platano', spare: 'orballo' },
+  coruna: { item: 'tinta', spare: 'polbo' },
+  vigo: { item: 'vieira', spare: 'tinta' },
+  corme: { item: 'orballo', spare: 'platano' },
+  santiago: { item: 'paraugas', spare: 'queimada' },
+  castros: { item: 'allo', spare: 'paraugas' },
+};
+
+export const BASKETS = {
+  onEachWay: 3,
+  offTheWays: 2,
+  cellsFromCentre: 5,
+  reach: 0.9,
+};
+
+export const SLAP = {
+  startReach: 1.4,
+  landReach: 1.8,
+  warnTicks: 12,
+  againTicks: 360,
+};
+
+export const SHELL = {
+  speed: 10 / TICK_RATE,
+  radius: 0.35,
+  reach: 0.7,
+  bounces: 3,
+  ticks: 180,
+  warnReach: 9,
 };

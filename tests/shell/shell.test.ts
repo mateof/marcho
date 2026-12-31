@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../../src/shell/Shell';
+import { MESSAGES } from '../../src/i18n/messages';
 import { stepMatch } from '../../src/sim/match';
+import { centreX, centreZ } from '../../src/sim/space';
+import { atTheFair } from '../../src/sim/tricks';
 import { GULLS, TICK_RATE } from '../../src/sim/tuning';
 import { DIFFICULTIES, type SimEvent } from '../../src/sim/types';
 import { type KeyValueStore, ProfileStore } from '../../src/storage/profile';
@@ -421,6 +424,7 @@ describe('Shell', () => {
   });
 
   it('shows the results after the end and keeps the best time', async () => {
+    store.profile.settings.items = false;
     await race();
     getOut(0, 1800);
     view.state.over = true;
@@ -459,6 +463,7 @@ describe('Shell', () => {
   });
 
   it('does not count a time in a maze that was already known, and says why', async () => {
+    store.profile.settings.items = false;
     await race();
     getOut(0, 1800);
     press('.hud-results');
@@ -478,6 +483,7 @@ describe('Shell', () => {
   });
 
   it('counts the time of a maze that needed a second try to load', async () => {
+    store.profile.settings.items = false;
     const complaint = vi.spyOn(console, 'error').mockImplementation(() => {});
     view.failing = new Error('no maze');
     press('.home .primary');
@@ -558,5 +564,112 @@ describe('Shell', () => {
     expect(() => happen({ type: 'eclipse', player: 0 } as unknown as SimEvent)).not.toThrow();
     stepMatch(view.level, view.state, view.state.players.map(() => ({ x: 0, z: 0, jump: false, act: false, item: false })));
     expect(() => view.follow(view.state, view.level)).not.toThrow();
+  });
+
+  const toggle = (name: string): void => {
+    const input = overlay.querySelector(`input[name="${name}"]`)!;
+    input.checked = !input.checked;
+    send(input, 'change');
+  };
+  const isShown = (selector: string): boolean => overlay.querySelector(selector)?.hidden === false;
+
+  it('races with items and without slaps unless told otherwise in the settings', async () => {
+    await race();
+    key('Escape');
+    press('.pause .dialog-actions button', 4);
+    expect(overlay.querySelector('.settings [role="status"]')?.hidden).toBe(false);
+    toggle('slaps');
+    toggle('items');
+    key('Escape');
+    press('.pause .dialog-actions button', 0);
+    expect(view.setups.map(({ rules }) => rules)).toEqual([{ slaps: false, items: true }]);
+    getOut(0, 1800);
+    press('.hud-results');
+    press('.results-foot .primary');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(view.setups[1].rules).toEqual({ slaps: true, items: false });
+  });
+
+  it('says that a change waits for the next race only while there is one, and that there are slaps before it', () => {
+    press('.home .pair button', 1);
+    expect(overlay.querySelector('.settings [role="status"]')?.hidden).toBe(true);
+    toggle('slaps');
+    key('Escape');
+    expect(isShown('.with-slaps')).toBe(true);
+    toggle('slaps');
+    expect(isShown('.with-slaps')).toBe(false);
+  });
+
+  it('shows what is at the fair while loading, and what it does in the pause, but not without items', async () => {
+    store.takeRound('easy');
+    press('.home .primary');
+    const wares = [...atTheFair(view.setups[0])];
+    expect(wares.length).toBeGreaterThan(0);
+    const names = (selector: string): string[] => overlay.querySelectorAll(`${selector} li b`).map(({ textContent }) => textContent);
+    expect(isShown('.loading .fair')).toBe(true);
+    expect(names('.loading .fair')).toEqual(wares.map((id) => MESSAGES.gl[id]));
+    await vi.advanceTimersByTimeAsync(5000);
+    key('Escape');
+    expect(names('.pause .fair')).toEqual(wares.map((id) => MESSAGES.gl[id]));
+    press('.pause .dialog-actions button', 2);
+    store.profile.settings.items = false;
+    press('.home .primary');
+    expect(isShown('.loading .fair')).toBe(false);
+    expect(isShown('.pause .fair')).toBe(false);
+  });
+
+  it('keeps the times with items or slaps apart from the others, and shows the ones that count', async () => {
+    store.addTime('easy', 20);
+    await race();
+    getOut(0, 1800);
+    expect(store.profile.records.easy).toBe(20);
+    expect(store.profile.trickRecords.porto?.easy).toBe(30);
+    view.state.over = true;
+    happen({ type: 'over' });
+    pass(3);
+    key('Escape');
+    const card = (): string => overlay.querySelectorAll('.card')[1].textContent;
+    expect(card()).toContain('0:30.0');
+    press('.home .pair button', 1);
+    toggle('items');
+    key('Escape');
+    expect(card()).toContain('0:20.0');
+  });
+
+  it('explains each item the first time it comes out of a basket, and later only names it', async () => {
+    await race();
+    const said = (): string | undefined => overlay.querySelector('.hud-notice')?.textContent;
+    happen({ type: 'basket', player: 0, basket: 0, item: 'vieira' });
+    expect(said()).toBe(MESSAGES.gl.vieira + MESSAGES.gl.vieiraDoes);
+    happen({ type: 'basket', player: 0, basket: 1, item: 'vieira' });
+    expect(said()).toBe(MESSAGES.gl.vieira);
+    happen({ type: 'basket', player: 1, basket: 1, item: 'queimada' });
+    expect(said()).toBe(MESSAGES.gl.vieira);
+  });
+
+  it('says once that the hand is full when running over a basket', async () => {
+    await race();
+    const said = (): string | undefined => overlay.querySelector('.hud-notice b')?.textContent;
+    const [player] = view.state.players;
+    const [{ cell }] = view.state.tricks!.baskets;
+    Object.assign(player, { item: 'queimada', x: centreX(view.level.size, cell), z: centreZ(view.level.size, cell) });
+    view.state.tick = 60 * TICK_RATE;
+    view.follow(view.state, view.level);
+    pass(8);
+    view.follow(view.state, view.level);
+    expect(store.profile.hintsSeen).toContain('handsFull');
+    expect(said()).toBe(MESSAGES.gl.handsFull);
+  });
+
+  it('puts the item in the hand on screen with its key and what the use button will do', async () => {
+    await race();
+    view.state.players[0].item = 'vieira';
+    view.follow(view.state, view.level);
+    expect(overlay.querySelector('.hud-hand')?.textContent).toBe('Cuncha de vieiraQ');
+    expect(overlay.querySelector('.hud-prompt')?.textContent).toBe('ELanzar');
+    view.state.players[0].item = null;
+    view.follow(view.state, view.level);
+    expect(isShown('.hud-hand')).toBe(false);
+    expect(isShown('.hud-prompt')).toBe(false);
   });
 });

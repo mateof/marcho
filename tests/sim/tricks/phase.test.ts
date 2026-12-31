@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBot, seatInputs } from '../../../src/sim/ai/bots';
 import { decide } from '../../../src/sim/ai/driver';
 import { RIDE_PLAYS } from '../../../src/sim/ai/rides';
@@ -15,16 +15,24 @@ import { GULLS } from '../../../src/sim/tuning';
 import type { Level, MatchState, PlayerInput } from '../../../src/sim/types';
 import { runRace } from '../../../tools/balance/race';
 import { arenaWith, EASTWARDS, STILL } from '../../support/arena';
-import { ALL_TRICKS, trickArena } from '../../support/trickArena';
+import { ALL_TRICKS, bodyAt, trickArena } from '../../support/trickArena';
 
 const ACTING: PlayerInput = { ...STILL, act: true };
 const USING: PlayerInput = { ...STILL, item: true };
 const inkEverybody: Move = (_level, state, index) =>
   state.players.flatMap((_, victim) => (victim === index ? [] : [{ victim, by: index, trick: 'tinta' as const, distance: 1 }]));
 
-afterEach(() => {
+const moves = { ...ITEM_MOVES };
+const plays = [...TRICK_PLAYS];
+
+beforeEach(() => {
   for (const id of ITEM_IDS) delete ITEM_MOVES[id];
   TRICK_PLAYS.length = 0;
+});
+
+afterEach(() => {
+  Object.assign(ITEM_MOVES, moves);
+  TRICK_PLAYS.splice(0, Infinity, ...plays);
   vi.restoreAllMocks();
 });
 
@@ -216,7 +224,7 @@ describe('what a rival knows of the tricks', () => {
     placeAt(2, 10);
     state.players[3].mode = 'out';
     const { x, z } = state.players[0];
-    const body = { id: 0, trick: 'platano' as const, by: 1, x, z, vx: 0, vz: 0, ticksLeft: 9 };
+    const body = bodyAt(x, z);
     state.tricks!.bodies.push(body, { ...body, id: 1, x: x + 30 });
     const seen = observe(level, state, 0).tricks!;
     expect(seen.rivals.map(({ seat }) => seat)).toEqual([1]);

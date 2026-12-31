@@ -53,8 +53,8 @@ function pass(seconds: number): void {
   }
 }
 
-function open(saved: object = {}): void {
-  const kept = new Map([['marcho:profile', JSON.stringify(saved)]]);
+function open({ settings = {}, ...saved }: { settings?: object; records?: object; mapRecords?: object } = {}): void {
+  const kept = new Map([['marcho:profile', JSON.stringify({ settings: { items: false, ...settings }, ...saved })]]);
   const disk: KeyValueStore = { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => void kept.set(key, value) };
   view = new FakeView();
   overlay = new FakeElement('div');

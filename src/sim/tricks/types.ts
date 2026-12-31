@@ -52,11 +52,31 @@ export interface TrickBody {
   vx: number;
   vz: number;
   ticksLeft: number;
+  bouncesLeft: number;
+  warned: number[];
+  passed: number[];
+}
+
+export interface Basket {
+  cell: number;
+  openedBy: number[];
+}
+
+export interface Slap {
+  by: number;
+  victim: number;
+  ticksLeft: number;
 }
 
 export interface Tricks extends RandomSource {
   rules: TrickRules;
+  fair: ItemId[];
+  baskets: Basket[];
+  lastItems: (ItemId | null)[];
+  slaps: Slap[];
+  slapReadyAt: number[];
   farReadyAt: number;
+  bodiesMade: number;
   bodies: TrickBody[];
   hits: Hit[];
 }
@@ -81,6 +101,6 @@ export type TrickEvent =
   | { type: 'itemWaits'; player: number; item: ItemId }
   | { type: 'trickWarns'; player: number; trick: TrickId; by: number }
   | { type: 'trick'; player: number; trick: TrickId; by: number }
-  | { type: 'trickMisses'; player: number; trick: TrickId; by: number; why: 'jumped' | 'spared' }
+  | { type: 'trickMisses'; player: number; trick: TrickId; by: number; why: 'jumped' | 'spared' | 'short' }
   | { type: 'umbrellaFlips'; player: number; trick: TrickId | 'gull' }
   | { type: 'effectEnds'; player: number; effect: EffectId };

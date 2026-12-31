@@ -4,7 +4,7 @@ import type { InputHub } from '../input/InputHub';
 import { sideTowards } from '../input/ThumbRunner';
 import type { UseMeaning } from '../shell/neighbourhood';
 import { element, icon, ICONS, setText } from './dom';
-import { MEANINGS } from './useMeanings';
+import { MEANINGS, pictureOf } from './useMeanings';
 
 export type Hands = 'one' | 'two';
 
@@ -30,6 +30,7 @@ export class TouchControls {
   private readonly jump: HTMLElement;
   private readonly jumpText = element('span');
   private readonly useText = element('span');
+  private readonly usePicture = element('span', { class: 'use-picture' }, icon(ICONS.use));
   private readonly stick = element('div', { class: 'stick' }, element('i', { class: 'stick-knob' }));
   private readonly fingers = new Map<number, Finger>();
   private stickPointer: number | null = null;
@@ -39,7 +40,7 @@ export class TouchControls {
 
   constructor(private readonly hub: InputHub) {
     this.jump = element('div', { class: 'touch-button touch-jump', role: 'button' }, icon(ICONS.jump), this.jumpText);
-    this.use = element('div', { class: 'touch-button touch-use', role: 'button' }, icon(ICONS.use), this.useText);
+    this.use = element('div', { class: 'touch-button touch-use', role: 'button' }, this.usePicture, this.useText);
     this.root = element('div', { class: 'touch', hidden: true }, this.zone, this.stick, element('div', { class: 'touch-buttons' }, this.use, this.jump));
     this.holdable(this.jump, 'jump');
     this.holdable(this.use, 'act');
@@ -92,10 +93,9 @@ export class TouchControls {
   }
 
   translate(messages: Messages): void {
-    const { icon: name, label } = MEANINGS[this.meaning];
     this.root.dataset.use = this.meaning;
-    this.use.querySelector('path')?.setAttribute('d', ICONS[name]);
-    setText(this.useText, messages[label]);
+    this.usePicture.replaceChildren(pictureOf(this.meaning));
+    setText(this.useText, messages[MEANINGS[this.meaning].label]);
     setText(this.jumpText, messages.jump);
   }
 

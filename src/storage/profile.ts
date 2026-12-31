@@ -28,6 +28,8 @@ export interface Settings {
   hands: HandsChoice;
   leftHanded: boolean;
   vibration: boolean;
+  slaps: boolean;
+  items: boolean;
 }
 
 export interface SavedGamepad {
@@ -45,6 +47,7 @@ export interface Profile {
   outfits: Record<PersonId, Outfit>;
   records: Records;
   mapRecords: Partial<Record<LaterMap, Records>>;
+  trickRecords: Partial<Record<MapId, Records>>;
   rounds: Record<Difficulty, number>;
   hintsSeen: string[];
   gamepads: SavedGamepad[];
@@ -57,6 +60,8 @@ export interface KeyValueStore {
 
 export const STORAGE_KEY = 'marcho:profile';
 const MOST_HINTS = 100;
+
+const LATER_MAPS = MAP_IDS.filter((id): id is LaterMap => id !== 'porto');
 
 type Saved = Record<string, unknown>;
 
@@ -81,10 +86,9 @@ function parseRecords(value: unknown): Records {
   return byDifficulty(value, (time) => (typeof time === 'number' && Number.isFinite(time) && time > 0 ? time : null));
 }
 
-function parseMapRecords(value: unknown): Profile['mapRecords'] {
+function parseMapRecords<Map extends MapId>(value: unknown, maps: readonly Map[]): Partial<Record<Map, Records>> {
   const saved = asObject(value);
-  const laterMaps = MAP_IDS.filter((id): id is LaterMap => id !== 'porto');
-  return Object.fromEntries(laterMaps.filter((id) => Object.hasOwn(saved, id)).map((id) => [id, parseRecords(saved[id])]));
+  return Object.fromEntries(maps.filter((id) => Object.hasOwn(saved, id)).map((id) => [id, parseRecords(saved[id])])) as Partial<Record<Map, Records>>;
 }
 
 function parseGamepads(value: unknown): SavedGamepad[] {
@@ -122,11 +126,14 @@ export function parseProfile(text: string | null, language: Language): Profile {
       hands: oneOf(settings.hands, HANDS_CHOICES, 'auto'),
       leftHanded: settings.leftHanded === true,
       vibration: settings.vibration !== false,
+      slaps: settings.slaps === true,
+      items: settings.items !== false,
     },
     character: parsePerson(saved.character),
     outfits: Object.fromEntries(PERSON_IDS.map((id) => [id, parseOutfit(outfits[id], id)])) as Record<PersonId, Outfit>,
     records: parseRecords(saved.records),
-    mapRecords: parseMapRecords(saved.mapRecords),
+    mapRecords: parseMapRecords(saved.mapRecords, LATER_MAPS),
+    trickRecords: parseMapRecords(saved.trickRecords, MAP_IDS),
     rounds: byDifficulty(saved.rounds, (value) => (Number.isSafeInteger(value) && (value as number) >= 0 ? (value as number) : 0)),
     hintsSeen: hints.filter((hint): hint is string => typeof hint === 'string').slice(0, MOST_HINTS),
     gamepads: parseGamepads(saved.gamepads),
@@ -185,21 +192,23 @@ export class ProfileStore {
     return round;
   }
 
-  bestTime(difficulty: Difficulty, map: MapId = 'porto'): number | null {
-    return this.recordsOf(map)?.[difficulty] ?? null;
+  bestTime(difficulty: Difficulty, map: MapId = 'porto', hasTricks = false): number | null {
+    return this.recordsOf(map, hasTricks)?.[difficulty] ?? null;
   }
 
-  addTime(difficulty: Difficulty, seconds: number, map: MapId = 'porto'): boolean {
-    const best = this.bestTime(difficulty, map);
+  addTime(difficulty: Difficulty, seconds: number, map: MapId = 'porto', hasTricks = false): boolean {
+    const best = this.bestTime(difficulty, map, hasTricks);
     if (best !== null && seconds >= best) return false;
-    const records = { ...(this.recordsOf(map) ?? parseRecords(null)), [difficulty]: seconds };
-    if (map === 'porto') this.profile.records = records;
+    const records = { ...(this.recordsOf(map, hasTricks) ?? parseRecords(null)), [difficulty]: seconds };
+    if (hasTricks) this.profile.trickRecords[map] = records;
+    else if (map === 'porto') this.profile.records = records;
     else this.profile.mapRecords[map] = records;
     this.save();
     return true;
   }
 
-  private recordsOf(map: MapId): Records | undefined {
+  private recordsOf(map: MapId, hasTricks: boolean): Records | undefined {
+    if (hasTricks) return this.profile.trickRecords[map];
     return map === 'porto' ? this.profile.records : this.profile.mapRecords[map];
   }
 
