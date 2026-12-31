@@ -1,6 +1,7 @@
 import { Group, InstancedMesh, type Material, Matrix4, Mesh } from 'three';
 import type { Level } from '../../sim/types';
 import { MAZE } from '../../sim/tuning';
+import { COVERS_ORDER } from '../actors/Silhouette';
 import { Owned } from '../core/Owned';
 import { PALETTE } from '../core/palette';
 import { ShapeBuilder } from '../core/ShapeBuilder';
@@ -10,7 +11,7 @@ import { buildLedges, ledgeOf, type LedgePlace } from './ledges';
 import { buildCrossings, Water } from './streams';
 
 const LEAST_STEP = 0.03;
-const PLINTH = 0x6c6176;
+const PLINTH = 0x94889c;
 const PLINTH_OUT = 0.05;
 const ARROWS_WITHIN = MAZE.cell * 2;
 const ARROW_SECONDS = 1.2;
@@ -48,6 +49,7 @@ export class ReliefView {
     }
     if (!shape.isEmpty) {
       const stones = new Mesh(this.owned.keep(shape.build()), material);
+      stones.renderOrder = COVERS_ORDER;
       stones.castShadow = true;
       stones.receiveShadow = true;
       this.group.add(stones);

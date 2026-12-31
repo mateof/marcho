@@ -23,9 +23,9 @@ export interface Building {
 const CORNER = 0.75;
 const REACH = WALL.thickness / 2;
 const WIDE_FROM = 1.75;
-const YARD_SHARE = 0.24;
-const YARD_HEIGHT = 1.1;
-const ROW_HEIGHTS = { x: [1.16, 1.46], z: [1.02, 1.74] } as const;
+const YARD_SHARE = 0.16;
+const YARD_HEIGHT = 1.5;
+const ROW_HEIGHTS = { x: [1.16, 1.46], z: [1.34, 1.42] } as const;
 const BLOCK_HEIGHTS = { least: 3.15, spread: 0.3 };
 const TOUCHING = 0.35;
 

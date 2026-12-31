@@ -4,7 +4,7 @@ import { INK_HEAD, inkUniform } from '../core/ink';
 import { Owned } from '../core/Owned';
 import { type GroundAt, SLOPE_FROM } from './ground';
 
-export const DECALS = ['dot', 'stripes', 'paw', 'eye', 'path', 'track', 'rose', 'mat', 'suitcase'] as const;
+export const DECALS = ['dot', 'stripes', 'paw', 'eye', 'path', 'track', 'rose', 'mat', 'suitcase', 'uphill'] as const;
 export type DecalKind = (typeof DECALS)[number];
 
 export interface Decal {
@@ -92,6 +92,11 @@ void main() {
     float step1 = abs(fract(p.y * 2.0 + abs(p.x) * 0.8 + 0.25) - 0.5) - 0.18;
     alpha = fill(edge - 0.97);
     color = mix(inkColor, mix(vTint * 0.78, vTint, fill(step1)), fill(edge - 0.87));
+  } else if (vKind.x > 8.5) {
+    float across = abs(p.x);
+    float arrow = max(abs(p.y + across * 0.75 - 0.3) - 0.24, across - 0.72);
+    alpha = fill(arrow - 0.13);
+    color = mix(inkColor, vTint, fill(arrow));
   } else {
     vec2 beyond = abs(p - vec2(0.0, -0.22)) - vec2(0.6, 0.32);
     float body = length(max(beyond, 0.0)) - 0.08;

@@ -8,6 +8,8 @@ import type { ShapeBuilder } from '../core/ShapeBuilder';
 
 const HALF = MAZE.cell / 2;
 const HIGH = RELIEF.dropLevels * RELIEF.levelHeight;
+const COURSE = 0.31;
+const COURSES = Math.floor((HIGH - 0.25) / COURSE);
 const LIP = 0.4;
 const TEETH = 6;
 const BITE = 0.34;
@@ -50,10 +52,10 @@ export function buildLedges(shape: ShapeBuilder, level: Level): void {
     const { x, z, top, turn } = ledgeOf(level, drop);
     shape.placed([x, top, z], turn, (part) => {
       part.box([MAZE.corridor + 0.2, HIGH, 0.12], MORTAR, { at: [0, -HIGH / 2 - 0.02, -0.06] }, 0);
-      for (let row = 0; row < 3; row++) {
+      for (let row = 0; row < COURSES; row++) {
         for (let stone = 0; stone < 4; stone++) {
           const at = (stone - 1.5 + (row % 2 ? 0.2 : -0.12)) * 0.64;
-          part.box([0.56, 0.26, 0.08], STONES[(row * 2 + stone) % 3], { at: [at, -0.28 - row * 0.31, 0.02] }, 0.03);
+          part.box([0.56, 0.26, 0.08], STONES[(row * 2 + stone) % 3], { at: [at, -0.28 - row * COURSE, 0.02] }, 0.03);
         }
       }
       part.box([MAZE.corridor, 0.2, 0.16], FOOT, { at: [0, 0.1 - HIGH, 0.06] }, 0.03);

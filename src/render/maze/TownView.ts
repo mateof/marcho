@@ -14,13 +14,14 @@ const MOST_TRIANGLES = 24000;
 const SHADOW_TRIANGLES = 12;
 const SHADED_SHARE = 0.88;
 
-export const PLAIN_SHAPES = ['plain', 'plainBlock'] as const;
+export const PLAIN_SHAPES = ['plain', 'plainSide', 'plainBlock'] as const;
 export type PlainShape = (typeof PLAIN_SHAPES)[number];
 
 export interface HouseModel {
   size: { width: number; depth: number; height: number };
   back: number;
   lid: number;
+  shrinks: boolean;
   build(): BufferGeometry;
 }
 
@@ -30,7 +31,12 @@ export interface TownLook {
   models: Record<HouseShape | PlainShape, HouseModel>;
 }
 
-export const plainOf = (shape: HouseShape): PlainShape => (shape === 'deep' || shape === 'manor' ? 'plainBlock' : 'plain');
+export const plainOf = (shape: HouseShape): PlainShape => {
+  if (shape === 'deep' || shape === 'manor') return 'plainBlock';
+  return shape === 'side' || shape === 'yard' ? 'plainSide' : 'plain';
+};
+
+const shrunkTo = ({ lid, back }: HouseModel): number => lid / back;
 
 const trianglesOf = (geometry: BufferGeometry): number => geometry.getAttribute('position').count / 3;
 
@@ -67,7 +73,7 @@ class HousePile {
   }
 
   lay(members: readonly number[], buildings: readonly Building[], paints: readonly Painted[], dips: Float32Array, footings: readonly Footing[]): void {
-    const { size, lid } = this.model;
+    const { size, lid, shrinks } = this.model;
     const place = new Matrix4();
     members.forEach((member, index) => {
       const { x, z, width, depth, height } = buildings[member];
@@ -75,7 +81,7 @@ class HousePile {
       this.mesh.setMatrixAt(index, place.makeScale(width / size.width, tall, depth / size.depth).setPosition(x, footings[member].top, z));
       paints[member].coat.toArray(this.coats.array, index * 3);
       paints[member].tiles.toArray(this.tiles.array, index * 3);
-      this.folds.setXY(index, dips[member], lid / tall);
+      this.folds.setXY(index, dips[member], shrinks ? -shrunkTo(this.model) : lid / tall);
     });
     this.mesh.count = members.length;
     this.mesh.visible = members.length > 0;
@@ -115,9 +121,10 @@ class TownShadows {
     const place = new Matrix4();
     members.forEach((member, index) => {
       const { x, z, width, depth, height, shape } = this.buildings[member];
-      const { size, back, lid } = this.models[shape];
+      const { size, back, lid, shrinks } = this.models[shape];
       const eaves = ((back + size.height) / 2) * (height / size.height) * SHADED_SHARE;
-      const tall = eaves + (Math.min(eaves, lid) - eaves) * dips[member];
+      const lowered = shrinks ? eaves * shrunkTo(this.models[shape]) : Math.min(eaves, lid);
+      const tall = eaves + (lowered - eaves) * dips[member];
       this.mesh.setMatrixAt(index, place.makeScale(width * SHADED_SHARE, tall, depth * SHADED_SHARE).setPosition(x, this.footings[member].top, z));
     });
     this.count = members.length;

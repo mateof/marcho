@@ -80,6 +80,8 @@ A map with a `town` in its look has houses instead of walls. `layTown` turns the
 
 `ReliefView` draws what the relief adds: the lip and the wall of each drop, with its nets at the foot, and the water, the banks and the crossing of each stream. It does not exist on a level map. A drop is open on one side only, so `isWalled(level, cell, side)`, in `src/render/maze/wallLayout.ts`, is what says whether to draw a wall, and never `passages` alone.
 
+Which way is up has to be clear at a glance: the floor is lighter the higher it is, stairs have dark risers and light treads, and each slope carries an arrow that points uphill (`slopesOf`). `Silhouette` shows the own player, in their colour, through the walls and the relief that cover them; those are drawn first, with `COVERS_ORDER`.
+
 The `guises` of a look change how a neighbour looks, is called and sounds in that map, and never how it behaves: in Redes the tide takes the place of the barnacles, wet paint of the cockles, Moncho paints and don Evaristo chases instead of the boar. Each one has its own text in `src/i18n/neighbours.ts` and its own card in the guide, which says in which maps every neighbour lives.
 
 ### Contract for the drawing

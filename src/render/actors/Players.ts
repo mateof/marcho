@@ -13,6 +13,7 @@ import { Mess } from '../lambona/Mess';
 import { type GroundAt, groundOf, lieOf } from '../maze/ground';
 import { showTrinkets } from '../shadelessTrinkets';
 import { clipOfPlayer } from './playerClip';
+import { Silhouette } from './Silhouette';
 import { Tokens } from './Tokens';
 
 export const PLAYER_SIZE = 1.5;
@@ -78,6 +79,7 @@ export class Players {
   readonly group = new Group();
   readonly tokens: Tokens;
   private readonly actors: Actor[];
+  private readonly silhouette: Silhouette;
   private readonly groundAt: GroundAt;
 
   constructor(
@@ -101,6 +103,7 @@ export class Players {
       const animator = new Animator({ show: (pose) => model.show(mess.posed(pose)) }, clips, 'idle');
       return { role, model, mess, clips, trinkets, animator, heading: 0, gesture: 0, lean: 0, squash: 0, isFalling: false };
     });
+    this.silhouette = new Silhouette(this.actors[0].model);
     this.group.add(this.tokens.mesh);
   }
 
@@ -156,6 +159,7 @@ export class Players {
   }
 
   dispose(): void {
+    this.silhouette.dispose();
     for (const { model, trinkets } of this.actors) {
       model.dispose();
       trinkets.dispose();

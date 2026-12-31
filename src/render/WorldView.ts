@@ -7,6 +7,7 @@ import type { Gull, Level, MatchState, Mover, PackMember, SimEvent } from '../si
 import { Chaser } from './actors/Chaser';
 import { Helpers } from './actors/Helpers';
 import { type Entrant, type Place, placeOf, Players } from './actors/Players';
+import { COVERS_ORDER } from './actors/Silhouette';
 import { Threads } from './actors/Threads';
 import { type Area, CAMERA_TILT, CameraRig, easeJourney, frameCircle, frameGround, frameRectangle, MAP_TILT, raceWindow, type Shot } from './CameraRig';
 import { Owned } from './core/Owned';
@@ -36,7 +37,7 @@ import { type Decal, Decals } from './maze/Decals';
 import { BEACONS_LIT_AT, exitPlace, Exits, UPRIGHT_ROOM } from './maze/Exits';
 import { Floor } from './maze/Floor';
 import { buildLandmarks } from './maze/landmarks';
-import { type GroundAt, groundOf } from './maze/ground';
+import { type GroundAt, groundOf, slopesOf } from './maze/ground';
 import { Gulls } from './maze/Gulls';
 import { ReliefView } from './maze/ReliefView';
 import { Sea } from './maze/Sea';
@@ -84,10 +85,12 @@ export interface WorldOptions {
   showcaseRadius?: number;
 }
 
-function decalsOf({ map, size, chaser, hazards, territory, lookouts, exits }: Level, plaza: PlazaLook): Decal[] {
+function decalsOf(level: Level, plaza: PlazaLook): Decal[] {
+  const { map, size, chaser, hazards, territory, lookouts, exits } = level;
   const at = (cell: number): { x: number; z: number } => ({ x: centreX(size, cell), z: centreZ(size, cell) });
   const square = (side: number): { width: number; depth: number } => ({ width: side, depth: side });
   return [
+    ...slopesOf(level).map(({ x, z, turn }): Decal => ({ kind: 'uphill', x, z, turn, width: 1.15, depth: 1.15, color: PALETTE.cal, when: 'always' })),
     { kind: plaza.kind, x: 0, z: 0, ...square(plaza.side), color: plaza.color, when: 'always' },
     ...territory.cells.map((cell): Decal => ({ kind: 'stripes', ...at(cell), ...square(MAZE.cell), color: PALETTE.danger, when: 'overview' })),
     { kind: shownAs(map, chaser) === 'evaristo' ? 'suitcase' : 'paw', ...at(territory.den), ...square(3.1), color: PALETTE.cal, when: 'overview' },
@@ -185,6 +188,7 @@ export class WorldView {
     const landmarks = buildLandmarks(level, this.look, groundAt).map((stretch) => new Mesh(this.owned.keep(stretch), toy));
     for (const stretch of coast) stretch.receiveShadow = true;
     for (const stretch of landmarks) stretch.castShadow = true;
+    for (const cover of [this.walls.group, ...landmarks]) cover.renderOrder = COVERS_ORDER;
     this.decals = new Decals(decalsOf(level, plaza), groundAt);
     const long = level.exits.find(({ kind }) => kind === 'long')?.path ?? [];
     const guided = level.difficulty === 'easy' ? long.slice(0, Math.ceil(long.length / 4)) : [];

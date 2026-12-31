@@ -1,10 +1,13 @@
+import { GreaterDepth, MeshBasicMaterial, SkinnedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { MatchRun } from '../../src/game/MatchRun';
-import { placeOf } from '../../src/render/actors/Players';
+import { placeOf, Players } from '../../src/render/actors/Players';
+import { COVERS_ORDER } from '../../src/render/actors/Silhouette';
 import { drape, MOST_SPANS } from '../../src/render/actors/threadPieces';
+import { Vision } from '../../src/render/core/Vision';
 import { redes } from '../../src/render/maps/redes';
 import { footingOf } from '../../src/render/maze/footings';
-import { CLIFF, groundOf, lieOf } from '../../src/render/maze/ground';
+import { CLIFF, groundOf, lieOf, slopesOf } from '../../src/render/maze/ground';
 import { layTown } from '../../src/render/maze/town';
 import { hides, WallLowering } from '../../src/render/maze/WallLowering';
 import { layWalls } from '../../src/render/maze/wallLayout';
@@ -128,6 +131,39 @@ describe('what stands on the ground', () => {
     const lowering = new WallLowering([{ ...screen, base: 0.6 }], () => 0.6);
     lowering.update([body], 1);
     expect(lowering.dips[0]).toBe(0);
+  });
+});
+
+describe('the slopes', () => {
+  it('point uphill, one mark for each', () => {
+    for (const level of levels) {
+      const groundAt = groundOf(level);
+      const slopes = slopesOf(level);
+      const steps = Array.from(level.open.keys()).flatMap((cell) => SIDES.filter((side) => isOpen(level, cell, side) && level.heights[neighbour(level.size, cell, side)] > level.heights[cell]));
+      expect(slopes).toHaveLength(steps.length);
+      for (const { x, z, turn } of slopes) expect(groundAt(x - Math.sin(turn), z - Math.cos(turn))).toBeGreaterThan(groundAt(x + Math.sin(turn), z + Math.cos(turn)) + RELIEF.levelHeight / 2);
+    }
+    expect(slopesOf(generateLevel('normal', 5))).toEqual([]);
+  });
+});
+
+describe('the silhouette', () => {
+  it('shows the own player through what covers them, moves with them and is given back', () => {
+    const level = levels[0];
+    const players = new Players([{ role: 'suso' }, { role: 'pura' }], new MeshBasicMaterial(), level, new Vision());
+    const bodies = players.group.children.filter((child) => child.children[0] instanceof SkinnedMesh).map((holder) => holder.children[0] as SkinnedMesh);
+    const layersOf = (body: SkinnedMesh): SkinnedMesh[] => body.children.filter((child): child is SkinnedMesh => child instanceof SkinnedMesh);
+    expect(bodies.map((body) => layersOf(body).length)).toEqual([2, 0]);
+    const freed: unknown[] = [];
+    for (const layer of layersOf(bodies[0])) {
+      const material = layer.material as MeshBasicMaterial;
+      expect([material.depthFunc, material.depthWrite, layer.skeleton, layer.morphTargetInfluences]).toEqual([GreaterDepth, false, bodies[0].skeleton, bodies[0].morphTargetInfluences]);
+      expect(layer.renderOrder).toBeGreaterThan(COVERS_ORDER);
+      expect(layer.renderOrder).toBeLessThan(bodies[0].renderOrder);
+      material.addEventListener('dispose', () => freed.push(material));
+    }
+    players.dispose();
+    expect(freed).toHaveLength(2);
   });
 });
 

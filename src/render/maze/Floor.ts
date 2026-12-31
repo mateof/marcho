@@ -7,7 +7,7 @@ import { hasPassage } from '../../sim/walls';
 import { Owned } from '../core/Owned';
 import type { ZoneLooks } from '../maps';
 import { paintFloors } from './floorTextures';
-import { groundOf, SHORE_FROM, SLOPE_FROM } from './ground';
+import { groundOf, isHilly, SHORE_FROM, SLOPE_FROM } from './ground';
 import { channelOf } from './streams';
 import { zoneOfCell } from './zones';
 
@@ -20,7 +20,9 @@ const STRAIGHT = [-HALF, -SLOPE_FROM, SLOPE_FROM, HALF];
 const CURVED = [-HALF, -1.32, -1.04, -0.77, -SLOPE_FROM, SLOPE_FROM, 0.77, 1.04, 1.32, HALF];
 const OPEN_GROUND = [0, 0, 0, 0];
 const DOORSTEP = 0.05;
-const TREAD = 0.1;
+const STEPS = 5;
+const RISER_SHARE = 0.4;
+const BRIGHTEST = 2;
 
 const PAINT = `
 #include <map_fragment>
@@ -31,12 +33,16 @@ vec4 shade = (1.0 - smoothstep(0.0, 0.62, gaps)) * vWalls;
 float contact = max(max(shade.x, shade.z), max(shade.y * 0.7, shade.w));
 float corner = 1.0 - smoothstep(0.0, 0.5, length(max(vec2(${(MAZE.corridor / 2).toFixed(2)}) - near * ${(MAZE.cell / 2).toFixed(2)}, 0.0)));
 contact = max(contact, corner * vPosts);
-ground *= 1.0 + 0.06 * vPlace.y / ${RELIEF.levelHeight.toFixed(2)};
+float level = vPlace.y / ${RELIEF.levelHeight.toFixed(2)};
+ground *= pow(vec3(0.895, 0.885, 0.935), vec3(clamp(${BRIGHTEST.toFixed(1)} - level, 0.0, 6.0) * hilliness));
+ground = mix(vec3(1.0, 0.97, 0.88), ground, pow(0.7, max(0.0, level)));
 if (vSteep > 0.5) {
-  float tread = fract(vPlace.y / ${TREAD.toFixed(3)});
-  float soft = fwidth(vPlace.y) / ${TREAD.toFixed(3)};
-  ground = mix(ground, vec3(1.0, 0.92, 0.77), 0.55 * smoothstep(0.62 - soft, 0.62 + soft, tread));
-  ground *= mix(vec3(1.0), vec3(0.42, 0.34, 0.5), 0.8 * (1.0 - smoothstep(0.2 - soft, 0.2 + soft, tread)));
+  float rise = fract(level * ${STEPS.toFixed(1)} - 0.1);
+  float soft = fwidth(level) * ${STEPS.toFixed(1)};
+  float tread = smoothstep(${RISER_SHARE.toFixed(2)} - soft, ${RISER_SHARE.toFixed(2)} + soft, rise) * (1.0 - smoothstep(1.0 - soft, 1.0, rise));
+  vec3 nosing = mix(ground, vec3(1.0, 0.95, 0.82), 0.7);
+  vec3 stone = mix(ground, nosing, 1.0 - smoothstep(0.5, 0.85, rise));
+  ground = mix(ground * vec3(0.3, 0.21, 0.3), stone, tread);
   vec4 kerbs = (1.0 - step(0.13, gaps)) * vWalls;
   ground = mix(ground, vec3(0.8, 0.76, 0.78), max(max(kerbs.x, kerbs.y), max(kerbs.z, kerbs.w)));
 }
@@ -108,6 +114,7 @@ export class Floor {
     const material = this.owned.keep(new MeshLambertMaterial());
     material.onBeforeCompile = (shader) => {
       shader.uniforms.floors = { value: floors };
+      shader.uniforms.hilliness = { value: isHilly(level) ? 1 : 0 };
       shader.vertexShader = shader.vertexShader
         .replace(
           '#include <common>',
@@ -117,7 +124,7 @@ export class Floor {
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
-          '#include <common>\nuniform mediump sampler2DArray floors;\nflat varying float vSteep;\nvarying vec2 vSpot;\nflat varying float vLayer;\nflat varying vec4 vWalls;\nflat varying float vPosts;\nvarying vec3 vPlace;',
+          '#include <common>\nuniform mediump sampler2DArray floors;\nuniform float hilliness;\nflat varying float vSteep;\nvarying vec2 vSpot;\nflat varying float vLayer;\nflat varying vec4 vWalls;\nflat varying float vPosts;\nvarying vec3 vPlace;',
         )
         .replace('#include <map_fragment>', PAINT);
     };

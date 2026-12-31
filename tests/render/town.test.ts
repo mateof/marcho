@@ -121,14 +121,15 @@ it('has a lighter model for the distance that keeps the size of the house', () =
   for (const shape of HOUSE_SHAPES) expect(weight(models[plainOf(shape)].build()), shape).toBeLessThan(weight(models[shape].build()));
 });
 
-it('breaks the rows that run north with low yards and houses of two heights', () => {
+it('reads the rows that run north as one wall: no yard or house stands much lower than the next', () => {
   const sides = SEEDS.flatMap((seed) => layTown(generateLevel('normal', seed, 0, 'redes'), coats));
   expect(sides.filter(({ shape }) => shape === 'yard').length).toBeGreaterThan(10);
   const heights = sides.filter(({ shape }) => shape === 'side').map(({ height }) => height);
-  expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.6);
+  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(0.25);
+  expect(Math.min(...sides.filter(({ shape }) => shape === 'yard').map(({ height }) => height))).toBeGreaterThanOrEqual(Math.min(...heights));
 });
 
-it('lowers only the house that hides somebody', () => {
+it('lowers only the house that hides somebody, and shrinks it with its roof on', () => {
   const level = generateLevel('normal', 5, 0, 'redes');
   const buildings = layTown(level, coats);
   const hiding = buildings.find(({ shape, z }) => shape === 'deep' && Math.abs(z) < 20)!;
@@ -138,9 +139,15 @@ it('lowers only the house that hides somebody', () => {
   camera.lookAt(hiding.x, 0, hiding.z);
   const body = { x: hiding.x, z: hiding.z - hiding.depth / 2 - 0.8, reach: 0.5 };
   for (let frame = 0; frame < 90; frame++) view.update([body], 1 / 30, { x: body.x, z: body.z, reach: 60, tilt: (58 * Math.PI) / 180, camera } as Parameters<TownView['update']>[2]);
-  const folds = (view.group.children.slice(1) as InstancedMesh[]).flatMap(({ geometry, count }) => Array.from({ length: count }, (_, index) => geometry.getAttribute('fold').getX(index)));
+  const piles = view.group.children.slice(1) as InstancedMesh[];
+  const folds = piles.flatMap(({ geometry, count }) => Array.from({ length: count }, (_, index) => geometry.getAttribute('fold').getX(index)));
   const folded = folds.filter((fold) => fold > 0.9);
   expect(folded.length).toBeGreaterThan(0);
   expect(folded.length).toBeLessThan(8);
+  const shrunk = piles.flatMap(({ geometry, count }) => {
+    const fold = geometry.getAttribute('fold');
+    return Array.from({ length: count }, (_, index) => fold.getX(index) > 0.9 && fold.getY(index) < 0);
+  });
+  expect(shrunk).toContain(true);
   view.dispose();
 });

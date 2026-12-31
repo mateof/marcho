@@ -117,7 +117,7 @@ export const GULLS = {
 };
 
 export const RELIEF = {
-  levelHeight: 0.6,
+  levelHeight: 1,
   dropLevels: 2,
   fallTicks: 18,
 };

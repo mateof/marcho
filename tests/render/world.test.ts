@@ -265,7 +265,7 @@ it('follows whoever falls down a drop without a jerk of the camera, and gives th
   let last = above;
   for (let frame = 0; frame < 120; frame++) {
     world.update(run.snapshot(), 1 / 60);
-    expect(last - world.rig.focus.y).toBeLessThan(0.08);
+    expect(last - world.rig.focus.y).toBeLessThan(RELIEF.dropLevels * RELIEF.levelHeight * 0.07);
     last = world.rig.focus.y;
   }
   expect(above - last).toBeCloseTo(RELIEF.dropLevels * RELIEF.levelHeight, 1);
