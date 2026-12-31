@@ -91,8 +91,8 @@ function hazardProblems(level: Level): string[] {
 
 function castProblems(level: Level): string[] {
   const problems: string[] = [];
-  const { cast, difficulty, round, hazards } = level;
-  if (cast.join() !== castFor(difficulty, round).join()) problems.push(`cast ${cast.join()}`);
+  const { cast, difficulty, round, map, hazards } = level;
+  if (cast.join() !== castFor(difficulty, round, map).join()) problems.push(`cast ${cast.join()}`);
   if (new Set(cast).size !== MOST_KINDS) problems.push(`${new Set(cast).size} kinds in the cast`);
   const present = new Set<NeighbourKind>([level.chaser, ...hazards.map(({ kind }) => kind), ...level.helpers.map(({ kind }) => kind)]);
   const missing = cast.filter((kind) => !present.has(kind));

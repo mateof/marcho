@@ -26,18 +26,19 @@ import { Cloakroom } from './hazards/Cloakroom';
 import { isOnTheRoad, MOVER_HEARD, poseOfHazard } from './hazards/clock';
 import { HazardStage } from './hazards/HazardStage';
 import { journeyAt, shotAt } from './journey';
+import { lookOf, type MapLook, type PlazaLook } from './maps';
 import { buildCoast } from './maze/coast';
 import { type Decal, Decals } from './maze/Decals';
 import { BEACONS_LIT_AT, exitPlace, Exits, UPRIGHT_ROOM } from './maze/Exits';
 import { Floor } from './maze/Floor';
 import { buildLandmarks } from './maze/landmarks';
-import { quarterAt } from './maze/quarters';
 import { Gulls } from './maze/Gulls';
 import { Sea } from './maze/Sea';
 import { Signpost } from './maze/Signpost';
 import type { Standing } from './maze/WallLowering';
 import { layWalls } from './maze/wallLayout';
 import { WallView } from './maze/WallView';
+import { zoneAt } from './maze/zones';
 
 const SUN_FROM = new Vector3(-0.62, 1, 0.5).normalize();
 const OVERVIEW_MARGIN = 7;
@@ -72,11 +73,11 @@ export interface WorldOptions {
   showcaseRadius?: number;
 }
 
-function decalsOf({ size, hazards, territory, lookouts, exits }: Level): Decal[] {
+function decalsOf({ size, hazards, territory, lookouts, exits }: Level, plaza: PlazaLook): Decal[] {
   const at = (cell: number): { x: number; z: number } => ({ x: centreX(size, cell), z: centreZ(size, cell) });
   const square = (side: number): { width: number; depth: number } => ({ width: side, depth: side });
   return [
-    { kind: 'rose', x: 0, z: 0, ...square(5.4), color: 0xffc27a, when: 'always' },
+    { kind: plaza.kind, x: 0, z: 0, ...square(plaza.side), color: plaza.color, when: 'always' },
     ...territory.cells.map((cell): Decal => ({ kind: 'stripes', ...at(cell), ...square(MAZE.cell), color: PALETTE.danger, when: 'overview' })),
     { kind: 'paw', ...at(territory.den), ...square(3.1), color: PALETTE.cal, when: 'overview' },
     ...hazards.map(({ cell }): Decal => ({ kind: 'dot', ...at(cell), ...square(2.2), color: PALETTE.ember, when: 'overview' })),
@@ -98,7 +99,7 @@ export class WorldView {
   readonly vision = new Vision();
   isReduced = false;
   private readonly owned = new Owned();
-  private readonly sun = new DirectionalLight(0xffdfb0, 2.7);
+  private readonly sun = new DirectionalLight();
   private readonly walls: WallView;
   private readonly signpost: Signpost;
   private readonly floor: Floor;
@@ -121,6 +122,7 @@ export class WorldView {
   private readonly vignette = new Vignette();
   private readonly veil: Mesh<PlaneGeometry, ShaderMaterial>;
   private readonly level: Level;
+  private readonly look: MapLook;
   private readonly showcaseRadius: number | null;
   private seconds = 0;
   private ground = 0;
@@ -133,27 +135,31 @@ export class WorldView {
 
   private constructor({ level, entrants, atlas, speech, showcaseRadius }: WorldOptions) {
     this.level = level;
+    this.look = lookOf(level.map);
+    const { light, plaza, sea, zones } = this.look;
     this.showcaseRadius = showcaseRadius ?? null;
     const half = (level.size * MAZE.cell) / 2;
     this.scene.background = new Color(PALETTE.ink);
+    this.sun.color.set(light.sun);
+    this.sun.intensity = light.sunStrength;
     this.sun.shadow.normalBias = 0.05;
     this.sun.shadow.bias = -0.0004;
-    this.scene.add(new HemisphereLight(0xfff0de, 0x7a63c4, 1.75), this.sun, this.sun.target);
+    this.scene.add(new HemisphereLight(light.sky, light.ground, light.skyStrength), this.sun, this.sun.target);
     const toy = this.owned.keep(createToyMaterial());
     const cast = this.owned.keep(createCharacterMaterial(atlas));
     const cloakroom = new Cloakroom(cast);
     const walls = layWalls(level);
-    this.walls = new WallView(walls);
+    this.walls = new WallView(walls, zones);
     this.signpost = new Signpost(walls, toy);
-    this.floor = new Floor(level);
-    this.sea = new Sea(half);
+    this.floor = new Floor(level, zones);
+    this.sea = new Sea(half, sea);
     this.gulls = new Gulls(level, toy);
     this.exits = new Exits(level);
-    const coast = buildCoast(half, level.seed).map((stretch) => new Mesh(this.owned.keep(stretch), toy));
-    const landmarks = buildLandmarks(level).map((stretch) => new Mesh(this.owned.keep(stretch), toy));
+    const coast = buildCoast(half, level.seed, zones).map((stretch) => new Mesh(this.owned.keep(stretch), toy));
+    const landmarks = buildLandmarks(level, this.look).map((stretch) => new Mesh(this.owned.keep(stretch), toy));
     for (const stretch of coast) stretch.receiveShadow = true;
     for (const stretch of landmarks) stretch.castShadow = true;
-    this.decals = new Decals(decalsOf(level));
+    this.decals = new Decals(decalsOf(level, plaza));
     const long = level.exits.find(({ kind }) => kind === 'long')?.path ?? [];
     const guided = level.difficulty === 'easy' ? long.slice(0, Math.ceil(long.length / 4)) : [];
     this.guide = new Decals(
@@ -369,7 +375,7 @@ export class WorldView {
   private puff(player: number, share: number): void {
     const { x, z } = this.placeOf(player);
     if (!this.vision.sees(x, z)) return;
-    const isWet = quarterAt(this.level.seed, x, z) === 'peirao';
+    const { isWet } = this.look.zones[zoneAt(this.level.seed, x, z)];
     const kind = isWet ? SPLASH : DUST;
     this.particles.burst({ ...kind, x, y: 0.12, z, count: kind.count * share });
   }

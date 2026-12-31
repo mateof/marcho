@@ -1,5 +1,5 @@
 import type { Outfit } from '../characters/wardrobe/pieces';
-import type { Level, MatchState, PlayerInput, SimEvent as MatchEvent } from '../sim/types';
+import type { Level, MapId, MatchState, PlayerInput, SimEvent as MatchEvent } from '../sim/types';
 
 export interface MatchSeat {
   character: string;
@@ -8,6 +8,7 @@ export interface MatchSeat {
 }
 
 export interface MatchSetup {
+  map: MapId;
   difficulty: 'easy' | 'normal' | 'hard';
   seed: number;
   round: number;

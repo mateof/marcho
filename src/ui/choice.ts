@@ -2,6 +2,7 @@ import { element, setText } from './dom';
 
 export interface Choice<T extends string> {
   root: HTMLFieldSetElement;
+  row: HTMLElement;
   set(value: T): void;
   translate(title: string, labels: Record<T, string>, notes?: Record<T, string>): void;
 }
@@ -28,6 +29,7 @@ export function createChoice<T extends string>(
   });
   return {
     root: element('fieldset', { class: `choice ${className}` }, legend, row),
+    row,
     set(value) {
       for (const entry of entries) entry.input.checked = entry.value === value;
     },

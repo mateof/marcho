@@ -21,6 +21,12 @@ function hashOf(value: unknown, hash: number, words: DataView): number {
   return mix(hash, value === true ? 1 : 2);
 }
 
+function withoutTheFirstMap(value: Level | MatchState): object {
+  if (!('map' in value) || value.map !== 'porto') return value;
+  const { map, ...rest } = value;
+  return rest;
+}
+
 export function fingerprint(value: Level | MatchState): string {
-  return (hashOf(value, OFFSET, new DataView(new ArrayBuffer(8))) >>> 0).toString(16).padStart(8, '0');
+  return (hashOf(withoutTheFirstMap(value), OFFSET, new DataView(new ArrayBuffer(8))) >>> 0).toString(16).padStart(8, '0');
 }

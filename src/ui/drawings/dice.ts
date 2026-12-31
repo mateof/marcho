@@ -1,0 +1,2 @@
+export const DICE =
+  '<path d="M27 8l22 6q4 1 3 5l-6 22q-1 4-5 3l-22-6q-4-1-3-5l6-22q1-4 5-3z" fill="#fff6e3"/><circle cx="31" cy="17" r="3.4" fill="#e0463f" stroke="none"/><circle cx="34" cy="26" r="3.4" fill="#e0463f" stroke="none"/><circle cx="37" cy="35" r="3.4" fill="#e0463f" stroke="none"/><path d="M10 38h14q3 0 3 3v14q0 3-3 3H10q-3 0-3-3V41q0-3 3-3z" fill="#5fc3cb"/><circle cx="13" cy="44" r="2.4" fill="#2c1b4d" stroke="none"/><circle cx="21" cy="52" r="2.4" fill="#2c1b4d" stroke="none"/>';

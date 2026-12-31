@@ -1,4 +1,4 @@
-import type { ShapeBuilder } from '../../core/ShapeBuilder';
+import type { ShapeBuilder } from '../../../core/ShapeBuilder';
 
 export function oak(shape: ShapeBuilder, x: number, z: number, size: number): void {
   shape.cylinder(0.22 * size, 0.34 * size, 1.5 * size, 7, 0x6b4a35, { at: [x, 0.75 * size, z] });

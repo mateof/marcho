@@ -2,8 +2,6 @@ import { nextRandom, type RandomSource } from '../random';
 import { distancesFrom, shortenThrough } from './distances';
 import { centreCell, type Grid, isOpen, isPlaza, link, neighbour, openSides, opposite, type Side, SIDES } from './grid';
 
-const LOOP_SHARE = 0.45;
-
 function wouldOpenSquare(grid: Grid, cell: number, side: Side): boolean {
   const next = neighbour(grid.size, cell, side);
   return SIDES.some((across) => {
@@ -19,7 +17,7 @@ export function canOpen(grid: Grid, cell: number, side: Side): boolean {
   return !wouldOpenSquare(grid, cell, side);
 }
 
-export function openLoops(grid: Grid, exits: readonly number[], random: RandomSource): void {
+export function openLoops(grid: Grid, exits: readonly number[], share: number, random: RandomSource): void {
   const fromCentre = distancesFrom(grid, [centreCell(grid.size)]).steps;
   const routes = exits.map((exit) => ({ steps: fromCentre[exit], toExit: distancesFrom(grid, [exit]).steps }));
   const shortensAny = (from: number, to: number): boolean =>
@@ -28,7 +26,7 @@ export function openLoops(grid: Grid, exits: readonly number[], random: RandomSo
     );
   for (let cell = 0; cell < grid.open.length; cell++) {
     const [only, ...others] = openSides(grid, cell);
-    if (others.length > 0 || nextRandom(random) >= LOOP_SHARE) continue;
+    if (others.length > 0 || nextRandom(random) >= share) continue;
     const walls = SIDES.filter(
       (side) => side !== only && canOpen(grid, cell, side) && !shortensAny(cell, neighbour(grid.size, cell, side)),
     );

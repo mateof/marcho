@@ -1,4 +1,4 @@
-import type { ShapeBuilder, Triple } from '../../core/ShapeBuilder';
+import type { ShapeBuilder, Triple } from '../../../core/ShapeBuilder';
 
 export function townHouse(shape: ShapeBuilder, x: number, z: number, color: number, height: number): void {
   const width = 2.5;

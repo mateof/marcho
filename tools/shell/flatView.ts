@@ -15,7 +15,6 @@ import { seatStyle } from '../../src/ui/seats';
 type Listener = (state: MatchState, level: Level) => void;
 type EventListener = Parameters<GameView['onEvents']>[0];
 
-const levelOf: (difficulty: MatchSetup['difficulty'], seed: number, round: number) => Level = generateLevel;
 const MAP_PIXELS = 1600;
 const LONGEST_FRAME = 0.1;
 const STAGE_COLOURS: Record<HazardStage, string> = { idle: '#6d5f94', warning: '#ffd34d', active: '#ff3b5c' };
@@ -53,7 +52,7 @@ class FlatView implements GameView {
 
   async prepare(setup: MatchSetup, onProgress: (share: number) => void): Promise<void> {
     onProgress(0.2);
-    const level = levelOf(setup.difficulty, setup.seed, setup.round);
+    const level = generateLevel(setup.difficulty, setup.seed, setup.round, setup.map);
     const state = createMatch(level, { players: setup.seats.length, round: setup.round });
     const seats = setup.seats.map(({ skill }, seat) => (skill ? createBot(level, skill, seat) : null));
     onProgress(0.7);

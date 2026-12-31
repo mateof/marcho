@@ -1,6 +1,6 @@
 import { type BufferGeometry } from 'three';
-import { ShapeBuilder } from '../../core/ShapeBuilder';
-import { WALL } from '../wallLayout';
+import { ShapeBuilder } from '../../../core/ShapeBuilder';
+import { WALL } from '../../../maze/wallLayout';
 
 const CRATES = [0x2f6f8f, 0x276180, 0x357a9b];
 const SLAT = 0x1f526e;

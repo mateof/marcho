@@ -1,9 +1,8 @@
-import type { ShapeBuilder, Triple } from '../../core/ShapeBuilder';
-import { SEA_LEVEL } from '../coast';
+import type { ShapeBuilder, Triple } from '../../../core/ShapeBuilder';
+import type { Spot } from '../../index';
+import { SEA_LEVEL } from '../../../maze/coast';
 import { dorna } from './praia';
 import { garland } from './praza';
-
-export type Spot = (across: number, out: number) => readonly [x: number, z: number];
 
 const QUAY_FROM = 9.2;
 const PLANKS = 9;

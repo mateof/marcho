@@ -1,4 +1,4 @@
-import type { ShapeBuilder, Triple } from '../../core/ShapeBuilder';
+import type { ShapeBuilder, Triple } from '../../../core/ShapeBuilder';
 
 export function parasol(shape: ShapeBuilder, x: number, z: number, color: number): void {
   shape.rod([x, 0, z], [x + 0.25, 2.3, z], 0.05, 5, 0xf3e6d4);
