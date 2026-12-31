@@ -51,7 +51,7 @@ npm run balance
 | `src/sim` | The whole race. No drawing, clocks or `Math.random`, and only arithmetic that every browser rounds the same way |
 | `src/sim/maze` | Maze generator |
 | `src/sim/hazards` | Hazards: one file per mechanic in `mechanics/` |
-| `src/sim/ai` | Rivals. They decide from what they see and remember, never from the level |
+| `src/sim/ai` | Rivals. They decide from what they see and remember, never from the level. After two minutes they recall the map that everybody saw in the overview |
 | `src/render` | The world in 3D. It reads the race and never writes to it |
 | `src/render/maze` | Walls, floors, coast, landmarks and exits, by quarter |
 | `src/render/hazards` | Models of the hazards by `kind`, in `../roles.ts`; if a kind has no model, the one of its mechanic |
