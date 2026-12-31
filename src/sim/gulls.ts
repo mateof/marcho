@@ -3,6 +3,8 @@ import { lengthOf } from './math';
 import { nextRandom } from './random';
 import { isExposed } from './setbacks';
 import { cellAt } from './space';
+import { flipUmbrella } from './tricks/blows';
+import { isHarmed } from './tricks/effects';
 import { isInTruce } from './truces';
 import { GULLS, PLAYER } from './tuning';
 import type { Gull, GullFrequency, Level, MatchState, PlayerState, Sky } from './types';
@@ -67,7 +69,7 @@ export function isFairGame(level: Level, state: MatchState, index: number): bool
   const { chaser } = state;
   const isHunted = chaser.target === index && (chaser.mode === 'warning' || chaser.mode === 'chasing');
   const isLookingOut = player.stillTicks > 0 || player.lookoutTicks > 0;
-  if (!isExposed(player) || player.bittenTicks > 0 || player.stainTicks > 0 || isHunted || isLookingOut) return false;
+  if (!isExposed(player) || player.bittenTicks > 0 || isHarmed(player) || isHunted || isLookingOut) return false;
   return !isInTruce(state, player.x, player.z) && isClearOfHazards(level, state, player.x, player.z);
 }
 
@@ -102,8 +104,10 @@ function follow(level: Level, state: MatchState, gull: Gull): void {
 function land(level: Level, state: MatchState, gull: Gull): void {
   const player = state.players[gull.target];
   const isHit = lengthOf(player.x - gull.x, player.z - gull.z) <= GULLS.radius && isFairGame(level, state, gull.target);
-  if (isHit) player.stainTicks = GULLS.stainTicks;
-  state.events.push({ type: isHit ? 'splat' : 'gullMisses', player: gull.target });
+  const isCovered = isHit && player.effects.umbrella > 0;
+  if (isCovered) flipUmbrella(state, gull.target, 'gull');
+  else if (isHit) player.stainTicks = GULLS.stainTicks;
+  state.events.push({ type: isHit && !isCovered ? 'splat' : 'gullMisses', player: gull.target });
   leave(gull);
 }
 

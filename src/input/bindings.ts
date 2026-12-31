@@ -44,6 +44,7 @@ export function inputFromBindings(bindings: Bindings, pad: GamepadSnapshot, asle
     ...leaned(level('right') - level('left'), level('down') - level('up')),
     jump: level('jump') > PRESSED,
     act: level('act') > PRESSED,
+    item: false,
   };
 }
 

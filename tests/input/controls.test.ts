@@ -5,7 +5,7 @@ import { gamepadFamily, labelsInUse } from '../../src/input/gamepadNames';
 import { INPUT_RANGE } from '../../src/sim/tuning';
 import { DECK_ID, fakePad } from '../support/fakePads';
 
-const still = { x: 0, z: 0, jump: false, act: false };
+const still = { x: 0, z: 0, jump: false, act: false, item: false };
 
 describe('keyboard', () => {
   it('runs north with the arrow or with W', () => {
@@ -57,6 +57,6 @@ describe('gamepad', () => {
 
 describe('several controls at once', () => {
   it('follows the one that leans more and any press', () => {
-    expect(mergeInputs({ ...still, x: 40, jump: true }, { ...still, z: 127, act: true })).toEqual({ x: 0, z: 127, jump: true, act: true });
+    expect(mergeInputs({ ...still, x: 40, jump: true }, { ...still, z: 127, act: true })).toEqual({ x: 0, z: 127, jump: true, act: true, item: false });
   });
 });

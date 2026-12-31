@@ -3,6 +3,7 @@ import { createCharacterMaterial } from '../characters/characterMaterial';
 import { lengthOf } from '../sim/math';
 import { centreX, centreZ } from '../sim/space';
 import { LOOKOUT, MATCH, MAZE, RULES } from '../sim/tuning';
+import type { TrickBody } from '../sim/tricks/types';
 import type { Gull, Level, MatchState, Mover, PackMember, SimEvent } from '../sim/types';
 import { Chaser } from './actors/Chaser';
 import { Helpers } from './actors/Helpers';
@@ -38,6 +39,7 @@ import { Floor } from './maze/Floor';
 import { buildLandmarks } from './maze/landmarks';
 import { groundOf } from './maze/ground';
 import { Gulls } from './maze/Gulls';
+import { RideStage } from './maze/RideStage';
 import { Sea } from './maze/Sea';
 import { Signpost } from './maze/Signpost';
 import { layTown } from './maze/town';
@@ -46,6 +48,7 @@ import type { Standing } from './maze/WallLowering';
 import { layWalls } from './maze/wallLayout';
 import { WallView } from './maze/WallView';
 import { zoneAt } from './maze/zones';
+import { TrickStage } from './tricks/TrickStage';
 
 const SUN_FROM = new Vector3(-0.62, 1, 0.5).normalize();
 const OVERVIEW_MARGIN = 7;
@@ -71,6 +74,7 @@ export interface Snapshot {
   pack: readonly PackMember[];
   movers: readonly Mover[];
   gulls: readonly Gull[];
+  bodies: readonly TrickBody[];
 }
 
 export interface WorldOptions {
@@ -128,6 +132,8 @@ export class WorldView {
   private readonly ownMark: OwnMark | null;
   private readonly groundEffects: GroundEffects;
   private readonly paintTracks: PaintTracks | null;
+  private readonly tricks = new TrickStage();
+  private readonly rides = new RideStage();
   private readonly edges = new EdgeMarks();
   private readonly vignette = new Vignette();
   private readonly veil: Mesh<PlaneGeometry, ShaderMaterial>;
@@ -195,7 +201,7 @@ export class WorldView {
     this.veil = this.createVeil();
     this.scene.add(
       ...coast, ...landmarks, this.sea.mesh, this.gulls.mesh, this.lambonas.group, this.floor.mesh, this.walls.group, this.signpost.group, this.exits.group, this.decals.mesh, this.guide.mesh, this.hazards.group, this.threads.mesh,
-      this.players.group, this.chaser.group, this.helpers.group, this.pickups.group, this.particles.mesh, this.chatter.group, this.groundEffects.group, this.vignette.mesh, this.edges.mesh, this.veil,
+      this.players.group, this.chaser.group, this.helpers.group, this.pickups.group, this.particles.mesh, this.chatter.group, this.groundEffects.group, this.tricks.group, this.rides.group, this.vignette.mesh, this.edges.mesh, this.veil,
     );
   }
 
@@ -237,6 +243,8 @@ export class WorldView {
     this.chatter.react(event, snapshot);
     const { places, chaser, gulls } = snapshot;
     this.lambonas.react(event, gulls);
+    this.tricks.react(event, snapshot);
+    this.rides.react(event, snapshot);
     const spot = (player: number, height = 0.1): { x: number; y: number; z: number } => ({ x: places[player].x, y: height, z: places[player].z });
     if (event.type === 'land') this.puff(event.player, 1.4);
     else if (event.type === 'stun' || event.type === 'shove') {
@@ -290,6 +298,10 @@ export class WorldView {
     this.groundEffects.update(state, places, this.seconds);
     this.paintTracks?.update(state, places, this.seconds);
     this.walk(state, delta);
+    this.tricks.isStill = this.isReduced;
+    this.tricks.update(snapshot, this.seconds, delta);
+    this.rides.isStill = this.isReduced;
+    this.rides.update(snapshot, this.seconds, delta);
     this.particles.update(delta);
     this.chatter.isStill = this.isReduced;
     this.chatter.update(snapshot, this.seconds, delta);
@@ -426,7 +438,7 @@ export class WorldView {
 
   dispose(): void {
     for (const part of [
-      this.walls, this.signpost, this.floor, this.sea, this.gulls, this.lambonas, this.exits, this.decals, this.guide, this.hazards, this.players, this.threads, this.chaser, this.helpers, this.pickups, this.particles, this.chatter, this.groundEffects, this.vignette, this.edges, this.owned,
+      this.walls, this.signpost, this.floor, this.sea, this.gulls, this.lambonas, this.exits, this.decals, this.guide, this.hazards, this.players, this.threads, this.chaser, this.helpers, this.pickups, this.particles, this.chatter, this.groundEffects, this.tricks, this.rides, this.vignette, this.edges, this.owned,
     ]) part.dispose();
     this.ownMark?.dispose();
     this.paintTracks?.dispose();

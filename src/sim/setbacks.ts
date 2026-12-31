@@ -4,8 +4,12 @@ import { centreX, centreZ } from './space';
 import { MAZE, PENALTY, PLAYER } from './tuning';
 import type { Hazard, Level, MatchState, Mover, PlayerState } from './types';
 
+export function isCarried({ fall, slide }: Pick<PlayerState, 'fall' | 'slide'>): boolean {
+  return fall !== null || slide !== null;
+}
+
 export function isExposed(player: PlayerState): boolean {
-  return player.mode === 'running' && player.shieldTicks === 0 && player.heldBy === null && player.fall === null;
+  return player.mode === 'running' && player.shieldTicks === 0 && player.heldBy === null && !isCarried(player);
 }
 
 export function placeInHazard(level: Level, hazard: Hazard, x: number, z: number): { along: number; across: number } {

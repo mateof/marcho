@@ -30,7 +30,7 @@ function build(extras: object = {}): { world: WorldView; run: MatchRun } {
   const steps = WorldView.assemble({ level, entrants, atlas: new DataTexture(), speech: () => 'Ola' });
   let step = steps.next();
   while (!step.done) step = steps.next();
-  return { world: step.value, run: new MatchRun(level, { map: 'porto', difficulty: 'easy', seed: 3, round: 0, seats }) };
+  return { world: step.value, run: new MatchRun(level, { map: 'porto', difficulty: 'easy', seed: 3, round: 0, rules: { slaps: false, items: false }, seats }) };
 }
 
 function resourcesOf(root: Object3D): Set<BufferGeometry | Material | InstancedMesh> {

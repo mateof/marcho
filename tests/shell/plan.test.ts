@@ -34,7 +34,7 @@ it('gives the race its place and its seed as data, so that the same plan is alwa
   const profile = parseProfile(JSON.stringify({ settings: { map: 'random' } }), 'gl');
   const plan = planMatch(profile, 'redes', 7, 2);
   expect(plan).toEqual(planMatch(profile, 'redes', 7, 2));
-  expect(plan).toMatchObject({ map: 'redes', seed: 7, round: 2 });
+  expect(plan).toMatchObject({ map: 'redes', seed: 7, round: 2, rules: { slaps: false, items: false } });
   const print = (): string => fingerprint(generateLevel(plan.difficulty, plan.seed, plan.round, plan.map));
   expect(print()).toBe(print());
 });

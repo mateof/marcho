@@ -118,6 +118,7 @@ export class InputHub {
       ...(this.lean.x !== 0 || this.lean.z !== 0 ? this.lean : this.runner.lean),
       jump: pulses.jump || this.touches.has('jump'),
       act: pulses.act || this.touches.has('act'),
+      item: false,
     };
     const byHand = mergeInputs(inputFromActions(new Set([...this.keys].map((code) => KEY_ACTIONS[code]))), byThumb);
     const byPad = this.gamepads.playInput && this.withoutStillHeld(this.gamepads.playInput);

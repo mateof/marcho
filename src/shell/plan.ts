@@ -2,6 +2,7 @@ import { PERSON_IDS } from '../characters/people';
 import type { MatchSetup } from '../game/contract';
 import { PLAYABLE_MAPS } from '../sim/maps';
 import { nextRandom } from '../sim/random';
+import { NO_TRICKS } from '../sim/tricks';
 import type { MapId } from '../sim/types';
 import type { MapChoice, Profile } from '../storage/profile';
 
@@ -30,6 +31,7 @@ export function planMatch({ settings, character, outfits }: Profile, map: MapId,
     difficulty,
     seed,
     round,
+    rules: NO_TRICKS,
     seats: [
       { character, outfit: outfits[character], skill: null },
       ...others.map(({ id }) => ({ character: id, outfit: outfits[id], skill: difficulty })),

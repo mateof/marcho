@@ -70,7 +70,7 @@ describe('TouchControls', () => {
     finger('pointermove', 150, 300);
     controls.show(false);
     hub.pulses.clear();
-    expect(hub.playInput()).toEqual({ x: 0, z: 0, jump: false, act: false });
+    expect(hub.playInput()).toEqual({ x: 0, z: 0, jump: false, act: false, item: false });
   });
 
   it('names the use button after what it does now', () => {

@@ -556,7 +556,7 @@ describe('Shell', () => {
   it('goes on when it hears about something it does not know', async () => {
     await race();
     expect(() => happen({ type: 'eclipse', player: 0 } as unknown as SimEvent)).not.toThrow();
-    stepMatch(view.level, view.state, view.state.players.map(() => ({ x: 0, z: 0, jump: false, act: false })));
+    stepMatch(view.level, view.state, view.state.players.map(() => ({ x: 0, z: 0, jump: false, act: false, item: false })));
     expect(() => view.follow(view.state, view.level)).not.toThrow();
   });
 });

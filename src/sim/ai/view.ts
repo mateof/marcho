@@ -2,6 +2,7 @@ import { HAZARD_VARIANTS } from '../hazards';
 import { cellAt, centreX, centreZ } from '../space';
 import { LOOKOUT, MAZE, RULES } from '../tuning';
 import type { Side } from '../maze/grid';
+import { seeTricks, type SeenTricks } from './tricks';
 import type { ChaserKind, ChaserMode, Drop, Exit, Hazard, Level, MatchState, PlayerState, Stream } from '../types';
 
 export interface SeenCell {
@@ -43,7 +44,7 @@ export interface BotView {
   cell: number;
   self: Pick<
     PlayerState,
-    'x' | 'z' | 'vx' | 'vz' | 'facingX' | 'facingZ' | 'mode' | 'shieldTicks' | 'airTicks' | 'armed' | 'place' | 'heldBy' | 'bittenTicks' | 'shouts' | 'stainTicks' | 'fall'
+    'x' | 'z' | 'vx' | 'vz' | 'facingX' | 'facingZ' | 'mode' | 'shieldTicks' | 'airTicks' | 'armed' | 'place' | 'heldBy' | 'bittenTicks' | 'shouts' | 'stainTicks' | 'fall' | 'slide' | 'item' | 'effects' | 'guardTicks'
   >;
   greetedCells: number[];
   movers: SeenMover[];
@@ -51,6 +52,7 @@ export interface BotView {
   look: () => SeenCell[];
   chaser: SeenChaser | null;
   shadow: SeenShadow | null;
+  tricks: SeenTricks | null;
 }
 
 export interface Briefing {
@@ -114,12 +116,12 @@ function shadowSeenBy(level: Level, state: MatchState, index: number): SeenShado
 
 export function observe(level: Level, state: MatchState, index: number): BotView {
   const player = state.players[index];
-  const { x, z, vx, vz, facingX, facingZ, mode, shieldTicks, airTicks, armed, place, heldBy, bittenTicks, shouts, stainTicks, fall } = player;
+  const { x, z, vx, vz, facingX, facingZ, mode, shieldTicks, airTicks, armed, place, heldBy, bittenTicks, shouts, stainTicks, fall, slide, item, effects, guardTicks } = player;
   const { chaser } = state;
   return {
     tick: state.tick,
     cell: cellAt(level.size, x, z),
-    self: { x, z, vx, vz, facingX, facingZ, mode, shieldTicks, airTicks, armed, place, heldBy, bittenTicks, shouts, stainTicks, fall },
+    self: { x, z, vx, vz, facingX, facingZ, mode, shieldTicks, airTicks, armed, place, heldBy, bittenTicks, shouts, stainTicks, fall, slide, item, effects, guardTicks },
     greetedCells: player.greeted.map((hazard) => level.hazards[hazard].cell),
     movers: state.movers.filter(
       ({ hazard, isActive, x: moverX, z: moverZ }) =>
@@ -142,5 +144,6 @@ export function observe(level: Level, state: MatchState, index: number): BotView
         ? { x: chaser.x, z: chaser.z, mode: chaser.mode }
         : null,
     shadow: shadowSeenBy(level, state, index),
+    tricks: seeTricks(level, state, index),
   };
 }

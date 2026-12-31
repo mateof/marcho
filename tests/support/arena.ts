@@ -5,9 +5,9 @@ import { centreX } from '../../src/sim/space';
 import { INPUT_RANGE } from '../../src/sim/tuning';
 import type { Difficulty, Level, MatchState, PlayerInput, PlayerState, SimEvent } from '../../src/sim/types';
 
-export const EASTWARDS: PlayerInput = { x: INPUT_RANGE, z: 0, jump: false, act: false };
-export const WESTWARDS: PlayerInput = { x: -INPUT_RANGE, z: 0, jump: false, act: false };
-export const STILL: PlayerInput = { x: 0, z: 0, jump: false, act: false };
+export const EASTWARDS: PlayerInput = { x: INPUT_RANGE, z: 0, jump: false, act: false, item: false };
+export const WESTWARDS: PlayerInput = { x: -INPUT_RANGE, z: 0, jump: false, act: false, item: false };
+export const STILL: PlayerInput = { x: 0, z: 0, jump: false, act: false, item: false };
 export const JUMPING: PlayerInput = { ...STILL, jump: true };
 
 export interface Arena {

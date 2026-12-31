@@ -6,10 +6,13 @@ import { nextRandom } from '../random';
 import { centreX, centreZ } from '../space';
 import { GULLS, INPUT_RANGE, MAZE, PLAYER, STREAM } from '../tuning';
 import type { Hazard, PlayerInput } from '../types';
+import { isCarried } from '../setbacks';
 import { isWithinThrow } from '../weapons';
 import { type Approach, bestJump, canRunThrough, isFlungAhead } from './crossing';
 import { type BotMind, type Encounter, recallOverview, remember, skillOf } from './mind';
 import { planPath } from './plan';
+import { RIDE_PLAYS } from './rides';
+import { playTricks } from './tricks';
 import type { BotView, SeenMover } from './view';
 
 const BRAKING_ROOM = 0.45;
@@ -44,6 +47,7 @@ function towards(view: BotView, x: number, z: number): PlayerInput {
     z: Math.round((gapZ / distance) * INPUT_RANGE),
     jump: false,
     act: false,
+    item: false,
   };
 }
 
@@ -297,7 +301,7 @@ function steerFree(mind: BotMind, view: BotView): PlayerInput {
       ((mind.passages[view.cell] >> candidate) & 1) === 1,
   );
   if (side === undefined || neighbour(size, view.cell, side) < 0) return IDLE_INPUT;
-  return { x: STEP_X[side] * INPUT_RANGE, z: STEP_Z[side] * INPUT_RANGE, jump: false, act: false };
+  return { x: STEP_X[side] * INPUT_RANGE, z: STEP_Z[side] * INPUT_RANGE, jump: false, act: false, item: false };
 }
 
 function isStillComing({ self }: BotView, { x, z, facingX, facingZ }: SeenMover, widest: number): boolean {
@@ -379,7 +383,11 @@ function faceChaser(mind: BotMind, view: BotView): PlayerInput | null {
 }
 
 export function decide(mind: BotMind, view: BotView): PlayerInput {
-  if (view.self.fall !== null) return IDLE_INPUT;
+  if (isCarried(view.self)) return view.self.slide === null ? IDLE_INPUT : RIDE_PLAYS.slide(mind, view);
+  return playTricks(mind, view, makeForTheExit(mind, view));
+}
+
+function makeForTheExit(mind: BotMind, view: BotView): PlayerInput {
   if (view.self.heldBy !== null && view.self.mode === 'running') return steerFree(mind, view);
   if (view.self.mode !== 'running' || view.cell < 0) {
     if (view.self.mode === 'reeled' && mind.path.length > 0 && mind.alarmedAt !== null) {

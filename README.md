@@ -39,7 +39,7 @@ npm run balance
 ```
 
 - `npm run dev` also serves `/tools/mazes/`, a flat map of any maze: routes, cells, hazards, estimated seconds per skill, rules it breaks, four rivals racing and the fingerprints of the maze and the race. It takes `?difficulty=hard&seed=7&round=2&map=porto`. It is not part of the build.
-- `npm run dev` also serves `/tools/world/`, the maze in 3D: a race with or without autopilot, the menu backdrop and the wardrobe, with draw calls and triangles. It takes `?difficulty=hard&seed=7`, `&auto` for the autopilot, `&play` to start at once, `&quality=low|medium|high`, `&map=` for the map and `&bare` to hide the panel. It is not part of the build.
+- `npm run dev` also serves `/tools/world/`, the maze in 3D: a race with or without autopilot, the menu backdrop and the wardrobe, with draw calls and triangles. It takes `?difficulty=hard&seed=7`, `&auto` for the autopilot, `&play` to start at once, `&quality=low|medium|high`, `&map=` for the map `&items` and `&slaps` for the tricks and `&bare` to hide the panel. It is not part of the build.
 - `npm run dev` also serves `/tools/cover/`, which draws `public/cover.png` and `public/icon.png` to download. It is not part of the build either.
 - `npm run dev` also serves `/tools/postcard/`, which draws the postcard of a map to download. It takes `?map=porto&seed=4&radius=9&out=5`. It is not part of the build either.
 - `npm run balance` generates 10,000 mazes per difficulty, checks every rule, walks the routes and races the rivals. `npm run balance 300` is enough while changing things, and `npm run balance 300 porto` studies the map it is given.
@@ -53,6 +53,7 @@ npm run balance
 | `src/sim/maze` | Maze generator |
 | `src/sim/maps` | The rules of each map: how many loops it has and who can be there |
 | `src/sim/hazards` | Hazards: one file per mechanic in `mechanics/` |
+| `src/sim/tricks` | What the players do to each other and the items: tables, effects, the only door that lets a trick in and the step that settles them |
 | `src/sim/ai` | Rivals. They decide from what they see and remember, never from the level. After two minutes they recall the map that everybody saw in the overview |
 | `src/render` | The world in 3D. It reads the race and never writes to it |
 | `src/render/maze` | Walls or houses, floors, coast, landmarks and exits, by zone, for any map |
@@ -120,7 +121,7 @@ Call `stepMatch` 60 times per second (`TICK_RATE`). The drawing reads `level` an
 
 **Who is there.** `round` counts the races played in a row, from 0, and chooses with the difficulty the eight neighbours of the maze: `level.cast`. In Porto Marchar any three rounds in a row bring all nineteen; on easy, from the third on, because the first two have no peliqueiro. The tables are in the rules of each map, in `src/sim/maps`.
 
-**Input.** `x` and `z` go from -127 to 127. `jump` and `act` are the state of the button; the simulation finds the press.
+**Input.** `x` and `z` go from -127 to 127. `jump`, `act` and `item` are the state of the button; the simulation finds the press.
 
 **Players.** Height is `heightOf(airTicks)`.
 
@@ -145,6 +146,10 @@ More about a player:
 | `stainTicks` | Left of wiping off what a gull dropped, walking slower meanwhile. `GULLS.stainTicks` in all |
 | `danceTicks` | Left of the dance that asking for music costs |
 | `adviceHeard` | Index in `level.advice` while near Quico |
+| `item` | The item in the hand, apart from what `carries` says |
+| `effects` | Ticks left of each effect of `EFFECTS` |
+| `guardTicks` | Left of the respite after a trick |
+| `slide` | `null`, or which slide they are on, how far `along`, in which `lane` and at what `speed` |
 
 **Hazards.** Each one has `kind` (who it is), `look` (which of their looks, 0 or 1 for `herminia`), `cell`, `axis` (the direction of the corridor), `variant` (how it behaves) and `offset`. `hazardPose(hazard, hazardTick(state, index))` gives what to draw. Use `hazardTick` and not `state.tick`: a truce stops the clock of each hazard, and `isHazardCalm(state, index)` tells that it cannot hurt.
 
@@ -205,7 +210,51 @@ All the players get their gull at the same tick, chosen by the seed: the first f
 | `cleaned` | A player has finished wiping |
 | `fall` | A player goes over the edge of `level.drops[drop]` |
 | `splash` | A player falls into `level.streams[stream]` |
+| `basket`, `itemUsed`, `itemWaits` | A basket is opened; the item is spent; it cannot be used yet and stays in the hand |
+| `trickWarns` | A trick is on its way to `player` |
+| `trick`, `trickMisses` | It hits, or it is dodged with a jump (`jumped`) or stays in a fright (`spared`). `player` is the victim and `by` who did it |
+| `umbrellaFlips` | An umbrella stops a trick, or a `gull`, and is spent |
+| `effectEnds` | An effect wears off |
+| `slideStarts`, `slideBumps`, `slideEnds`, `turbo` | The ride of a player |
 | `finish` | A player gets out |
+
+### Tricks and rides
+
+`createMatch(level, { players, round, rules })` takes `rules: { slaps, items }`, and `MatchSetup.rules` carries them from the screens. Without rules both are off, `state.tricks` is `null` and the race is the one it always was, with the same fingerprint. With any of them on, `state.tricks` has the `rules`, its own `seed`, the `bodies` that fly or lie on the floor, the log of `hits` and when the next trick on everybody can be used (`farReadyAt`). The maze does not depend on them.
+
+**The order of a step.** Every player moves. The effects wear off. The turbos are met. The tricks are settled, all of them with the same picture of the race, so that the seat gives no advantage. Then come the movers, the chaser and the gulls. What is given while settling lasts all the ticks of its table.
+
+**The use button.** `act` in `src/sim/match.ts` tries, in order: shake off the dog, greet, ask for music, shout at the dogs and throw at the chaser. If there is nothing to do and the race has tricks, it asks the step of the tricks, which goes on with the slap, throwing at a rival, the item and, last of all, the gesture. The `item` button asks only for the item.
+
+**The only door.** A trick never touches a player by itself: it gives a `Blow` with its `victim`, `by`, `trick` and `distance`, and `landBlows` returns what happened to each:
+
+| Verdict | When |
+| --- | --- |
+| `unfair` | The first ten seconds, three cells or less from an exit, inside a hazard, or a victim who is not exposed or is bitten. No event |
+| `jumped` | The victim is in the air and `TRICKS[trick].isJumped` |
+| `spared` | Within the respite, with another bad effect or the stain of a gull, three hits in the last minute, `againTicks` since the same trick, or beaten by a nearer blow |
+| `umbrella` | The umbrella takes it and is spent |
+| `hit` | The effect of the table, `guardTicks` and a line in `hits` |
+
+Only one blow a tick lands on each victim: the nearest. A tie goes by the start of each player and the seed.
+
+**Tables**, in `src/sim/tricks/tables.ts`. `EFFECTS` has how long each effect lasts, its `pace`, its `grip` and whether it takes the controls away (`isHelpless`) or protects (`shields`). Of the `gift` effects, or of the `harm` ones, only one at a time. Hurries never add up: the biggest counts, a greeting included, and none may go above 1.5. Among the slow ones, the heaviest. `TRICKS` says which effect each trick gives and how it is avoided. `ITEMS` has the group and the weights of each item and whether it `isFar`, for everybody and once every twelve seconds. `TRICK_LIMITS` has the caps.
+
+**Where to plug in.** Nothing uses these yet. The shared files (`types.ts`, `player.ts`, `match.ts`, `gulls.ts`, `view.ts`, `driver.ts`, `MatchRun.ts`, `WorldView.ts`, `messages.ts`) already call them:
+
+| Part | Hook | What it is |
+| --- | --- | --- |
+| Tricks | `ITEM_MOVES`, in `src/sim/tricks/index.ts` | What each item does: its blows, `[]` if it hits nobody now, or `null` to keep it in the hand |
+| Tricks | `answer` and `stepTricks`, in the same file | The slap and the throw go before `useItem`; what `bodies` do goes before `landBlows` |
+| Tricks | `Tricks`, `TrickBody` and `TrickEvent`, in `src/sim/tricks/types.ts` | Their state and events, for example the baskets |
+| Tricks | `TRICK_PLAYS`, in `src/sim/ai/tricks.ts` | How the rivals play. `view.tricks` has the rivals and `bodies` in sight |
+| Tricks | `TrickStage`, in `src/render/tricks/TrickStage.ts` | The drawing. `snapshot.bodies` is already between two steps |
+| Rides | `RIDES`, in `src/sim/slides.ts` | `startsSliding` after each step of a player, `keepSliding` instead of it while `player.slide`, and `meetTurbos` once a tick |
+| Rides | `Slide`, `Turbo`, `Sliding` and `RideEvent`, in the same file | Their data in `level.slides`, `level.turbos` and `player.slide`, and their events |
+| Rides | `RIDE_PLAYS`, in `src/sim/ai/rides.ts` | How a rival drives down a slide |
+| Rides | `RideStage`, in `src/render/maze/RideStage.ts` | The drawing |
+
+`isCarried(player)` is true while falling or on a slide: nothing hurts them and their hands are busy.
 
 ### Adding a map
 

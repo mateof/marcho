@@ -1,3 +1,4 @@
+import type { Effects } from './tricks/types';
 import type { Level, MatchState } from './types';
 
 const OFFSET = 0x811c9dc5;
@@ -8,16 +9,24 @@ function mix(hash: number, value: number): number {
   return mixed ^ (mixed >>> 15);
 }
 
-const EMPTY_IN_PORTO: Record<string, (part: unknown) => boolean> = {
+const EMPTY_BY_DEFAULT: Record<string, (part: unknown) => boolean> = {
   map: (part) => part === 'porto',
   heights: (part) => (part as Int8Array).every((height) => height === 0),
   drops: (part) => (part as unknown[]).length === 0,
   streams: (part) => (part as unknown[]).length === 0,
   fall: (part) => part === null,
+  slides: (part) => (part as unknown[]).length === 0,
+  turbos: (part) => (part as unknown[]).length === 0,
+  slide: (part) => part === null,
+  item: (part) => part === null,
+  itemHeld: (part) => part === false,
+  effects: (part) => Object.values(part as Effects).every((ticks) => ticks === 0),
+  guardTicks: (part) => part === 0,
+  tricks: (part) => part === null,
 };
 
 function partsOf(value: object): unknown[] {
-  return Object.entries(value).flatMap(([field, part]) => (EMPTY_IN_PORTO[field]?.(part) ? [] : [part]));
+  return Object.entries(value).flatMap(([field, part]) => (EMPTY_BY_DEFAULT[field]?.(part) ? [] : [part]));
 }
 
 function hashOf(value: unknown, hash: number, words: DataView): number {

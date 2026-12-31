@@ -168,6 +168,8 @@ function tryLevel(difficulty: Difficulty, seed: number, attempt: number, round: 
     heights: relief.heights,
     drops: relief.drops,
     streams,
+    slides: [],
+    turbos: [],
     exits,
     hazards: [...placed.hazards, ...convoys],
     hazardsNear: hazardsNear(grid, placed),

@@ -64,6 +64,7 @@ export function inputFromActions(active: ReadonlySet<PlayAction>): PlayerInput {
     ...leaned(side('right', 'left'), side('down', 'up')),
     jump: active.has('jump'),
     act: active.has('act'),
+    item: false,
   };
 }
 
@@ -76,6 +77,7 @@ export function inputFromGamepad(pad: GamepadSnapshot): PlayerInput {
     ...(usesCross ? leaned(crossX, crossZ) : leaned(pad.axes[0] ?? 0, pad.axes[1] ?? 0)),
     jump: pressed(PAD.a) || pressed(PAD.rightShoulder),
     act: pressed(PAD.x) || pressed(PAD.leftShoulder),
+    item: false,
   };
 }
 
@@ -89,5 +91,5 @@ export function commandsFromGamepad(pad: GamepadSnapshot): MenuCommand[] {
 
 export function mergeInputs(first: PlayerInput, second: PlayerInput): PlayerInput {
   const { x, z } = Math.hypot(first.x, first.z) >= Math.hypot(second.x, second.z) ? first : second;
-  return { x, z, jump: first.jump || second.jump, act: first.act || second.act };
+  return { x, z, jump: first.jump || second.jump, act: first.act || second.act, item: first.item || second.item };
 }
