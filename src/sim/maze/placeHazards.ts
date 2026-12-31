@@ -37,6 +37,7 @@ export type RouteCosts = Record<Difficulty, number>;
 export interface PlacedHazards {
   hazards: Hazard[];
   costs: RouteCosts[];
+  maze: CostlyMaze;
 }
 
 export function spreadOf(costs: readonly number[]): number {
@@ -178,5 +179,5 @@ export function placeHazards(
     return { easy, normal, hard };
   });
   const long = routes.find(({ kind }) => kind === 'long')!;
-  return isFair(routes, costs) && countOn(brave) > countOn(long) ? { hazards: maze.hazards, costs } : null;
+  return isFair(routes, costs) && countOn(brave) > countOn(long) ? { hazards: maze.hazards, costs, maze } : null;
 }

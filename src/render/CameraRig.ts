@@ -14,6 +14,7 @@ export interface Shot {
   z: number;
   distance: number;
   tilt: number;
+  height?: number;
 }
 
 const towardsCamera = (tilt: number): Vector3 => new Vector3(0, Math.sin(tilt), Math.cos(tilt));
@@ -98,6 +99,7 @@ export function blendShots(from: Shot, to: Shot, share: number): Shot {
     z: from.z + (to.z - from.z) * eased,
     distance: from.distance * (to.distance / from.distance) ** eased,
     tilt: from.tilt + (to.tilt - from.tilt) * eased,
+    height: mix(from.height ?? 0, to.height ?? 0, eased),
   };
 }
 
@@ -132,7 +134,7 @@ export class CameraRig {
     const { camera } = this;
     return SCREEN_CORNERS.map(([x, y]) => {
       const way = new Vector3(x, y, 0.5).unproject(camera).sub(camera.position);
-      return way.multiplyScalar(-camera.position.y / way.y).add(camera.position);
+      return way.multiplyScalar((this.focus.y - camera.position.y) / way.y).add(camera.position);
     });
   }
 
@@ -172,7 +174,7 @@ export class CameraRig {
       height: mix(rest.height, window.height, share),
     });
     this.current = shot;
-    this.focus.set(shot.x, 0, shot.z);
+    this.focus.set(shot.x, shot.height ?? 0, shot.z);
     this.camera.position.copy(this.focus).addScaledVector(towardsCamera(shot.tilt), shot.distance);
     this.camera.up.set(0, 1, 0);
     this.camera.lookAt(this.focus);

@@ -1,7 +1,7 @@
 import { wholeRound } from './cast';
 import { shoutAtDogs } from './dogs';
 import { createChaser, createPack, stepChaser } from './chaser';
-import { distancesFrom } from './maze/distances';
+import { stepsTo } from './maze/distances';
 import { stepMovers } from './movers';
 import { askForMusic, greet } from './neighbours';
 import { createPlayer, stepPlayer } from './player';
@@ -78,9 +78,9 @@ export function stepMatch(level: Level, state: MatchState, inputs: readonly Play
   stepTruces(level, state);
   state.players.forEach((player, index) => {
     const input = inputs[index] ?? IDLE_INPUT;
-    const acts = input.act && !player.actHeld && player.mode === 'running';
+    const acts = input.act && !player.actHeld && player.mode === 'running' && player.fall === null;
     stepPlayer(level, state, index, input);
-    if (acts && player.mode === 'running' && player.heldBy === null) act(level, state, index);
+    if (acts && player.mode === 'running' && player.heldBy === null && player.fall === null) act(level, state, index);
     hearAdvice(level, state, index);
   });
   stepMovers(
@@ -108,8 +108,8 @@ export interface Standing {
 }
 
 export function standingsOf(level: Level, state: MatchState): Standing[] {
-  const { steps } = distancesFrom(
-    level,
+  const steps = stepsTo(
+    { size: level.size, open: level.passages },
     level.exits.map(({ cell }) => cell),
   );
   const rows = state.players.map(({ x, z, exit, finishedAt }, player) => ({

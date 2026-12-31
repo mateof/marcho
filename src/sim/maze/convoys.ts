@@ -20,7 +20,7 @@ export function hasShelter(grid: Grid, track: readonly number[]): boolean {
   );
 }
 
-function cellsUnder(grid: Grid, { cell, axis, variant }: Hazard): number[] {
+export function cellsUnder(grid: Grid, { cell, axis, variant }: Hazard): number[] {
   const cells = [cell];
   for (const side of SIDES) {
     if ((side % 2 === 0) !== (axis === 'x')) continue;

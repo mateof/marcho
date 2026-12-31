@@ -1,7 +1,7 @@
 import { nextRandom, type RandomSource } from '../random';
 import { ADVICE } from '../tuning';
 import type { Advice, Exit, Helper, HelperKind } from '../types';
-import { distancesFrom } from './distances';
+import { distancesFrom, stepsTo } from './distances';
 import { type Route, shuffled } from './exits';
 import { centreCell, type Grid, isPlaza, neighbour, openSides, type Side } from './grid';
 
@@ -41,7 +41,7 @@ function pocketBehind(grid: Grid, junction: number, side: Side, exits: readonly 
 }
 
 export function bestSideAt(grid: Grid, junction: number, exits: readonly number[]): Side {
-  const { steps } = distancesFrom(grid, exits);
+  const steps = stepsTo(grid, exits);
   return openSides(grid, junction).reduce((best, side) =>
     steps[neighbour(grid.size, junction, side)] < steps[neighbour(grid.size, junction, best)] ? side : best,
   );

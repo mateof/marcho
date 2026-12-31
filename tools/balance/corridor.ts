@@ -32,6 +32,9 @@ export function corridorWith(variant: HazardVariantId | null, offset: number, di
     size: SIZE,
     open: grid.open,
     passages,
+    heights: new Int8Array(SIZE * SIZE),
+    drops: [],
+    streams: [],
     exits: [
       {
         side: EAST,

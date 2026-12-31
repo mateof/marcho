@@ -1,5 +1,5 @@
 import { hasPassage } from '../../sim/walls';
-import { EAST, isPlaza, NORTH, SOUTH, WEST } from '../../sim/maze/grid';
+import { EAST, isPlaza, neighbour, NORTH, opposite, type Side, SOUTH, WEST } from '../../sim/maze/grid';
 import { MAZE } from '../../sim/tuning';
 import type { Level } from '../../sim/types';
 import { zoneAt } from './zones';
@@ -27,6 +27,11 @@ export function scatter(a: number, b: number, seed: number): number {
   return ((value ^ (value >>> 16)) >>> 0) / 4294967296;
 }
 
+export function isWalled(level: Level, cell: number, side: Side): boolean {
+  const beyond = neighbour(level.size, cell, side);
+  return !hasPassage(level, cell, side) && (beyond < 0 || !hasPassage(level, beyond, opposite(side)));
+}
+
 export function layWalls(level: Level): WallPiece[] {
   const { size, seed } = level;
   const pieces: WallPiece[] = [];
@@ -39,10 +44,10 @@ export function layWalls(level: Level): WallPiece[] {
   for (let row = 0; row < size; row++) {
     for (let column = 0; column < size; column++) {
       const cell = row * size + column;
-      if (!hasPassage(level, cell, EAST)) add(edge(column + 1), middle(row), 'run', 'z');
-      if (!hasPassage(level, cell, SOUTH)) add(middle(column), edge(row + 1), 'run', 'x');
-      if (column === 0 && !hasPassage(level, cell, WEST)) add(edge(0), middle(row), 'run', 'z');
-      if (row === 0 && !hasPassage(level, cell, NORTH)) add(middle(column), edge(0), 'run', 'x');
+      if (isWalled(level, cell, EAST)) add(edge(column + 1), middle(row), 'run', 'z');
+      if (isWalled(level, cell, SOUTH)) add(middle(column), edge(row + 1), 'run', 'x');
+      if (column === 0 && isWalled(level, cell, WEST)) add(edge(0), middle(row), 'run', 'z');
+      if (row === 0 && isWalled(level, cell, NORTH)) add(middle(column), edge(0), 'run', 'x');
     }
   }
   const isInside = (row: number, column: number): boolean =>

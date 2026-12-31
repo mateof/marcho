@@ -50,6 +50,8 @@ export function isClearOfHazards(level: Level, state: MatchState, x: number, z: 
   if (start < 0) return false;
   const dangers = [
     ...level.hazards.filter(({ track }) => track.length === 0).map(({ cell }) => cell),
+    ...level.drops.flatMap(({ from, to }) => [from, to]),
+    ...level.streams.filter(({ kind }) => kind === 'leap').map(({ cell }) => cell),
     ...state.movers.map((mover) => cellAt(level.size, mover.x, mover.z)),
   ];
   let reached = [start];

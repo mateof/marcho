@@ -4,7 +4,7 @@ import { lengthOf } from '../math';
 import { isPlaza, neighbour, sideBetween, SIDES, STEP_X, STEP_Z } from '../maze/grid';
 import { nextRandom } from '../random';
 import { centreX, centreZ } from '../space';
-import { GULLS, INPUT_RANGE, MAZE, PLAYER } from '../tuning';
+import { GULLS, INPUT_RANGE, MAZE, PLAYER, STREAM } from '../tuning';
 import type { Hazard, PlayerInput } from '../types';
 import { isWithinThrow } from '../weapons';
 import { type Approach, bestJump, canRunThrough, isFlungAhead } from './crossing';
@@ -165,7 +165,42 @@ function isInMud(mind: BotMind, { cell, self }: BotView): boolean {
   });
 }
 
+function leapAhead(mind: BotMind, view: BotView): { cell: number; distance: number } | null {
+  const { size } = mind.briefing;
+  const [here, next] = mind.path;
+  for (const cell of [here, next]) {
+    const stream = cell === undefined ? null : mind.streams[cell];
+    if (stream?.kind !== 'leap' || next === undefined) continue;
+    const side = sideBetween(size, here, next);
+    if ((STEP_X[side] !== 0) !== (stream.axis === 'x')) continue;
+    const distance = (centreX(size, cell) - view.self.x) * STEP_X[side] + (centreZ(size, cell) - view.self.z) * STEP_Z[side];
+    if (distance > -STREAM.reach) return { cell, distance };
+  }
+  return null;
+}
+
+function leapStream(mind: BotMind, view: BotView, run: PlayerInput): PlayerInput | null {
+  const ahead = leapAhead(mind, view);
+  if (ahead === null) {
+    mind.leap = null;
+    return null;
+  }
+  const { cell, distance } = ahead;
+  if (view.self.airTicks > 0) return run;
+  if (mind.leap?.cell !== cell || mind.leap.isSpent) mind.leap = { cell, error: misjudge(mind), isSpent: false };
+  const fromTheBank = STREAM.reach + PLAYER.radius;
+  const atFullSpeed = PLAYER.speed * (PLAYER.jumpTicks / 2 + mind.leap.error);
+  if (view.self.stainTicks > 0 && distance < Math.max(fromTheBank, atFullSpeed) + BRAKING_ROOM) return IDLE_INPUT;
+  const isStarting = lengthOf(view.self.vx, view.self.vz) < PLAYER.speed / 2;
+  const takeOff = isStarting ? fromTheBank : atFullSpeed;
+  if (distance > takeOff) return distance < takeOff + DECIDING_ROOM ? run : strollOrRun(mind, view, run);
+  mind.leap.isSpent = true;
+  return { ...run, jump: true };
+}
+
 function crossHazard(mind: BotMind, view: BotView, run: PlayerInput): PlayerInput {
+  const leap = leapStream(mind, view, run);
+  if (leap) return leap;
   if (isInMud(mind, view)) return hop(mind, view, run);
   const ahead = hazardAhead(mind, view);
   if (ahead === null) {
@@ -345,6 +380,7 @@ function faceChaser(mind: BotMind, view: BotView): PlayerInput | null {
 }
 
 export function decide(mind: BotMind, view: BotView): PlayerInput {
+  if (view.self.fall !== null) return IDLE_INPUT;
   if (view.self.heldBy !== null && view.self.mode === 'running') return steerFree(mind, view);
   if (view.self.mode !== 'running' || view.cell < 0) {
     if (view.self.mode === 'reeled' && mind.path.length > 0 && mind.alarmedAt !== null) {
