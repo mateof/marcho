@@ -170,8 +170,7 @@ it.each(['peliqueiro', 'chelo'] as const)('shows %s from its warning until the e
   const level = generateLevel('normal', 5, 1);
   const index = level.hazards.findIndex((hazard) => hazard.kind === kind);
   const state = createMatch(level, { players: 1, round: 1 });
-  const vision = new Vision(level.size);
-  vision.openWide();
+  const vision = new Vision();
   const material = new MeshBasicMaterial();
   const stage = new HazardStage(level, vision, { cloakroom: new Cloakroom(material), toy: material });
   for (const _ of stage.build());
@@ -183,7 +182,7 @@ it.each(['peliqueiro', 'chelo'] as const)('shows %s from its warning until the e
   state.tick = 0;
   for (let tick = 0; tick < period; tick++) {
     stepMatch(level, state, [IDLE_INPUT]);
-    stage.update(state, state.movers, state.tick / TICK_RATE, 1 / TICK_RATE, 1000);
+    stage.update(state, state.movers, state.tick / TICK_RATE, 1 / TICK_RATE);
     const mover = state.movers.find(({ hazard }) => hazard === index)!;
     const isExpected = mover.isActive || poseOfHazard(level, state, index).stage === 'warning';
     since = isExpected === wasExpected ? since + 1 : 0;

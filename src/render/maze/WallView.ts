@@ -1,7 +1,6 @@
 import { BoxGeometry, type BufferGeometry, type Camera, Frustum, Group, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, MeshBasicMaterial, MeshDepthMaterial, Quaternion, Sphere, Vector3 } from 'three';
 import { Owned } from '../core/Owned';
 import { createToyMaterial, LOWEST_SHARE } from '../core/toyMaterial';
-import type { VisionUniforms } from '../core/Vision';
 import { type Standing, WallLowering } from './WallLowering';
 import type { Quarter } from './quarters';
 import { WALL, type WallPiece } from './wallLayout';
@@ -12,6 +11,7 @@ const UP = new Vector3(0, 1, 0);
 
 const STEP = 0.8;
 const PIECE_REACH = WALL.length / 2 + STEP * 2;
+const SHADOW_REACH = WALL.height * 1.2;
 
 export function batchWalls(pieces: readonly WallPiece[]): number[][] {
   const batches = new Map<string, number[]>();
@@ -34,7 +34,9 @@ export interface Sight {
 
 class WallShadows {
   readonly mesh: InstancedMesh;
-  readonly dips: InstancedBufferAttribute;
+  private readonly dips: InstancedBufferAttribute;
+  private readonly places: readonly Matrix4[];
+  private count = 0;
   private readonly owned = new Owned();
 
   constructor(pieces: readonly WallPiece[]) {
@@ -49,23 +51,32 @@ class WallShadows {
         .replace('#include <common>', '#include <common>\nattribute float dip;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed.y *= mix(1.0, ${LOWEST_SHARE.toFixed(2)}, dip);`);
     };
-    const matrix = new Matrix4();
-    pieces.forEach(({ x, z, along, shape }, index) => {
+    this.places = pieces.map(({ x, z, along, shape }) => {
       const turn = new Quaternion().setFromAxisAngle(UP, along === 'z' ? Math.PI / 2 : 0);
       const length = shape === 'post' ? WALL.thickness * 0.7 : WALL.length + 0.1;
-      mesh.setMatrixAt(index, matrix.compose(new Vector3(x, 0, z), turn, new Vector3(length, 1, 1)));
+      return new Matrix4().compose(new Vector3(x, 0, z), turn, new Vector3(length, 1, 1));
     });
     mesh.customDepthMaterial = depth;
     mesh.castShadow = true;
     mesh.frustumCulled = false;
     mesh.count = 0;
     mesh.onBeforeShadow = () => {
-      mesh.count = pieces.length;
+      mesh.count = this.count;
     };
     mesh.onAfterShadow = () => {
       mesh.count = 0;
     };
     this.mesh = mesh;
+  }
+
+  lay(members: readonly number[], dips: Float32Array): void {
+    members.forEach((piece, index) => {
+      this.mesh.setMatrixAt(index, this.places[piece]);
+      this.dips.setX(index, dips[piece]);
+    });
+    this.count = members.length;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.dips.needsUpdate = true;
   }
 
   dispose(): void {
@@ -122,14 +133,11 @@ export class WallView {
   private readonly laidThrough = new Matrix4();
   private laid = { x: Infinity, z: Infinity, reach: 0 };
 
-  constructor(
-    private readonly pieces: readonly WallPiece[],
-    vision: VisionUniforms,
-  ) {
+  constructor(private readonly pieces: readonly WallPiece[]) {
     this.lowering = new WallLowering(pieces);
     this.shadows = this.owned.keep(new WallShadows(pieces));
     this.group.add(this.shadows.mesh);
-    const material = this.owned.keep(createToyMaterial(vision, { reach: 'remembered', dips: true }));
+    const material = this.owned.keep(createToyMaterial({ dips: true }));
     this.places = pieces.map(({ x, z, along }) => new Matrix4().makeRotationY(along === 'z' ? Math.PI / 2 : 0).setPosition(x, 0, z));
     const shapeOf = (kinds: Record<Quarter, WallShapes>, { quarter, shape, variant }: WallPiece): BufferGeometry => (shape === 'post' ? kinds[quarter].post() : kinds[quarter].run(variant));
     for (const members of batchWalls(pieces)) {
@@ -141,8 +149,6 @@ export class WallView {
 
   update(bodies: readonly Standing[], delta: number, sight: Sight): void {
     const lowered = this.lowering.update(bodies, delta, sight.tilt);
-    for (const piece of lowered) this.shadows.dips.setX(piece, this.lowering.dips[piece]);
-    if (lowered.length > 0) this.shadows.dips.needsUpdate = true;
     if (lowered.length > 0 || this.hasMoved(sight)) this.lay(sight);
   }
 
@@ -156,19 +162,25 @@ export class WallView {
     this.laidThrough.copy(camera.projectionMatrix);
     camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    const ball = new Sphere(new Vector3(), PIECE_REACH);
+    const ball = new Sphere(new Vector3());
+    const shading: number[] = [];
     for (const { members, near, far } of this.batches) {
       const close: number[] = [];
       const distant: number[] = [];
       for (const piece of members) {
         const place = this.pieces[piece];
         ball.center.set(place.x, 0, place.z);
+        ball.radius = PIECE_REACH + SHADOW_REACH;
+        if (!this.frustum.intersectsSphere(ball)) continue;
+        shading.push(piece);
+        ball.radius = PIECE_REACH;
         if (!this.frustum.intersectsSphere(ball)) continue;
         (Math.hypot(place.x - x, place.z - z) < reach + PIECE_REACH ? close : distant).push(piece);
       }
       near.lay(close, this.places, this.lowering.dips);
       far.lay(distant, this.places, this.lowering.dips);
     }
+    this.shadows.lay(shading, this.lowering.dips);
   }
 
   dispose(): void {

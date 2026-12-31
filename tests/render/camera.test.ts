@@ -1,8 +1,10 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CAMERA_TILT, CameraRig, frameCircle, frameRectangle, MAP_TILT } from '../../src/render/CameraRig';
-import { journeyAt, shotAt, visionAt } from '../../src/render/journey';
-import { MATCH } from '../../src/sim/tuning';
+import { CAMERA_TILT, CameraRig, areaOf, frameCircle, frameGround, frameRectangle, type Ground, MAP_TILT, raceWindow } from '../../src/render/CameraRig';
+import { journeyAt, shotAt } from '../../src/render/journey';
+import { groundInRace } from '../../src/render/WorldView';
+import { MATCH, MAZE, RULES } from '../../src/sim/tuning';
+import { DIFFICULTIES } from '../../src/sim/types';
 
 const SCREENS = [[390, 844], [844, 390], [1280, 800], [360, 640]] as const;
 const DROP_AT = -(MATCH.descentTicks + MATCH.countdownTicks);
@@ -51,6 +53,53 @@ describe.each(SCREENS)('the camera at %ix%i', (width, height) => {
   });
 });
 
+function groundOn(width: number, height: number, ground: number): Ground[] {
+  const rig = new CameraRig();
+  rig.resize(width, height);
+  rig.show({ x: 0, z: 0, distance: frameGround(ground, { width, height }), tilt: CAMERA_TILT }, raceWindow({ width, height }), 1);
+  return rig.groundCorners();
+}
+
+describe.each(DIFFICULTIES)('the ground in view during a race on %s', (difficulty) => {
+  const { size, visionRadius } = RULES[difficulty];
+  const side = size * MAZE.cell;
+  const screens = [[390, 844], [844, 390], [1280, 800], [1920, 1080]];
+
+  it.each([false, true])('is the same on every screen, whether from a lookout or not: %s', (isLookingFar) => {
+    const areas = screens.map(([width, height]) => areaOf(groundOn(width, height, groundInRace({ size, difficulty }, isLookingFar))));
+    expect(Math.max(...areas) / Math.min(...areas)).toBeLessThan(1.05);
+    if (!isLookingFar) expect(areas[0] / (Math.PI * visionRadius ** 2)).toBeCloseTo(2.5, 1);
+    for (const area of areas) expect(area / side ** 2).toBeLessThanOrEqual(0.4001);
+  });
+
+  it.each(screens)('never reaches both ends of the maze at once at %ix%i', (width, height) => {
+    const across = groundOn(width, height, groundInRace({ size, difficulty }, false));
+    for (const axis of ['x', 'z'] as const) {
+      const places = across.map((corner) => corner[axis]);
+      expect(Math.max(...places) - Math.min(...places)).toBeLessThan(side);
+    }
+  });
+});
+
+it('keeps at least two corridors at each side on the narrowest phones', () => {
+  const rig = new CameraRig();
+  rig.resize(320, 900);
+  rig.show({ x: 0, z: 0, distance: frameGround(567, { width: 320, height: 900 }), tilt: CAMERA_TILT }, raceWindow({ width: 320, height: 900 }), 1);
+  for (const side of [-7.2, 7.2]) expect(Math.abs(onScreen(rig, side, 0).x)).toBeLessThanOrEqual(1.0001);
+  expect(areaOf(groundOn(320, 900, 567))).toBeGreaterThan(567);
+});
+
+it('puts the player a bit above the middle on upright screens and in the middle on wide ones', () => {
+  for (const [width, height, share] of [[390, 844, 0.46], [1280, 800, 0.5]]) {
+    const rig = new CameraRig();
+    rig.resize(width, height);
+    rig.show({ x: 3, z: 5, distance: 40, tilt: CAMERA_TILT }, raceWindow({ width, height }), 1);
+    const { x, y } = onScreen(rig, 3, 5);
+    expect(x).toBeCloseTo(0);
+    expect((1 - y) / 2).toBeCloseTo(share);
+  }
+});
+
 it('keeps north up and the same tilt wherever it looks', () => {
   const rig = new CameraRig();
   rig.show({ x: 12, z: 30, distance: 40, tilt: CAMERA_TILT });
@@ -73,11 +122,6 @@ describe('the way down', () => {
     }
     expect(shotAt(journeyAt(DROP_AT, false), above, below)).toEqual(above);
     expect(shotAt(journeyAt(-MATCH.countdownTicks, false), above, below)).toEqual(below);
-  });
-
-  it('closes the vision to the real radius before the countdown', () => {
-    expect(visionAt(journeyAt(DROP_AT - 1, false), 34, 8.5)).toBe(Infinity);
-    expect(visionAt(journeyAt(-MATCH.countdownTicks, false), 34, 8.5)).toBeCloseTo(8.5);
   });
 
   it('cuts behind a fade with reduced motion, without travelling', () => {

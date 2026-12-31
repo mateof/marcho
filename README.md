@@ -67,7 +67,7 @@ npm run balance
 
 ### Changing the view
 
-`src/main.ts` creates the view in one line. `createGameView` draws the world in 3D and `tools/shell/flatView.ts` is a flat view with the real race, only to try the menus; any other needs to keep `GameView`. The screens tell the view with `setFreeArea` which part they leave free for the backdrop and the overview. A neighbour, an event or a garment without its own text or sound does not break anything: it goes unnamed or silent.
+`src/main.ts` creates the view in one line. `createGameView` draws the world in 3D and `tools/shell/flatView.ts` is a flat view with the real race, only to try the menus; any other needs to keep `GameView`. The screens tell the view with `setFreeArea` which part they leave free for the backdrop, the overview and the race, and with `setCovered` what the race display and the touch controls cover, so that the marks at the edge of the screen keep clear. During a race every screen shows the same amount of ground, whatever its shape. A neighbour, an event or a garment without its own text or sound does not break anything: it goes unnamed or silent.
 
 ### Contract for the drawing
 
@@ -102,7 +102,7 @@ Call `stepMatch` 60 times per second (`TICK_RATE`). The drawing reads `level` an
 | `reeled` | The thread drags them back along `reelPath`; `modeTicks` of `reelTicks` left |
 | `out` | Finished, at `finishedAt` through `exit` |
 
-`thread` is the list of cells walked. Draw a stretch only between neighbouring cells: after a setback the next cell may be far. `armed` means carrying something to throw and `carries` says what: `chestnut` or `loaf`. `visionRadiusOf(level, player)` is how far they see, wider while `lookoutTicks > 0`.
+`thread` is the list of cells walked. Draw a stretch only between neighbouring cells: after a setback the next cell may be far. `armed` means carrying something to throw and `carries` says what: `chestnut` or `loaf`. `visionRadiusOf(level, player)` is how far the rivals see, wider while `lookoutTicks > 0`.
 
 More about a player:
 

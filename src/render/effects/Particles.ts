@@ -18,6 +18,7 @@ interface Speck {
   spin: number;
   weight: number;
   isFlat: boolean;
+  color: Color;
 }
 
 export interface Burst {
@@ -54,17 +55,12 @@ export class Particles {
   constructor(material: Material) {
     this.mesh = new InstancedMesh(new ShapeBuilder().add(new IcosahedronGeometry(1, 1), 0xffffff, { glow: 0.12 }).build(), material, MOST);
     this.mesh.frustumCulled = false;
-    this.mesh.count = MOST;
-    this.matrix.makeScale(0, 0, 0);
-    for (let index = 0; index < MOST; index++) {
-      this.mesh.setMatrixAt(index, this.matrix);
-      this.mesh.setColorAt(index, new Color(0xffffff));
-    }
+    this.mesh.count = 0;
+    this.mesh.setColorAt(0, new Color(0xffffff));
     this.mesh.visible = false;
   }
 
   burst({ x, y, z, count, speed, rise, size, lasts, weight, colours, isFlat = false }: Burst): void {
-    const color = new Color();
     for (let made = 0; made < Math.ceil(count * this.share); made++) {
       const turn = Math.random() * Math.PI * 2;
       const push = speed * (0.4 + Math.random() * 0.6);
@@ -81,11 +77,10 @@ export class Particles {
         spin: (Math.random() - 0.5) * 12,
         weight,
         isFlat,
+        color: new Color(colours[made % colours.length]),
       };
-      this.mesh.setColorAt(this.next, color.set(colours[made % colours.length]));
       this.next = (this.next + 1) % MOST;
     }
-    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
 
   update(delta: number): void {
@@ -96,10 +91,8 @@ export class Particles {
       const share = speck.life / speck.lasts;
       if (share >= 1) {
         this.specks[index] = null;
-        this.mesh.setMatrixAt(index, this.matrix.makeScale(0, 0, 0));
         return;
       }
-      alive += 1;
       speck.vy -= GRAVITY * speck.weight * delta;
       if (speck.isFlat) speck.vy = Math.max(speck.vy, -1.8);
       speck.x += speck.vx * delta;
@@ -107,10 +100,14 @@ export class Particles {
       speck.z += speck.vz * delta;
       const size = speck.size * Math.min(1, share * 8) * Math.min(1, (1 - share) * 2.4);
       this.turn.setFromEuler(this.tilt.set(speck.life * speck.spin, speck.life * speck.spin * 0.7, 0));
-      this.mesh.setMatrixAt(index, this.matrix.compose(this.at.set(speck.x, speck.y, speck.z), this.turn, this.scale.set(size, speck.isFlat ? size * 0.2 : size, size)));
+      this.mesh.setColorAt(alive, speck.color);
+      this.mesh.setMatrixAt(alive, this.matrix.compose(this.at.set(speck.x, speck.y, speck.z), this.turn, this.scale.set(size, speck.isFlat ? size * 0.2 : size, size)));
+      alive += 1;
     });
+    this.mesh.count = alive;
     this.mesh.visible = alive > 0;
     this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
 
   dispose(): void {

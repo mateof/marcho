@@ -3,8 +3,6 @@ import { drawText } from '../../lettering/drawText';
 import { CAMERA_TILT } from '../CameraRig';
 import { Owned } from '../core/Owned';
 import { ShapeBuilder } from '../core/ShapeBuilder';
-import { addVision } from '../core/toyMaterial';
-import type { VisionUniforms } from '../core/Vision';
 import { WALL, type WallPiece } from './wallLayout';
 
 const WORD = 'SAÍDA';
@@ -51,13 +49,11 @@ export class Signpost {
   readonly group = new Group();
   private readonly owned = new Owned();
 
-  constructor(pieces: readonly WallPiece[], wood: Mesh['material'], vision: VisionUniforms) {
+  constructor(pieces: readonly WallPiece[], wood: Mesh['material']) {
     const { x, z } = signpostSpot(pieces);
     const pole = new Mesh(this.owned.keep(new ShapeBuilder().cylinder(0.07, 0.09, 2.5, 6, 0x8a5a33, { at: [0, 1.25, 0] }).build()), wood);
     pole.castShadow = true;
     const material = this.owned.keep(new MeshLambertMaterial({ map: this.owned.keep(paintArrows()), alphaTest: 0.5 }));
-    material.onBeforeCompile = (shader) => addVision(shader, vision, 'seen');
-    material.customProgramCacheKey = () => 'signpost';
     for (const { up, aside, tilt, isLeft } of ARROWS) {
       const plane = this.owned.keep(new PlaneGeometry(1.3, 0.41));
       const uv = plane.getAttribute('uv');
