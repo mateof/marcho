@@ -11,7 +11,7 @@ export const STEPS_PER_SECOND = 8;
 export const JUMP_SECONDS = 0.55;
 export const DIZZY_SECONDS = 1.2;
 
-const STRIDE: Record<Outfit['body'], number> = { farmer: 0.8, witch: 0.42, neoprene: 0.95 };
+const STRIDE: Record<Outfit['body'], number> = { farmer: 0.8, witch: 0.42, neoprene: 0.95, miller: 0.42, fishwife: 0.72, piper: 0.95 };
 
 const idle: Clip = {
   seconds: 4,
@@ -213,7 +213,7 @@ const susoCheer: Clip = {
         hips: turned(soaked * 0.05, 0, shiver * 0.015),
         chest: turned(-0.16 * proud + soaked * 0.14, shiver * 0.03, 0),
         head: turned(-0.2 - proud * 0.1 + soaked * 0.16, shiver * 0.05, 0),
-        ...reach('L', [mix(0.375, 0.4, proud), mix(0.44, 0.55, proud) - soaked * 0.02, 0.1 - proud * 0.04]),
+        ...reach('L', [mix(0.375, 0.44, Math.max(proud, soaked)), mix(0.44, 0.57, proud) - soaked * 0.02, 0.1 - proud * 0.04]),
         ...reach('R', [mix(0.32, 0.46, proud) - soaked * 0.02, mix(0.44, 0.97, proud) + pump + soaked * 0.09, mix(0.1, 0.16, proud) + soaked * 0.16], [0.9, -0.4, 0]),
         thighL: turned(-soaked * 0.25),
         shinL: turned(soaked * 0.45),
@@ -295,8 +295,151 @@ const watchWave: Clip = {
   },
 };
 
-const CHEERS: Record<PersonId, Clip> = { maruxa: maruxaCheer, dorinda: dorindaCheer, suso: susoCheer };
-const GESTURES: Record<PersonId, Clip> = { maruxa: weighPotato, dorinda: askLantern, suso: watchWave };
+const carminaCheer: Clip = {
+  seconds: 3.2,
+  loops: true,
+  at(now) {
+    const dance = held(0.05, 3.1, now, 0.25);
+    const beat = now * TAU * 1.25;
+    const step = Math.sin(beat);
+    const spin = smooth(1.65, 2.75, now);
+    const whirl = Math.sin(Math.PI * spin);
+    return over(idle.at(0), {
+      bones: {
+        root: turned(0, spin * TAU, 0),
+        hips: turned(0, step * 0.12 * dance, step * 0.05 * dance),
+        chest: turned(-0.05 * dance, -step * 0.1 * dance, -step * 0.04 * dance),
+        head: turned(-0.2, step * 0.12 * dance, step * 0.08 * dance),
+        ...reach('L', [mix(0.375, 0.53, dance), mix(0.44, 0.9, dance) + step * 0.03 * dance, mix(0.1, 0.12, dance)]),
+        ...reach('R', [mix(0.32, 0.47, dance), mix(0.44, 0.98, dance) - step * 0.03 * dance, mix(0.1, 0.12, dance)]),
+        thighL: turned(-Math.max(0, step) * 0.6 * dance),
+        shinL: turned(Math.max(0, step) * 0.5 * dance),
+        thighR: turned(-Math.max(0, -step) * 0.6 * dance),
+        shinR: turned(Math.max(0, -step) * 0.5 * dance),
+        skirt: turned(0, 0, step * 0.09 * dance),
+        back: turned(whirl * 0.18 + 0.03 * dance),
+        held: turned(whirl * 0.2, 0, whirl * 0.5),
+      },
+      faces: { laugh: dance, browUp: dance * 0.6, blink: held(1.8, 2.6, now, 0.12) * 0.8 },
+      shift: [0, Math.abs(step) * 0.07 * dance, 0],
+    });
+  },
+};
+
+export const KISS_SECONDS = 1.95;
+
+const puraCheer: Clip = {
+  seconds: 3.4,
+  loops: true,
+  at(now) {
+    const ready = held(0.05, 0.62, now, 0.18);
+    const thrown = smooth(0.5, 0.66, now) * smooth(KISS_SECONDS + 0.1, KISS_SECONDS - 0.12, now);
+    const kissed = held(KISS_SECONDS - 0.05, 3.25, now, 0.14);
+    return over(idle.at(0), {
+      bones: {
+        chest: turned(ready * 0.1 - thrown * 0.13, -0.1 * kissed, 0.05 * kissed),
+        head: turned(-0.2 - thrown * 0.18 + kissed * 0.08, -0.12 * kissed, 0.2 * kissed),
+        ...reach('R', [0.32 + thrown * 0.12 - ready * 0.02, 0.44 + thrown * 0.52 + ready * 0.12, 0.1 + ready * 0.14 + thrown * 0.05]),
+        ...reach('L', [0.375 + kissed * 0.06, 0.44 + kissed * 0.36 + thrown * 0.1, 0.1 + kissed * 0.08]),
+        thighL: turned(-kissed * 0.1),
+        shinL: turned(kissed * 0.75),
+      },
+      faces: { prop: smooth(0, 0.14, now) * smooth(0.66, 0.58, now), wide: thrown * 0.6, lookY: thrown, laugh: kissed, blink: kissed * 0.92, browUp: Math.max(thrown, kissed) * 0.7 },
+      stretch: 1 - ready * 0.04 + thrown * 0.02,
+    });
+  },
+};
+
+export const NOTE_BEAT = 0.4;
+
+export const playing = (now: number, share: number): Partial<Pose> => {
+  const beat = Math.sin((now / NOTE_BEAT) * Math.PI);
+  return {
+    bones: {
+      hips: turned(0, 0, beat * 0.03 * share),
+      chest: turned(-0.05 * share, 0, -beat * 0.025 * share),
+      head: turned(-0.2 + 0.1 * share, 0.06 * share, beat * 0.06 * share),
+      ...reach('L', [mix(0.375, 0.34, share), mix(0.44, 0.66, share) + beat * 0.012 * share, mix(0.1, 0.27, share)]),
+      ...reach('R', [mix(0.32, 0.1, share), mix(0.44, 0.52, share) - beat * 0.01 * share, mix(0.1, 0.36, share)], [1, -0.5, -0.3]),
+    },
+  };
+};
+
+const anxoCheer: Clip = {
+  seconds: 3.2,
+  loops: true,
+  at(now) {
+    const share = held(0.05, 3.1, now, 0.25);
+    const { bones } = playing(now, share);
+    const kick = Math.sin((now / NOTE_BEAT) * Math.PI);
+    return over(idle.at(0), {
+      bones: { ...bones, thighR: turned(-Math.max(0, kick) * 0.75 * share), shinR: turned(Math.max(0, kick) * 0.65 * share), thighL: turned(-Math.max(0, -kick) * 0.75 * share), shinL: turned(Math.max(0, -kick) * 0.65 * share) },
+      faces: { prop: smooth(0, 0.2, now) * smooth(3.2, 3, now), effort: 0, scare: share * 0.35, blink: share * 0.85, browUp: share * 0.8 },
+      shift: [0, Math.abs(kick) * 0.06 * share, 0],
+    });
+  },
+};
+
+export const CLAPS = [0.55, 0.95, 1.35] as const;
+
+const dustFlour: Clip = {
+  seconds: 2.6,
+  loops: true,
+  at(now) {
+    const out = held(0.1, 2.5, now, 0.25);
+    const clap = Math.max(...CLAPS.map((moment) => Math.exp(-(((now - moment) / 0.07) ** 2))));
+    const sneeze = held(1.7, 2.35, now, 0.14);
+    return over(idle.at(0), {
+      bones: {
+        chest: turned(0.05 * out + sneeze * 0.12, 0, 0),
+        head: turned(-0.2 + 0.18 * out - held(1.6, 1.9, now, 0.12) * 0.2 + sneeze * 0.14, 0, 0.06 * out),
+        ...reach('L', [mix(0.375, 0.2, out) - clap * 0.1, mix(0.44, 0.63, out), mix(0.1, 0.32, out)]),
+        ...reach('R', [mix(0.32, 0.2, out) - clap * 0.1, mix(0.44, 0.65, out), mix(0.1, 0.32, out)]),
+      },
+      faces: { lookY: -0.8 * out * (1 - sneeze), laugh: smooth(0.2, 0.5, out) * (1 - sneeze), blink: Math.max(clap * 0.6, sneeze), scare: sneeze, browUp: out * 0.4, browSad: sneeze },
+    });
+  },
+};
+
+const callPrice: Clip = {
+  seconds: 2.8,
+  loops: true,
+  at(now) {
+    const call = held(0.1, 2.65, now, 0.24);
+    const sing = Math.sin(now * TAU * 1.4) * call;
+    return over(idle.at(0), {
+      bones: {
+        chest: turned(-0.12 * call, 0.12 * call, 0),
+        head: turned(-0.2 - 0.12 * call, 0.3 * sing, 0.05 * sing),
+        ...reach('R', [mix(0.32, 0.3, call), mix(0.44, 0.93, call), mix(0.1, 0.31, call)], [1, -0.6, -0.2]),
+        ...reach('L', [mix(0.375, 0.42, call), mix(0.44, 0.56, call) + sing * 0.03, mix(0.1, 0.14, call)]),
+      },
+      faces: { laugh: call, browUp: call * 0.8, blink: Math.max(0, -sing) * 0.7 },
+      stretch: 1 + Math.abs(sing) * 0.015,
+    });
+  },
+};
+
+export const SQUEAK_SECONDS = 1.15;
+
+const puffBag: Clip = {
+  seconds: 2.6,
+  loops: true,
+  at(now) {
+    const share = held(0.05, 2.5, now, 0.28);
+    const blow = held(0.45, SQUEAK_SECONDS, now, 0.2);
+    const caught = held(SQUEAK_SECONDS, 2.3, now, 0.12);
+    const { bones } = playing(0, share);
+    return over(idle.at(0), {
+      bones: { ...bones, head: turned(-0.2 + 0.12 * share, caught * Math.sin(now * TAU * 0.9) * 0.3, 0) },
+      faces: { prop: smooth(0, 0.22, now) * smooth(2.6, 2.4, now), scare: blow * 0.5, wide: caught, browUp: caught, browAngry: blow * 0.6, dizzy: caught, lookX: caught * Math.sin(now * TAU * 0.9) },
+      stretch: 1 + blow * 0.02,
+    });
+  },
+};
+
+const CHEERS: Record<PersonId, Clip> = { maruxa: maruxaCheer, dorinda: dorindaCheer, suso: susoCheer, carmina: carminaCheer, pura: puraCheer, anxo: anxoCheer };
+const GESTURES: Record<PersonId, Clip> = { maruxa: weighPotato, dorinda: askLantern, suso: watchWave, carmina: dustFlour, pura: callPrice, anxo: puffBag };
 
 const hanging = (clip: Clip): Clip => ({
   ...clip,

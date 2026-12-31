@@ -28,6 +28,7 @@ export const suso: Person = {
   name: 'Suso',
   trade: 'percebeiro',
   skin: FACE.skin,
+  hair: { color: HAIR, streak: STREAK },
   outfit: { head: 'beanie', body: 'neoprene', extra: 'barnacles', shoes: 'booties', thread: 'rope' },
   head(sculpt) {
     new FaceSculptor(sculpt, FACE).head().nose(0xe08a66).mouths('even');

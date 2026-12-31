@@ -133,6 +133,33 @@ const moths: Draw = (pen) => {
   }
 };
 
+const mend: Draw = (pen) => {
+  wash(pen, '#fffaf0');
+  pen.fillStyle = '#d9342a';
+  for (let row = 0; row < 5; row++) {
+    for (let column = 0; column < 5; column++) {
+      pen.beginPath();
+      pen.arc(column * 60 + (row % 2) * 30, row * 58 + 18, 17, 0, 7);
+      pen.fill();
+    }
+  }
+  pen.save();
+  pen.translate(150, 146);
+  pen.rotate(-0.12);
+  pen.fillStyle = '#ffc22e';
+  pen.fillRect(-84, -78, 168, 156);
+  pen.fillStyle = '#5fc8b0';
+  for (const x of [-52, 8]) pen.fillRect(x, -78, 26, 156);
+  pen.strokeStyle = '#3a2440';
+  pen.lineWidth = 11;
+  pen.setLineDash([24, 15]);
+  pen.strokeRect(-76, -70, 152, 140);
+  pen.restore();
+  pen.strokeStyle = '#3a2440';
+  pen.lineWidth = 12;
+  pen.strokeRect(0, 0, UNIT, UNIT);
+};
+
 const GOLD = '#e3ae2c';
 const DEEP_GOLD = '#8f6114';
 const NAVY = '#1f2f7d';
@@ -284,6 +311,26 @@ const collar: Draw = (pen) => {
   pen.fillRect(-20, 186, UNIT + 40, 24);
 };
 
+const stripes: Draw = (pen) => {
+  wash(pen, '#fffaf0');
+  pen.fillStyle = '#2b4a86';
+  for (let y = 0; y < UNIT; y += 32) pen.fillRect(-20, y, UNIT + 40, 14);
+};
+
+const sign: Draw = (pen) => {
+  wash(pen, '#fff6e3');
+  pen.save();
+  pen.translate(UNIT, 0);
+  pen.scale(1, 1);
+  pen.rotate(Math.PI / 2);
+  pen.strokeStyle = '#1b5f6b';
+  pen.lineWidth = 9;
+  pen.strokeRect(12, 14, UNIT - 24, UNIT - 28);
+  drawText(pen, 'PEIXE', { x: UNIT / 2, y: 128, height: 74, color: '#c4263c', weight: 21, center: true, round: 10, fit: 200, gap: 2.2 });
+  drawText(pen, 'DE CHELO', { x: UNIT / 2, y: 212, height: 44, color: '#1b5f6b', weight: 13, center: true, round: 6, fit: 190, gap: 2 });
+  pen.restore();
+};
+
 const cabbage: Draw = (pen) => {
   wash(pen, NAVY);
   pen.fillStyle = '#ffffff';
@@ -340,7 +387,7 @@ const chest: Draw = (pen) => {
   drawText(pen, SHIRT_WORDS.sponsor, { x: 128, y: 200, height: 42, color: NAVY, weight: 14, wide: 1.15, gap: 3, round: 9, center: true, fit: 172 });
 };
 
-const DRAWN: Partial<Record<PrintName, Draw>> = { chest, sleeve, collar, cabbage, plaid, flowers, burlap, net, knit, straw, moths };
+const DRAWN: Partial<Record<PrintName, Draw>> = { chest, sign, stripes, sleeve, collar, cabbage, plaid, flowers, burlap, net, knit, straw, moths, mend };
 
 export function paintAtlas(): CanvasTexture {
   const canvas = document.createElement('canvas');

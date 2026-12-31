@@ -109,14 +109,14 @@ const collar = (sculpt: Sculpt): void => {
   }
 };
 
-const SLEEVE: readonly (readonly [x: number, y: number, size: number])[] = [[0.1, 0.795, 0.056], [0.145, 0.782, 0.074], [0.195, 0.752, 0.092], [0.245, 0.695, 0.095], [0.288, 0.636, 0.096]];
+const SLEEVE: readonly (readonly [x: number, y: number, size: number])[] = [[0.1, 0.795, 0.056], [0.145, 0.782, 0.074], [0.195, 0.752, 0.092], [0.245, 0.695, 0.095], [0.284, 0.64, 0.092], [0.299, 0.619, 0.08]];
 
 const sleeve = (sculpt: Sculpt, side: Side): void => {
   const outward = side > 0 ? 0 : Math.PI;
   const stations = SLEEVE.map(([x, y, size]): Station => ({ at: [side * x, y, 0.002], x: size, z: size }));
   const print = printed('sleeve');
   sculpt.loft({
-    sides: 8,
+    sides: 10,
     turn: outward,
     bone: armSkin(side),
     color: SHIRT,

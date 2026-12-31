@@ -5,7 +5,6 @@ import { poseAt } from '../../src/characters/animation/Animator';
 import { DIZZY_SECONDS, playerClips, STEPS_PER_SECOND } from '../../src/characters/animation/playerClips';
 import { DIZZY_SKEINS, trinketsAt } from '../../src/characters/animation/trinkets';
 import { CAST, ROLE_IDS, type Role } from '../../src/characters/cast';
-import { MORPHS } from '../../src/characters/morphs';
 import { PERSON_IDS } from '../../src/characters/people';
 import { BODIES } from '../../src/characters/wardrobe/pieces';
 
@@ -48,7 +47,7 @@ describe('animations', () => {
     for (const share of [0, 0.3, 0.6, 1]) {
       const pose = clip.at(clip.seconds * share);
       expect(Object.keys(pose.bones).filter((name) => !bones.has(name))).toEqual([]);
-      expect(Object.keys(pose.faces).filter((name) => !(MORPHS as readonly string[]).includes(name))).toEqual([]);
+      expect(Object.keys(pose.faces).filter((name) => !role.morphs.includes(name))).toEqual([]);
     }
   });
 

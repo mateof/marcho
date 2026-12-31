@@ -37,6 +37,7 @@ export const maruxa: Person = {
   name: 'Maruxa',
   trade: 'pataqueira',
   skin: FACE.skin,
+  hair: { color: HAIR, streak: STREAK },
   outfit: { head: 'straw', body: 'farmer', extra: 'potatoes', shoes: 'clogs', thread: 'wool' },
   head(sculpt) {
     new FaceSculptor(sculpt, FACE).head().nose().freckles().mouths('gap');
