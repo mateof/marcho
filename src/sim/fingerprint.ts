@@ -10,7 +10,7 @@ function mix(hash: number, value: number): number {
 
 function hashOf(value: unknown, hash: number, words: DataView): number {
   if (typeof value === 'number') {
-    words.setFloat64(0, value);
+    words.setFloat64(0, value + 0);
     return mix(mix(hash, words.getInt32(0)), words.getInt32(4));
   }
   if (typeof value === 'string') return Array.from(value).reduce((sum, letter) => mix(sum, letter.charCodeAt(0)), hash);

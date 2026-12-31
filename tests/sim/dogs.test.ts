@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { neighbour, openSides } from '../../src/sim/maze/grid';
-import { centreX, centreZ } from '../../src/sim/space';
+import { stepMatch } from '../../src/sim/match';
+import { neighbour, openSides, STEP_X, STEP_Z } from '../../src/sim/maze/grid';
+import { cellAt, centreX, centreZ } from '../../src/sim/space';
 import { CHASER, DOGS, PLAYER } from '../../src/sim/tuning';
 import { STILL } from '../support/arena';
 import { type Scene, sceneIn, standOn, towardsSide } from '../support/scene';
@@ -139,5 +140,58 @@ describe('the dogs of the village', () => {
         expect(cell).toBeDefined();
       }
     });
+  });
+
+  it('let go of their victim when somebody else throws food at them', () => {
+    const scene = sceneIn('normal', 5, DOGS_ROUND, 2);
+    const { level, state, players } = scene;
+    const [victim, friend] = players;
+    const { den } = level.territory;
+    standOn(scene, victim, neighbour(level.size, den, openSides(level, den)[0]));
+    untilBitten(scene);
+    friend.x = victim.x + 3;
+    friend.z = victim.z;
+    friend.facingX = -1;
+    friend.facingZ = 0;
+    friend.armed = true;
+    friend.carries = 'loaf';
+    stepMatch(level, state, [STILL, SHOUTING]);
+    expect(state.events).toContainEqual({ type: 'letGo', player: 0 });
+    expect(state.events).toContainEqual({ type: 'chaserDefeated', player: 1 });
+    expect(victim).toMatchObject({ bittenTicks: 0, isPatched: true });
+    expect(state.chaser.mode).toBe('defeated');
+  });
+
+  it('stay in the cell of their victim at the very exit, and find the way back home', () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const scene = sceneIn('normal', seed, DOGS_ROUND);
+      const { level, state, players } = scene;
+      const [player] = players;
+      for (const { cell, side } of level.exits) {
+        standOn(scene, player, cell);
+        player.x += STEP_X[side] * 1.5;
+        player.z += STEP_Z[side] * 1.5;
+        player.facingX = -STEP_X[side];
+        player.facingZ = -STEP_Z[side];
+        player.bittenTicks = 20;
+        state.chaser.mode = 'biting';
+        state.chaser.target = 0;
+        scene.play(STILL, 19, () => expect(cellAt(level.size, state.chaser.x, state.chaser.z)).toBe(cell));
+        expect(scene.play(STILL, 1)).toContainEqual({ type: 'letGo', player: 0 });
+        scene.play(STILL, 60);
+        expect(state.chaser.mode).toBe('returning');
+      }
+    }
+  });
+
+  it('come back in from outside the maze', () => {
+    const scene = sceneIn('normal', 1, DOGS_ROUND);
+    const { level, state } = scene;
+    const [{ cell, side }] = level.exits;
+    state.chaser.x = centreX(level.size, cell) + STEP_X[side] * 2;
+    state.chaser.z = centreZ(level.size, cell) + STEP_Z[side] * 2;
+    state.chaser.mode = 'returning';
+    scene.play(STILL, 20);
+    expect(cellAt(level.size, state.chaser.x, state.chaser.z)).toBe(cell);
   });
 });

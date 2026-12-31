@@ -17,6 +17,7 @@ const OVERSHOOT = 1.15;
 const CARE = 0.75;
 const SAFE_GAP = MAZE.cell / 2;
 export const CONTRARY_CELLS = 3;
+export const CELLS_FROM_THE_DOGS = 2;
 
 export const FEWEST_HAZARDS: Record<RouteKind, number> = { short: 4, middle: 3, long: 2 };
 
@@ -65,6 +66,8 @@ export function placeHazards(
 ): PlacedHazards | null {
   const fromCentre = distancesFrom(grid, [centreCell(grid.size)]).steps;
   const zone = new Set(territory.cells);
+  const fromZone = distancesFrom(grid, territory.cells).steps;
+  const zoneMargin = chaserOf(cast) === 'cans' ? CELLS_FROM_THE_DOGS : 1;
   const visits = new Map<number, number>();
   for (const { path } of routes) for (const cell of path) visits.set(cell, (visits.get(cell) ?? 0) + 1);
   const brave = routes.find(({ kind }) => kind === 'short')!;
@@ -78,7 +81,7 @@ export function placeHazards(
     zoneSteps: brave.path.filter((cell) => zone.has(cell)).length,
   };
   const isTaken = (cell: number): boolean =>
-    zone.has(cell) || (visits.get(cell) ?? 0) > 1 || maze.hazards.some((hazard) => hazard.cell === cell);
+    fromZone[cell] < zoneMargin || (visits.get(cell) ?? 0) > 1 || maze.hazards.some((hazard) => hazard.cell === cell);
   const countOn = ({ path }: Route): number => maze.hazards.filter(({ cell }) => path.includes(cell)).length;
 
   const playable = VARIANT_IDS.filter(

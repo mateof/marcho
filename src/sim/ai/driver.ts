@@ -10,7 +10,7 @@ import { isInAim } from '../weapons';
 import { type Approach, bestJump, canRunThrough, isFlungAhead } from './crossing';
 import { type BotMind, type Encounter, remember, skillOf } from './mind';
 import { planPath } from './plan';
-import type { BotView } from './view';
+import type { BotView, SeenMover } from './view';
 
 const BRAKING_ROOM = 0.45;
 const DECIDING_ROOM = 1.2;
@@ -28,6 +28,7 @@ const DISTRACTED_TICKS = 90;
 const TRUST = 0.5;
 const DODGING_ROOM = 6;
 const SHELTER_DEPTH = 0.75;
+const CLOSE_ENOUGH = 0.5;
 
 function towards(view: BotView, x: number, z: number): PlayerInput {
   const gapX = x - view.self.x;
@@ -246,25 +247,44 @@ function steerFree(mind: BotMind, view: BotView): PlayerInput {
   return { x: STEP_X[side] * INPUT_RANGE, z: STEP_Z[side] * INPUT_RANGE, jump: false, act: false };
 }
 
+function isStillComing({ self }: BotView, { x, z, facingX, facingZ }: SeenMover, widest: number): boolean {
+  const gapX = self.x - x;
+  const gapZ = self.z - z;
+  const ahead = gapX * facingX + gapZ * facingZ;
+  const aside = Math.abs(gapX * facingZ) + Math.abs(gapZ * facingX);
+  return ahead > 0 && ahead < DODGING_ROOM && aside < widest;
+}
+
+function waitAt(view: BotView, { x, z }: { x: number; z: number }): PlayerInput {
+  const isThere = lengthOf(x - view.self.x, z - view.self.z) < CLOSE_ENOUGH;
+  return isThere ? IDLE_INPUT : towards(view, x, z);
+}
+
 function takeShelter(mind: BotMind, view: BotView): PlayerInput | null {
   const { size } = mind.briefing;
-  const threat = view.movers.find(({ x, z, facingX, facingZ }) => {
-    const gapX = view.self.x - x;
-    const gapZ = view.self.z - z;
-    const ahead = gapX * facingX + gapZ * facingZ;
-    const aside = Math.abs(gapX * facingZ) + Math.abs(gapZ * facingX);
-    return ahead > 0 && ahead < DODGING_ROOM && aside < MAZE.corridor / 2;
-  });
+  const { shelter } = mind;
+  const isDecided = view.movers.some(
+    (mover) =>
+      mover.hazard === shelter?.hazard &&
+      mover.facingX === shelter.facingX &&
+      mover.facingZ === shelter.facingZ &&
+      isStillComing(view, mover, MAZE.cell),
+  );
+  if (isDecided) return shelter!.spot && waitAt(view, shelter!.spot);
+  mind.shelter = null;
+  const threat = view.movers.find((mover) => isStillComing(view, mover, MAZE.corridor / 2));
   if (!threat) return null;
   const side = SIDES.find(
     (candidate) =>
       Math.abs(STEP_X[candidate]) !== Math.abs(threat.facingX) && ((mind.passages[view.cell] >> candidate) & 1) === 1,
   );
   if (side === undefined || neighbour(size, view.cell, side) < 0) return null;
-  if (nextRandom(mind) >= skillOf(mind).dodges) return null;
+  const { hazard, facingX, facingZ } = threat;
   const x = centreX(size, view.cell) + STEP_X[side] * MAZE.cell * SHELTER_DEPTH;
   const z = centreZ(size, view.cell) + STEP_Z[side] * MAZE.cell * SHELTER_DEPTH;
-  return towards(view, x, z);
+  const spot = nextRandom(mind) < skillOf(mind).dodges ? { x, z } : null;
+  mind.shelter = { hazard, facingX, facingZ, spot };
+  return spot && waitAt(view, spot);
 }
 
 function faceChaser(mind: BotMind, view: BotView): PlayerInput | null {

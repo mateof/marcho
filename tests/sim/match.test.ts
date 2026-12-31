@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { castFor } from '../../src/sim/cast';
 import { createBot, seatInputs } from '../../src/sim/ai/bots';
 import { fingerprint } from '../../src/sim/fingerprint';
 import { createMatch, phaseOf, skipOverview, standingsOf, stepMatch } from '../../src/sim/match';
@@ -29,6 +30,29 @@ describe('the start', () => {
   it('already has the chestnuts in place while the whole maze is on show', () => {
     const { tick, weapons } = createMatch(generateLevel('normal', 1), { players: 1 });
     expect(weapons.every(({ readyAt }) => readyAt <= tick)).toBe(true);
+  });
+
+  it('ignores a button held since the countdown until it is pressed again', () => {
+    const level = generateLevel('normal', 1);
+    const state = createMatch(level, { players: 1 });
+    skipOverview(state);
+    const held = { ...STILL, jump: true, act: true };
+    while (state.tick < 10) {
+      stepMatch(level, state, [held]);
+      expect(state.events.filter(({ type }) => type !== 'go')).toEqual([]);
+    }
+    stepMatch(level, state, [STILL]);
+    stepMatch(level, state, [held]);
+    expect(state.events.map(({ type }) => type)).toEqual(['jump', 'gesture']);
+  });
+
+  it('takes any round as a whole number from zero', () => {
+    for (const [asked, round] of [[-1, 0], [-7.5, 0], [1.9, 1], [NaN, 0]]) {
+      const level = generateLevel('normal', 1, round);
+      expect(castFor('normal', asked)).toEqual(castFor('normal', round));
+      expect(generateLevel('normal', 1, asked)).toEqual(level);
+      expect(createMatch(level, { players: 4, round: asked })).toEqual(createMatch(level, { players: 4, round }));
+    }
   });
 
   it('can skip the overview but not the countdown', () => {
@@ -86,4 +110,15 @@ it.each([0, 1, 2])('carries on the same after the state travels as JSON, with th
   play(state, bots, 900);
   play(copy, minds, 900);
   expect(fingerprint(copy)).toBe(fingerprint(state));
+});
+
+it('gives the same fingerprint before and after JSON at any moment of a race', () => {
+  const level = generateLevel('normal', 2, 1);
+  const seats = [0, 1, 2, 3].map((seat) => createBot(level, 'normal', seat));
+  const state = createMatch(level, { players: 4 });
+  skipOverview(state);
+  while (!state.over) {
+    stepMatch(level, state, seatInputs(level, state, seats, STILL));
+    if (state.tick % 20 === 0) expect(fingerprint(JSON.parse(JSON.stringify(state)) as MatchState), `tick ${state.tick}`).toBe(fingerprint(state));
+  }
 });

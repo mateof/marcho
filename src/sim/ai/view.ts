@@ -13,6 +13,7 @@ export interface SeenCell {
 }
 
 export interface SeenMover {
+  hazard: number;
   x: number;
   z: number;
   facingX: number;

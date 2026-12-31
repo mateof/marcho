@@ -46,7 +46,12 @@ const TOWN: readonly (readonly HazardKind[])[] = [
 const HELPERS: readonly HelperKind[] = ['farruco', 'farruco', 'quico'];
 const GENTLE_ROUNDS = 2;
 
-export function castFor(difficulty: Difficulty, round: number): NeighbourKind[] {
+export function wholeRound(round: number): number {
+  return Number.isFinite(round) ? Math.max(0, Math.floor(round)) : 0;
+}
+
+export function castFor(difficulty: Difficulty, asked: number): NeighbourKind[] {
+  const round = wholeRound(asked);
   const turn = round % 3;
   const isGentle = difficulty === 'easy' && round < GENTLE_ROUNDS;
   return [CHASERS[round % 2], ...BOSSES[isGentle ? 0 : turn], ...SEA[turn], ...TOWN[turn], HELPERS[turn]];
