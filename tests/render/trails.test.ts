@@ -7,6 +7,7 @@ import { EdgeMarks, edgeSpots, MARK_REACH } from '../../src/render/effects/EdgeM
 import { KNOCK, Particles } from '../../src/render/effects/Particles';
 import { lookOf } from '../../src/render/maps';
 import { buildCoast } from '../../src/render/maze/coast';
+import { groundOf } from '../../src/render/maze/ground';
 import { buildLandmarks, landmarkRow } from '../../src/render/maze/landmarks';
 import { generateLevel } from '../../src/sim/maze/generate';
 
@@ -89,8 +90,9 @@ it('still sees a body whose centre has just left the picture, but not one furthe
   expect(vision.sees(right + 6, 0, BODY_ROOM)).toBe(false);
 });
 
-it('splits the landmarks so that the ones out of the picture are not drawn', () => {
-  const stretches = buildLandmarks(generateLevel('hard', 5), lookOf('porto'));
+it.each(['porto', 'redes'] as const)('splits the landmarks of %s so that the ones out of the picture are not drawn', (map) => {
+  const level = generateLevel('hard', 5, 0, map);
+  const stretches = buildLandmarks(level, lookOf(map), groundOf(level));
   const side = 31 * 3.2;
   expect(stretches.length).toBeGreaterThan(12);
   for (const stretch of stretches) {

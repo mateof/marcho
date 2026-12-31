@@ -18,10 +18,11 @@ const SAME_KIND: readonly (readonly RoleId[])[] = [
   ['maruxa', 'dorinda', 'suso', 'carmina', 'pura', 'anxo'],
   ['cans', 'faisca', 'roque'],
   ['herminia', 'avelino'],
+  ['moncho', 'pintor'],
 ];
 
 const ACTION: Partial<Record<RoleId, string>> = {
-  herminia: 'idle', avelino: 'idle', quico: 'sure', farruco: 'play', balbina: 'spin', chelo: 'drive', remedios: 'peel', fuco: 'taut', moncho: 'turnHigh', peliqueiro: 'run', xabaril: 'run', cans: 'run', faisca: 'run', roque: 'run', polbo: 'watching', centola: 'sit', pementos: 'flame', lector: 'double', onda: 'run', necoras: 'raise', percebes: 'idle', berberechos: 'warning', navallas: 'out',
+  herminia: 'idle', avelino: 'idle', quico: 'sure', farruco: 'play', balbina: 'spin', chelo: 'drive', remedios: 'peel', fuco: 'taut', moncho: 'turnHigh', peliqueiro: 'run', xabaril: 'run', cans: 'run', faisca: 'run', roque: 'run', polbo: 'watching', centola: 'sit', pementos: 'flame', lector: 'double', onda: 'run', necoras: 'raise', percebes: 'idle', berberechos: 'warning', navallas: 'out', pintor: 'turnHigh', evaristo: 'run', marea: 'flood', charcos: 'burst',
 };
 
 function silhouette(id: RoleId, turn: number): Set<number> {

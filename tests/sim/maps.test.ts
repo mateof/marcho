@@ -39,10 +39,12 @@ it('offers the maps in the order of the list and refuses one without rules', () 
   expect(() => rulesOf('vigo')).toThrow('vigo');
 });
 
-it.each(PLAYABLE_MAPS)('fixes neither the walls nor any exit of %s, whatever the difficulty', (map) => {
+it.each(PLAYABLE_MAPS)('fixes neither the walls nor the blocks nor any exit of %s, whatever the difficulty', (map) => {
   for (const difficulty of DIFFICULTIES) {
     const levels = Array.from({ length: 12 }, (_, seed) => generateLevel(difficulty, seed + 1, 0, map));
     expect(new Set(levels.map(({ open }) => open.join())).size, difficulty).toBe(levels.length);
+    const blocks = levels.map(({ open }) => Array.from(open, (_, cell) => cell).filter((cell) => open[cell] === 0));
+    expect(new Set(blocks.map((cells) => cells.join())).size, difficulty).toBe(rulesOf(map).blocks ? levels.length : 1);
     for (const side of SIDES) {
       const places = levels.map(({ exits }) => exits.find((exit) => exit.side === side)?.cell);
       expect(new Set(places).size, `${difficulty} ${side}`).toBeGreaterThan(1);

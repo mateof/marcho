@@ -48,8 +48,8 @@ describe('messages', () => {
 });
 
 describe('neighbour texts', () => {
-  it('tell the nineteen neighbours apart', () => {
-    expect(NEIGHBOUR_IDS).toHaveLength(19);
+  it('tell the twenty-three neighbours apart', () => {
+    expect(NEIGHBOUR_IDS).toHaveLength(23);
   });
 
   it.each(LANGUAGES)('explain in %s who each one is and how to get past', (language) => {
@@ -139,5 +139,9 @@ describe('formats', () => {
 
   it('fill the gaps they know', () => {
     expect(fill('{name}: {seconds} s', { name: 'Suso', seconds: 20 })).toBe('Suso: 20 s');
+  });
+
+  it('warns in few words, in every language', () => {
+    for (const language of LANGUAGES) for (const id of NEIGHBOUR_IDS) expect(neighbourText(id, language)!.hint.length, `${id} ${language}`).toBeLessThanOrEqual(34);
   });
 });

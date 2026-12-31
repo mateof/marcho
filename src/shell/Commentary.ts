@@ -3,6 +3,7 @@ import { fill } from '../i18n/format';
 import type { Language } from '../i18n/languages';
 import { MESSAGES, type Messages } from '../i18n/messages';
 import { neighbourText } from '../i18n/neighbours';
+import { shownAs } from '../render/maps';
 import { lengthOf } from '../sim/math';
 import { GULLS, MATCH, TICK_RATE } from '../sim/tuning';
 import type { Level, MatchState, SimEvent } from '../sim/types';
@@ -53,8 +54,8 @@ export class Commentary {
   read(event: SimEvent, state: MatchState, level: Level): Notice | null {
     if ('player' in event && event.player !== PLAYER) return this.readRival(event, state);
     const { messages } = this;
-    const hit = (hazard: number): string | undefined => neighbourText(kindOf(level.hazards[hazard]), this.language)?.hit;
-    const chaser = neighbourText(level.chaser, this.language);
+    const hit = (hazard: number): string | undefined => neighbourText(shownAs(level.map, kindOf(level.hazards[hazard])), this.language)?.hit;
+    const chaser = neighbourText(shownAs(level.map, level.chaser), this.language);
     switch (event.type) {
       case 'stun':
         return { text: hit(event.hazard) ?? messages.gotStunned, tone: 'alert' };
@@ -77,7 +78,7 @@ export class Commentary {
       }
       case 'chaserDefeated':
         this.isChased = false;
-        return { text: messages.chaserBeaten, tone: 'good' };
+        return { text: shownAs(level.map, level.chaser) === 'evaristo' ? messages.evaristoBeaten : messages.chaserBeaten, tone: 'good' };
       case 'bite':
         return { text: chaser?.hit ?? messages.chaserBehind, tone: 'alert' };
       case 'shout':

@@ -142,6 +142,59 @@ const berberechoBite: Clip = {
   },
 };
 
+const mareaCalm: Clip = {
+  seconds: 2.4,
+  loops: true,
+  at(now) {
+    const phase = (now / 2.4) * TAU;
+    return posed({ bucket: turned(Math.sin(phase) * 0.05, 0, Math.cos(phase) * 0.05) }, { rise: 0.08 + Math.sin(phase) * 0.08, pour: 0 });
+  },
+};
+
+const mareaWarning: Clip = {
+  seconds: 0.5,
+  loops: false,
+  at(now) {
+    const flood = smooth(0, 0.5, now);
+    const rattle = Math.sin(now * TAU * 6) * held(0, 0.5, now, 0.05);
+    return posed({ bucket: turned(rattle * 0.12, 0, 0.05 + rattle * 0.16) }, { rise: 0.08 + flood * 0.6, pour: smooth(0, 0.16, now) }, { stretch: 1 + flood * 0.06 });
+  },
+};
+
+const mareaFlood: Clip = {
+  seconds: 1.2,
+  loops: true,
+  at(now) {
+    const phase = (now / 1.2) * TAU;
+    return posed({ bucket: turned(Math.sin(phase * 2) * 0.22, 0, Math.cos(phase) * 0.3) }, { rise: 0.9 + Math.sin(phase * 2) * 0.1, pour: 0.85 + Math.sin(phase * 2) * 0.15 }, { shift: [0, 0.04 + Math.sin(phase * 2) * 0.03, 0], stretch: 1.06 });
+  },
+};
+
+export const mareaClips = { idle: mareaCalm, warning: mareaWarning, flood: mareaFlood } satisfies Record<string, Clip>;
+
+const charcosIdle: Clip = {
+  seconds: 2.4,
+  loops: true,
+  at: (now) => posed({ root: turned(0) }, { bubbles: 0.12 + held(0.5, 1.9, now, 0.5) * 0.28, splash: 0 }),
+};
+
+const charcosWarning: Clip = {
+  seconds: 0.6,
+  loops: false,
+  at: (now) => posed({ root: turned(0) }, { bubbles: 0.12 + smooth(0, 0.5, now) * 0.9 + Math.sin(now * TAU * 5) * 0.08 * held(0, 0.6, now, 0.1), splash: 0 }),
+};
+
+const charcosBurst: Clip = {
+  seconds: 0.5,
+  loops: true,
+  at(now) {
+    const burst = 0.5 - Math.cos((now / 0.5) * TAU) * 0.5;
+    return posed({ root: turned(0) }, { bubbles: 1 - burst * 0.8, splash: burst });
+  },
+};
+
+export const charcosClips = { idle: charcosIdle, warning: charcosWarning, burst: charcosBurst } satisfies Record<string, Clip>;
+
 export const berberechoClips = { idle: berberechoIdle, warning: berberechoWarning, bite: berberechoBite } satisfies Record<string, Clip>;
 
 const buried = -(NAVALLA_HEIGHT + 0.06);

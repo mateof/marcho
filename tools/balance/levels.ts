@@ -1,15 +1,18 @@
 import { castFor } from '../../src/sim/cast';
 import { HAZARD_VARIANTS, mechanicOf, sideCellsOf } from '../../src/sim/hazards';
+import { rulesOf } from '../../src/sim/maps';
+import { isSolid } from '../../src/sim/maze/blocks';
 import { hasShelter } from '../../src/sim/maze/convoys';
 import { distancesFrom } from '../../src/sim/maze/distances';
-import { CELLS_SAVED, FEWEST_OWN, LONG_ROUTE_CELLS } from '../../src/sim/maze/exits';
+import { CELLS_SAVED, FEWEST_OWN } from '../../src/sim/maze/exits';
 import { LOOKOUT_COUNT } from '../../src/sim/maze/generate';
 import { centreCell, corridorAxis, isJunction, isOpen, isPlaza, sideBetween } from '../../src/sim/maze/grid';
 import { bestSideAt } from '../../src/sim/maze/helpers';
 import { CELLS_FROM_THE_DOGS, CONTRARY_CELLS, FEWEST_HAZARDS, MOST_SPREAD, spreadOf } from '../../src/sim/maze/placeHazards';
+import type { MazeRules } from '../../src/sim/maze/rules';
 import { canEscapeFrom, cellsTrappedBehind, WEAPON_COUNT } from '../../src/sim/maze/territory';
 import { MAZE, PLAYER } from '../../src/sim/tuning';
-import type { Difficulty, Level, NeighbourKind } from '../../src/sim/types';
+import type { Difficulty, Hazard, Level, NeighbourKind } from '../../src/sim/types';
 
 const FIRST_FREE_CELLS = 3;
 const MOST_KINDS = 8;
@@ -18,7 +21,7 @@ function isWithin(value: number, [fewest, most]: readonly [number, number]): boo
   return value >= fewest && value <= most;
 }
 
-function routeProblems(level: Level): string[] {
+function routeProblems(level: Level, { longRoute }: MazeRules): string[] {
   const problems: string[] = [];
   const fromCentre = distancesFrom(level, [centreCell(level.size)]).steps;
   const long = level.exits.find(({ kind }) => kind === 'long')!;
@@ -26,7 +29,7 @@ function routeProblems(level: Level): string[] {
   if (new Set(level.exits.map(({ side }) => side)).size !== 4) problems.push('exits share a side');
   const kinds = level.exits.map(({ kind }) => kind).sort();
   if (kinds.join() !== 'long,middle,middle,short') problems.push(`exits are ${kinds.join()}`);
-  if (!isWithin(longest, LONG_ROUTE_CELLS[level.difficulty])) problems.push(`long route of ${longest} cells`);
+  if (!isWithin(longest, longRoute[level.difficulty])) problems.push(`long route of ${longest} cells`);
   for (const exit of level.exits) {
     const steps = exit.path.length - 1;
     if (fromCentre[exit.cell] !== steps) problems.push(`${exit.kind} route is not the shortest way`);
@@ -103,17 +106,17 @@ function castProblems(level: Level): string[] {
   return problems;
 }
 
+function cellsOf(level: Level, { cell, axis, variant, track }: Hazard): number[] {
+  const step = axis === 'x' ? 1 : level.size;
+  const side = sideCellsOf(variant);
+  return track.length > 0 ? track : Array.from({ length: side * 2 + 1 }, (_, index) => cell + (index - side) * step);
+}
+
 function convoyProblems(level: Level): string[] {
   const problems: string[] = [];
   const zone = new Set(level.territory.cells);
   const convoys = level.hazards.filter(({ track }) => track.length > 0);
-  const crowded = new Set(
-    level.hazards.flatMap(({ cell, axis, variant, track }) => {
-      const step = axis === 'x' ? 1 : level.size;
-      const side = sideCellsOf(variant);
-      return track.length > 0 ? [] : Array.from({ length: side * 2 + 1 }, (_, index) => cell + (index - side) * step);
-    }),
-  );
+  const crowded = new Set(level.hazards.flatMap((hazard) => (hazard.track.length > 0 ? [] : cellsOf(level, hazard))));
   for (const { kind, variant, track } of convoys) {
     const { roams } = HAZARD_VARIANTS[variant];
     if (!roams || !isWithin(track.length, [roams.fewestCells, roams.mostCells])) problems.push(`${kind} along ${track.length} cells`);
@@ -163,12 +166,32 @@ function territoryProblems(level: Level): string[] {
   return problems;
 }
 
-export function problemsOf(level: Level): string[] {
+function blockProblems(level: Level, { blocks }: MazeRules): string[] {
+  const problems: string[] = [];
   const { steps } = distancesFrom(level, [centreCell(level.size)]);
-  const isConnected = steps.every((step) => step >= 0);
+  const solid = Array.from(steps, (_, cell) => cell).filter((cell) => isSolid(level, cell));
+  if (steps.some((step, cell) => step < 0 && !isSolid(level, cell))) problems.push('cells out of reach');
+  if (!blocks && solid.length > 0) problems.push(`${solid.length} solid cells between thin walls`);
+  if (blocks && solid.length === 0) problems.push('no blocks');
+  const { exits, hazards, territory, weapons, lookouts, helpers, passages } = level;
+  const used = new Set([
+    ...exits.flatMap(({ path }) => path),
+    ...hazards.flatMap((hazard) => cellsOf(level, hazard)),
+    ...territory.cells,
+    ...weapons,
+    ...lookouts,
+    ...helpers.map(({ cell }) => cell),
+  ]);
+  if (solid.some((cell) => used.has(cell) || isPlaza(level.size, cell))) problems.push('something inside a block');
+  if (solid.some((cell) => passages[cell] !== 0)) problems.push('a block with an opening');
+  return problems;
+}
+
+export function problemsOf(level: Level): string[] {
+  const rules = rulesOf(level.map);
   return [
-    ...(isConnected ? [] : ['cells out of reach']),
-    ...routeProblems(level),
+    ...blockProblems(level, rules),
+    ...routeProblems(level, rules),
     ...hazardProblems(level),
     ...territoryProblems(level),
     ...castProblems(level),

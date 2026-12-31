@@ -19,6 +19,7 @@ import { Chatter } from './effects/Chatter';
 import { type EdgeMark, EdgeMarks } from './effects/EdgeMarks';
 import { GroundEffects } from './effects/GroundEffects';
 import { markPixels, OwnMark } from './effects/OwnMark';
+import { PaintTracks } from './effects/PaintTracks';
 import { CONFETTI, CREAM, DUST, KNOCK, Particles, SPLASH, WOOL } from './effects/Particles';
 import { Pickups } from './effects/Pickups';
 import { Vignette } from './effects/Vignette';
@@ -29,15 +30,18 @@ import { journeyAt, shotAt } from './journey';
 import { isAiming } from './lambona/flight';
 import { RING } from './lambona/FallMarks';
 import { Lambonas } from './lambona/Lambonas';
-import { lookOf, type MapLook, type PlazaLook } from './maps';
+import { lookOf, type MapLook, type PlazaLook, shownAs } from './maps';
 import { buildCoast } from './maze/coast';
 import { type Decal, Decals } from './maze/Decals';
 import { BEACONS_LIT_AT, exitPlace, Exits, UPRIGHT_ROOM } from './maze/Exits';
 import { Floor } from './maze/Floor';
 import { buildLandmarks } from './maze/landmarks';
+import { groundOf } from './maze/ground';
 import { Gulls } from './maze/Gulls';
 import { Sea } from './maze/Sea';
 import { Signpost } from './maze/Signpost';
+import { layTown } from './maze/town';
+import { TownView } from './maze/TownView';
 import type { Standing } from './maze/WallLowering';
 import { layWalls } from './maze/wallLayout';
 import { WallView } from './maze/WallView';
@@ -77,13 +81,13 @@ export interface WorldOptions {
   showcaseRadius?: number;
 }
 
-function decalsOf({ size, hazards, territory, lookouts, exits }: Level, plaza: PlazaLook): Decal[] {
+function decalsOf({ map, size, chaser, hazards, territory, lookouts, exits }: Level, plaza: PlazaLook): Decal[] {
   const at = (cell: number): { x: number; z: number } => ({ x: centreX(size, cell), z: centreZ(size, cell) });
   const square = (side: number): { width: number; depth: number } => ({ width: side, depth: side });
   return [
     { kind: plaza.kind, x: 0, z: 0, ...square(plaza.side), color: plaza.color, when: 'always' },
     ...territory.cells.map((cell): Decal => ({ kind: 'stripes', ...at(cell), ...square(MAZE.cell), color: PALETTE.danger, when: 'overview' })),
-    { kind: 'paw', ...at(territory.den), ...square(3.1), color: PALETTE.cal, when: 'overview' },
+    { kind: shownAs(map, chaser) === 'evaristo' ? 'suitcase' : 'paw', ...at(territory.den), ...square(3.1), color: PALETTE.cal, when: 'overview' },
     ...hazards.map(({ cell }): Decal => ({ kind: 'dot', ...at(cell), ...square(2.2), color: PALETTE.ember, when: 'overview' })),
     ...lookouts.map((cell): Decal => ({ kind: 'eye', ...at(cell), ...square(2.5), color: PALETTE.cal, when: 'always' })),
     ...hazards.flatMap((hazard) => hazard.track.map((cell): Decal => ({ kind: 'track', ...at(cell), ...square(2.2), color: PALETTE.lilac, when: 'race' }))),
@@ -104,7 +108,7 @@ export class WorldView {
   isReduced = false;
   private readonly owned = new Owned();
   private readonly sun = new DirectionalLight();
-  private readonly walls: WallView;
+  private readonly walls: WallView | TownView;
   private readonly signpost: Signpost;
   private readonly floor: Floor;
   private readonly sea: Sea;
@@ -123,6 +127,7 @@ export class WorldView {
   private readonly chatter: Chatter;
   private readonly ownMark: OwnMark | null;
   private readonly groundEffects: GroundEffects;
+  private readonly paintTracks: PaintTracks | null;
   private readonly edges = new EdgeMarks();
   private readonly vignette = new Vignette();
   private readonly veil: Mesh<PlaneGeometry, ShaderMaterial>;
@@ -154,7 +159,8 @@ export class WorldView {
     const cast = this.owned.keep(createCharacterMaterial(atlas));
     const cloakroom = new Cloakroom(cast);
     const walls = layWalls(level);
-    this.walls = new WallView(walls, zones);
+    const groundAt = groundOf(level);
+    this.walls = this.look.town ? new TownView(layTown(level, this.look.town.coats), this.look.town, groundAt) : new WallView(walls, this.look.zones);
     this.signpost = new Signpost(walls, toy);
     this.floor = new Floor(level, zones);
     this.sea = new Sea(half, sea);
@@ -162,7 +168,7 @@ export class WorldView {
     this.lambonas = new Lambonas(level, entrants.length, toy, this.vision);
     this.exits = new Exits(level);
     const coast = buildCoast(half, level.seed, zones).map((stretch) => new Mesh(this.owned.keep(stretch), toy));
-    const landmarks = buildLandmarks(level, this.look).map((stretch) => new Mesh(this.owned.keep(stretch), toy));
+    const landmarks = buildLandmarks(level, this.look, groundAt).map((stretch) => new Mesh(this.owned.keep(stretch), toy));
     for (const stretch of coast) stretch.receiveShadow = true;
     for (const stretch of landmarks) stretch.castShadow = true;
     this.decals = new Decals(decalsOf(level, plaza));
@@ -183,6 +189,8 @@ export class WorldView {
     if (this.ownMark) this.scene.add(this.ownMark.sprite);
     const rope = new ShapeBuilder().box([0.12, 0.12, 1], 0xb06a8f, {}, 0.04).build();
     this.groundEffects = new GroundEffects(level, entrants.length, toy, rope);
+    this.paintTracks = shownAs(level.map, 'berberechos') === 'charcos' ? new PaintTracks(entrants.length) : null;
+    if (this.paintTracks) this.scene.add(this.paintTracks.mesh);
     this.strides = entrants.map(() => 0);
     this.veil = this.createVeil();
     this.scene.add(
@@ -245,7 +253,7 @@ export class WorldView {
       this.gulls.scare(event.exit, this.seconds);
     } else if (event.type === 'chaserDefeated') {
       const at = { x: chaser.x, z: chaser.z };
-      this.pickups.throwFrom(event.player, places[event.player], at, () => this.particles.burst({ ...(this.level.chaser === 'xabaril' ? WOOL : KNOCK), ...at, y: 0.9 }));
+      this.pickups.throwFrom(event.player, places[event.player], at, () => this.particles.burst({ ...(shownAs(this.level.map, this.level.chaser) === 'xabaril' ? WOOL : KNOCK), ...at, y: 0.9 }));
     }
   }
 
@@ -280,6 +288,7 @@ export class WorldView {
     this.threads.update(state, places);
     this.pickups.update(state, places, this.seconds, delta, isOverview);
     this.groundEffects.update(state, places, this.seconds);
+    this.paintTracks?.update(state, places, this.seconds);
     this.walk(state, delta);
     this.particles.update(delta);
     this.chatter.isStill = this.isReduced;
@@ -420,6 +429,7 @@ export class WorldView {
       this.walls, this.signpost, this.floor, this.sea, this.gulls, this.lambonas, this.exits, this.decals, this.guide, this.hazards, this.players, this.threads, this.chaser, this.helpers, this.pickups, this.particles, this.chatter, this.groundEffects, this.vignette, this.edges, this.owned,
     ]) part.dispose();
     this.ownMark?.dispose();
+    this.paintTracks?.dispose();
     this.sun.shadow.map?.dispose();
     this.sun.dispose();
     this.scene.clear();

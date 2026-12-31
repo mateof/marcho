@@ -7,7 +7,7 @@ import type { Hazard, PackMember } from '../../sim/types';
 import { Owned } from '../core/Owned';
 import { PALETTE } from '../core/palette';
 import { ShapeBuilder } from '../core/ShapeBuilder';
-import { type KindLook, lookOfHazard } from '../roles';
+import type { KindLook } from '../roles';
 import { stageTicks } from './clock';
 import type { Cloakroom } from './Cloakroom';
 import { fittedTime, StagedClip } from './StagedClip';
@@ -198,7 +198,6 @@ function unknownModel({ toy }: ModelKit): HazardModel {
   };
 }
 
-export function createHazardModel(hazard: Hazard, kit: ModelKit): HazardModel {
-  const look = lookOfHazard(hazard);
+export function createHazardModel(hazard: Hazard, kit: ModelKit, look: KindLook | null): HazardModel {
   return look ? castModel(look, hazard, kit) : unknownModel(kit);
 }

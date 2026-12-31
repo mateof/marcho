@@ -1,5 +1,7 @@
 import type { MapLook } from '../../src/render/maps';
+import { porto } from '../../src/render/maps/porto';
 import type { MapRules } from '../../src/sim/maps';
+import type { MazeRules } from '../../src/sim/maze/rules';
 import { MAP_IDS, type MapId } from '../../src/sim/types';
 
 interface RulesModule {
@@ -9,29 +11,30 @@ interface RulesModule {
 
 interface LooksModule {
   lookOf(map: MapId): MapLook;
+  shownAs(map: MapId, kind: string): string;
 }
 
 export const TRIALS: readonly MapId[] = MAP_IDS.filter((id) => id !== 'porto');
 
 const TRIAL_WALLS = [0x2f6f8f, 0x8a3f5c, 0x56684a, 0x7a4b2a, 0x3f4f9a, 0x5b4460];
 
-function trialLook(real: MapLook, map: MapId): MapLook {
+function trialLook(map: MapId): MapLook {
   const order = MAP_IDS.indexOf(map);
-  const [first, second, third, fourth] = real.zones;
+  const [first, second, third, fourth] = porto.zones;
   const wall = TRIAL_WALLS[order - 1];
   return {
-    ...real,
+    ...porto,
     miniature: `<path d="M8 56V28l24-18 24 18v28z" fill="hsl(${order * 51} 70% 60%)"/>`,
     postcard: `trial-${map}.webp`,
-    light: { ...real.light, sun: wall },
-    sea: { ...real.sea, deep: wall },
+    light: { ...porto.light, sun: wall },
+    sea: { ...porto.sea, deep: wall },
     zones: [{ ...second, tones: { wall } }, third, fourth, first],
   };
 }
 
 export function withTrialRules<Real extends RulesModule>(real: Real, trials: readonly MapId[]): Real {
   const rules = real.rulesOf('porto');
-  const trial: MapRules = { loopShare: 0.6, cast: { ...rules.cast, chasers: ['cans', 'xabaril'] } };
+  const trial: MapRules = { ...rules, loopShare: 0.6, blocks: { longest: 4 }, cast: { ...rules.cast, chasers: ['cans', 'xabaril'] } };
   return {
     ...real,
     PLAYABLE_MAPS: MAP_IDS.filter((id) => real.PLAYABLE_MAPS.includes(id) || trials.includes(id)),
@@ -39,6 +42,21 @@ export function withTrialRules<Real extends RulesModule>(real: Real, trials: rea
   };
 }
 
+export function withTrialMazes<Real extends RulesModule>(real: Real, mazes: Partial<Record<MapId, MazeRules>>): Real {
+  const { cast } = real.rulesOf('porto');
+  return {
+    ...real,
+    rulesOf: (map: MapId): MapRules => {
+      const maze = mazes[map];
+      return maze ? { ...maze, cast } : real.rulesOf(map);
+    },
+  };
+}
+
 export function withTrialLooks<Real extends LooksModule>(real: Real, trials: readonly MapId[]): Real {
-  return { ...real, lookOf: (map: MapId) => (trials.includes(map) ? trialLook(real.lookOf('porto'), map) : real.lookOf(map)) };
+  return {
+    ...real,
+    lookOf: (map: MapId) => (trials.includes(map) ? trialLook(map) : real.lookOf(map)),
+    shownAs: (map: MapId, kind: string) => real.shownAs(trials.includes(map) ? 'porto' : map, kind),
+  };
 }

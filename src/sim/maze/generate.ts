@@ -4,6 +4,7 @@ import { rulesOf } from '../maps';
 import { nextRandom, type RandomSource } from '../random';
 import { RULES } from '../tuning';
 import type { Difficulty, Exit, Level, MapId, RouteKind } from '../types';
+import { fillDeadEnds } from './blocks';
 import { carve } from './carve';
 import { placeConvoys } from './convoys';
 import { distancesFrom } from './distances';
@@ -70,15 +71,17 @@ function tryLevel(difficulty: Difficulty, seed: number, attempt: number, round: 
   const random = { seed: (Math.imul(seed, 7919) + Math.imul(attempt, 104729)) | 0 };
   nextRandom(random);
   const { size } = RULES[difficulty];
+  const rules = rulesOf(map);
   const grid = carve(size, random);
-  const routes = openRoutes(grid, difficulty, random);
+  const routes = openRoutes(grid, rules.longRoute[difficulty], random);
   if (!routes) return null;
   openLoops(
     grid,
     routes.map(({ path }) => path[path.length - 1]),
-    rulesOf(map).loopShare,
+    rules.loopShare,
     random,
   );
+  if (rules.blocks) fillDeadEnds(grid, routes, rules.blocks);
   const cast = castFor(difficulty, round, map);
   const territory = findTerritory(grid, routes, difficulty, random);
   if (!territory) return null;

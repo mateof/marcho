@@ -1416,6 +1416,13 @@ kbd svg {
   color: var(--soft);
 }
 
+.neighbour-homes {
+  margin-bottom: 6px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--corn);
+}
+
 .verbs {
   display: flex;
   flex-wrap: wrap;

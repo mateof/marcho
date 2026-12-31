@@ -1,5 +1,8 @@
 import type { Messages } from '../i18n/messages';
 import type { NeighbourId } from '../i18n/neighbours';
+import { shownAs } from '../render/maps';
+import { PLAYABLE_MAPS, rulesOf } from '../sim/maps';
+import type { MapId } from '../sim/types';
 import type { IconName } from '../ui/dom';
 
 export type Verb = 'jump' | 'wait' | 'still' | 'use' | 'run' | 'look' | 'under';
@@ -15,10 +18,10 @@ export const VERBS: Record<Verb, { icon: IconName; label: keyof Messages }> = {
 };
 
 export const NEIGHBOUR_GROUPS: readonly { label: keyof Messages; members: readonly NeighbourId[] }[] = [
-  { label: 'groupChase', members: ['xabaril', 'cans'] },
+  { label: 'groupChase', members: ['xabaril', 'evaristo', 'cans'] },
   { label: 'groupStreet', members: ['herminia', 'peliqueiro', 'chelo'] },
-  { label: 'groupSea', members: ['centola', 'polbo', 'necoras', 'berberechos', 'percebes', 'navallas'] },
-  { label: 'groupTown', members: ['balbina', 'remedios', 'fuco', 'moncho', 'pementos', 'lector'] },
+  { label: 'groupSea', members: ['centola', 'polbo', 'necoras', 'berberechos', 'percebes', 'navallas', 'marea'] },
+  { label: 'groupTown', members: ['balbina', 'remedios', 'fuco', 'moncho', 'pintor', 'charcos', 'pementos', 'lector'] },
   { label: 'groupHelp', members: ['farruco', 'quico'] },
 ];
 
@@ -40,9 +43,20 @@ const HOW_TO_PASS: Record<NeighbourId, readonly Verb[]> = {
   moncho: ['jump', 'wait'],
   pementos: ['wait'],
   lector: ['jump', 'wait'],
+  marea: ['wait'],
+  charcos: ['jump'],
+  pintor: ['jump', 'wait'],
+  evaristo: ['run', 'use'],
   farruco: ['use'],
   quico: ['look'],
 };
+
+export function homesOf(id: NeighbourId): MapId[] {
+  return PLAYABLE_MAPS.filter((map) => {
+    const { chasers, bosses, sea, town, helpers } = rulesOf(map).cast;
+    return [chasers, bosses, sea, town, helpers].flat(2).some((kind) => shownAs(map, kind) === id);
+  });
+}
 
 export function verbsFor(id: string): readonly Verb[] {
   return Object.hasOwn(HOW_TO_PASS, id) ? HOW_TO_PASS[id as NeighbourId] : [];

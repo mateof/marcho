@@ -12,12 +12,24 @@ export interface Standing {
   reach?: number;
 }
 
-export function hides({ x, z, shape, along }: WallPiece, body: Standing, tilt = CAMERA_TILT): boolean {
-  const halfWidth = shape === 'run' && along === 'x' ? WALL.length / 2 : WALL.thickness / 2;
-  const halfDepth = shape === 'run' && along === 'z' ? WALL.length / 2 : WALL.thickness / 2;
-  if (Math.abs(body.x - x) >= halfWidth + BODY_HALF_WIDTH) return false;
-  const front = z - halfDepth;
-  return body.z <= front + 0.01 && body.z + (body.reach ?? FEET_BEHIND) > front - WALL.height / Math.tan(tilt);
+export interface Screen {
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+  back: number;
+}
+
+export function screenOf({ x, z, shape, along }: WallPiece): Screen {
+  const width = shape === 'run' && along === 'x' ? WALL.length : WALL.thickness;
+  const depth = shape === 'run' && along === 'z' ? WALL.length : WALL.thickness;
+  return { x, z, width, depth, back: WALL.height };
+}
+
+export function hides({ x, z, width, depth, back }: Screen, body: Standing, tilt = CAMERA_TILT): boolean {
+  if (Math.abs(body.x - x) >= width / 2 + BODY_HALF_WIDTH) return false;
+  const front = z - depth / 2;
+  return body.z <= front + 0.01 && body.z + (body.reach ?? FEET_BEHIND) > front - back / Math.tan(tilt);
 }
 
 export class WallLowering {
@@ -25,9 +37,9 @@ export class WallLowering {
   private readonly buckets = new Map<string, number[]>();
   private moving = new Set<number>();
 
-  constructor(private readonly pieces: readonly WallPiece[]) {
-    this.dips = new Float32Array(pieces.length);
-    pieces.forEach(({ x, z }, index) => {
+  constructor(private readonly screens: readonly Screen[]) {
+    this.dips = new Float32Array(screens.length);
+    screens.forEach(({ x, z }, index) => {
       const key = this.keyOf(x, z);
       const bucket = this.buckets.get(key);
       if (bucket) bucket.push(index);
@@ -41,7 +53,7 @@ export class WallLowering {
       for (let row = -1; row <= 1; row++) {
         for (let column = -1; column <= 1; column++) {
           for (const index of this.buckets.get(this.keyOf(body.x + column * BUCKET, body.z + row * BUCKET)) ?? []) {
-            if (hides(this.pieces[index], body, tilt)) wanted.add(index);
+            if (hides(this.screens[index], body, tilt)) wanted.add(index);
           }
         }
       }

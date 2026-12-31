@@ -1,6 +1,7 @@
 import type { Material } from 'three';
 import { dogClips, xabarilClips } from './animation/beastClips';
-import { berberechoClips, centolaClips, lectorClips, navallaClips, necoraClips, ondaClips, pementosClips, percebesClips } from './animation/creatureClips';
+import { berberechoClips, centolaClips, charcosClips, lectorClips, mareaClips, navallaClips, necoraClips, ondaClips, pementosClips, percebesClips } from './animation/creatureClips';
+import { evaristoClips } from './animation/evaristoClips';
 import { folkTrinketsAt } from './animation/folkTrinkets';
 import { herminiaClips, quicoClips } from './animation/neighbourClips';
 import { type PlayerClip, playerClips } from './animation/playerClips';
@@ -15,7 +16,9 @@ import { BEAST_BUDGET, CLOSE_BEAST_BUDGET, CLOSE_CREATURE_BUDGET, CLOSE_FLOCK_BU
 import { CharacterModel, sculptPerson } from './CharacterModel';
 import { BERBERECHO_BONES, BERBERECHO_MORPHS, sculptBerberecho } from './creatures/berberecho';
 import { CENTOLA_BONES, CENTOLA_MORPHS, sculptCentola } from './creatures/centola';
+import { CHARCOS_BONES, CHARCOS_MORPHS, sculptCharcos } from './creatures/charcos';
 import { LECTOR_BONES, LECTOR_MORPHS, sculptLector } from './creatures/lector';
+import { MAREA_BONES, MAREA_MORPHS, sculptMarea } from './creatures/marea';
 import { NAVALLA_BONES, NAVALLA_MORPHS, sculptNavalla } from './creatures/navalla';
 import { NECORA_BONES, NECORA_MORPHS, sculptNecora } from './creatures/necora';
 import { ONDA_BONES, ONDA_MORPHS, sculptOnda } from './creatures/onda';
@@ -27,10 +30,11 @@ import { MORPHS, PLAYER_MORPHS } from './morphs';
 import { sculptAvelino } from './neighbours/avelino';
 import { sculptBalbina } from './neighbours/balbina';
 import { CHELO_MORPHS, sculptChelo, VAN_BONES } from './neighbours/chelo';
+import { EVARISTO_BONES, EVARISTO_MORPHS, sculptEvaristo } from './neighbours/evaristo';
 import { sculptFarruco } from './neighbours/farruco';
 import { FUCO_MORPHS, sculptFuco } from './neighbours/fuco';
 import { sculptHerminia } from './neighbours/herminia';
-import { sculptMoncho } from './neighbours/moncho';
+import { sculptMoncho, sculptPintor } from './neighbours/moncho';
 import { sculptPeliqueiro } from './neighbours/peliqueiro';
 import { BENCH_HEIGHT, sculptQuico } from './neighbours/quico';
 import { sculptRemedios } from './neighbours/remedios';
@@ -103,6 +107,8 @@ export const CAST = {
   remedios: neighbour('Remedios a panadeira', sculptRemedios, remediosClips),
   fuco: neighbour('Fuco o percebeiro', sculptFuco, fucoClips, { morphs: FUCO_MORPHS }),
   moncho: neighbour('Moncho o da escada', sculptMoncho, monchoClips),
+  pintor: neighbour('Moncho o pintor', sculptPintor, monchoClips),
+  evaristo: neighbour('Don Evaristo o indiano', sculptEvaristo, evaristoClips, { bones: EVARISTO_BONES, morphs: EVARISTO_MORPHS }),
   peliqueiro: neighbour('O peliqueiro', sculptPeliqueiro, peliqueiroClips),
   xabaril: neighbour('O xabaril turista', sculptXabaril, xabarilClips, { family: 'beast', bones: XABARIL_BONES, morphs: BEAST_MORPHS }),
   cans: dog('trasno', 'Trasno, can de palleiro'),
@@ -116,6 +122,8 @@ export const CAST = {
   necoras: creature('flock', 'A nécora', sculptNecora, necoraClips, NECORA_BONES, NECORA_MORPHS),
   percebes: creature('flock', 'Os percebes', sculptPercebes, percebesClips, PERCEBES_BONES, PERCEBES_MORPHS),
   berberechos: creature('flock', 'O berberecho', sculptBerberecho, berberechoClips, BERBERECHO_BONES, BERBERECHO_MORPHS),
+  marea: creature('flock', 'A marea', sculptMarea, mareaClips, MAREA_BONES, MAREA_MORPHS),
+  charcos: creature('flock', 'A pintura fresca', sculptCharcos, charcosClips, CHARCOS_BONES, CHARCOS_MORPHS),
   navallas: creature('flock', 'As navallas', sculptNavalla, navallaClips, NAVALLA_BONES, NAVALLA_MORPHS),
 } satisfies Record<string, Role>;
 

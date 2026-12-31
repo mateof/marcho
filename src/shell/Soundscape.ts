@@ -4,6 +4,7 @@ import { call, warn } from '../audio/kindSounds';
 import type { Mood } from '../audio/music';
 import { MOVER_HEARD } from '../render/hazards/clock';
 import { gullSide } from '../render/lambona/flight';
+import { shownAs } from '../render/maps';
 import { landsAfter } from '../sim/gulls';
 import { MATCH, PIPER, TICK_RATE } from '../sim/tuning';
 import type { Level, MatchState, SimEvent } from '../sim/types';
@@ -53,7 +54,7 @@ export class Soundscape {
       if (event.player === PLAYER) playOwn('finish', audio);
       else playRivalFinish(audio);
     } else if (event.type === 'chaserWakes') {
-      if (event.player === PLAYER) call(level.chaser, audio, 1);
+      if (event.player === PLAYER) call(shownAs(level.map, level.chaser), audio, 1);
     } else if (event.type === 'gullFixes') {
       if (event.player === PLAYER) this.whistleDown(level);
     } else if (event.type === 'gullLeaves') {

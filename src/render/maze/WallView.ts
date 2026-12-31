@@ -1,8 +1,8 @@
 import { BoxGeometry, type BufferGeometry, type Camera, Frustum, Group, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, MeshBasicMaterial, MeshDepthMaterial, Quaternion, Sphere, Vector3 } from 'three';
 import { Owned } from '../core/Owned';
 import { createToyMaterial, LOWEST_SHARE } from '../core/toyMaterial';
-import type { WallShapes, ZoneLooks } from '../maps';
-import { type Standing, WallLowering } from './WallLowering';
+import type { WalledZones, WallShapes } from '../maps';
+import { screenOf, type Standing, WallLowering } from './WallLowering';
 import { WALL, type WallPiece } from './wallLayout';
 
 const UP = new Vector3(0, 1, 0);
@@ -133,9 +133,9 @@ export class WallView {
 
   constructor(
     private readonly pieces: readonly WallPiece[],
-    zones: ZoneLooks,
+    zones: WalledZones,
   ) {
-    this.lowering = new WallLowering(pieces);
+    this.lowering = new WallLowering(pieces.map(screenOf));
     this.shadows = this.owned.keep(new WallShadows(pieces));
     this.group.add(this.shadows.mesh);
     const material = this.owned.keep(createToyMaterial({ dips: true }));

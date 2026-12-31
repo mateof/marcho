@@ -1,4 +1,4 @@
-import type { Landmark, ZoneLook, ZoneLooks } from '../index';
+import type { Landmark, WalledZone, WalledZones } from '../index';
 import { cobbles, earth, sand, slabs } from './floors';
 import { cow, haystack, horreo, oak } from './landmarks/corredoira';
 import { bollards, crane, lighthouse, nets } from './landmarks/peirao';
@@ -17,7 +17,7 @@ const rocks = (size: number): Landmark => ({ width: 4, out: 6.4, build: (shape, 
 const beached = (turn: number, color: number): Landmark => ({ width: 4.8, out: 5.8, build: (shape, x, z) => dorna(shape, x, 0, z, turn, color) });
 const hoist = (side: number): Landmark => ({ width: 6.4, out: 5, build: (shape, x, z) => crane(shape, x - side * 1.4, z, side) });
 
-const corredoira: ZoneLook = {
+const corredoira: WalledZone = {
   place: 'corredoira',
   tones: { wall: 0x56684a },
   walls: { near: { run: corredoiraRun, post: corredoiraPost }, far: distant.corredoira },
@@ -36,7 +36,7 @@ const corredoira: ZoneLook = {
   ],
 };
 
-const praia: ZoneLook = {
+const praia: WalledZone = {
   place: 'praia',
   tones: { wall: 0x0e5c6b },
   walls: { near: { run: praiaRun, post: praiaPost }, far: distant.praia },
@@ -47,7 +47,7 @@ const praia: ZoneLook = {
   landmarks: [shade(0xff6b3d), rocks(1.35), beached(0.35, 0x2f8f9a), shade(0x3f7fd0), rocks(1), shade(0xe0467a), beached(-0.5, 0xe07b39)],
 };
 
-const peirao: ZoneLook = {
+const peirao: WalledZone = {
   place: 'peirao',
   tones: { wall: 0x2f6f8f },
   walls: { near: { run: peiraoRun, post: peiraoPost }, far: distant.peirao },
@@ -65,7 +65,7 @@ const peirao: ZoneLook = {
   ],
 };
 
-const praza: ZoneLook = {
+const praza: WalledZone = {
   place: 'praza',
   tones: { wall: 0x8a3f5c },
   walls: { near: { run: prazaRun, post: prazaPost }, far: distant.praza },
@@ -84,4 +84,4 @@ const praza: ZoneLook = {
   ],
 };
 
-export const zones: ZoneLooks = [corredoira, praia, peirao, praza];
+export const zones: WalledZones = [corredoira, praia, peirao, praza];

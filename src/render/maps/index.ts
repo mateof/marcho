@@ -1,10 +1,13 @@
 import type { BufferGeometry } from 'three';
 import type { Place } from '../../i18n/bubbles';
-import type { MapId } from '../../sim/types';
+import type { ChaserKind, HazardKind, MapId } from '../../sim/types';
 import type { ShapeBuilder } from '../core/ShapeBuilder';
 import type { DecalKind } from '../maze/Decals';
 import type { Chance, Pen } from '../maze/floorTextures';
+import type { TownLook } from '../maze/TownView';
+import type { KindLook } from '../roles';
 import { porto } from './porto';
+import { redes } from './redes';
 
 export interface WallShapes {
   run(variant: number): BufferGeometry;
@@ -22,7 +25,6 @@ type ShoreRing = readonly [out: number, y: number, color: number];
 export interface ZoneLook {
   place: Place;
   tones: { wall: number };
-  walls: { near: WallShapes; far: WallShapes };
   floor: { joints: number; paint(pen: Pen, chance: Chance): void };
   shore: readonly [ShoreRing, ShoreRing, ShoreRing, ShoreRing, ShoreRing, ShoreRing];
   isWild: boolean;
@@ -30,7 +32,13 @@ export interface ZoneLook {
   landmarks: readonly Landmark[];
 }
 
-export type ZoneLooks = readonly [ZoneLook, ZoneLook, ZoneLook, ZoneLook];
+export interface WalledZone extends ZoneLook {
+  walls: { near: WallShapes; far: WallShapes };
+}
+
+type FourOf<Zone> = readonly [Zone, Zone, Zone, Zone];
+export type ZoneLooks = FourOf<ZoneLook>;
+export type WalledZones = FourOf<WalledZone>;
 
 export interface LightLook {
   sky: number;
@@ -54,19 +62,34 @@ export interface PlazaLook {
 
 export type Spot = (across: number, out: number) => readonly [x: number, z: number];
 
-export interface MapLook {
+export type Guise = Partial<KindLook> & Pick<KindLook, 'role'>;
+
+interface ShownLook {
+  guises: Partial<Record<HazardKind | ChaserKind, Guise>>;
   postcard: string;
   miniature: string;
   light: LightLook;
   sea: SeaLook;
   plaza: PlazaLook;
-  zones: ZoneLooks;
-  farewell(shape: ShapeBuilder, spot: Spot, isEastWest: boolean): void;
+  farewell(shape: ShapeBuilder, spot: Spot, isEastWest: boolean, zone: number): void;
   buildBoat(shape: ShapeBuilder, x: number, z: number, index: number, side: number): void;
 }
 
+export interface WalledLook extends ShownLook {
+  town: null;
+  zones: WalledZones;
+}
+
+export interface TownMapLook extends ShownLook {
+  town: TownLook;
+  zones: ZoneLooks;
+}
+
+export type MapLook = WalledLook | TownMapLook;
+
 const LOOKS: Partial<Record<MapId, MapLook>> = {
   porto,
+  redes,
 };
 
 export function lookOf(map: MapId): MapLook {
@@ -74,3 +97,10 @@ export function lookOf(map: MapId): MapLook {
   if (!look) throw new Error(`The map ${map} has no look`);
   return look;
 }
+
+export function guiseOf(map: MapId, kind: string): Guise | undefined {
+  const { guises } = lookOf(map);
+  return Object.hasOwn(guises, kind) ? guises[kind as HazardKind | ChaserKind] : undefined;
+}
+
+export const shownAs = (map: MapId, kind: string): string => guiseOf(map, kind)?.role ?? kind;

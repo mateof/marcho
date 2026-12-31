@@ -173,11 +173,11 @@ function stretchTo(
   return null;
 }
 
-export function openRoutes(grid: Grid, difficulty: Difficulty, random: RandomSource): Route[] | null {
+export function openRoutes(grid: Grid, longRoute: Range, random: RandomSource): Route[] | null {
   const branches = branchesOf(grid, distancesFrom(grid, [centreCell(grid.size)]));
   const lanes = assignBranches(grid, branches, random);
   if (!lanes) return null;
-  let range = LONG_ROUTE_CELLS[difficulty];
+  let range = longRoute;
   const routes: Route[] = [];
   for (const [index, { side, cells }] of shuffled(lanes, random).entries()) {
     const kind = ORDER[index];

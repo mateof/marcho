@@ -349,7 +349,7 @@ const peliqueiroRest = (seconds: number): Pose => {
   };
 };
 
-const strides = (phase: number, reachOut: number, lift: number): Pose['bones'] => ({
+export const strides = (phase: number, reachOut: number, lift: number): Pose['bones'] => ({
   thighL: turned(-Math.sin(phase) * reachOut - lift * 0.3),
   shinL: turned(Math.max(0, Math.cos(phase)) * lift + 0.1),
   thighR: turned(Math.sin(phase) * reachOut - lift * 0.3),

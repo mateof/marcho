@@ -1,6 +1,7 @@
 import { mechanicOf, MECHANICS } from '../sim/hazards';
-import type { Hazard, HazardKind } from '../sim/types';
+import type { Hazard, HazardKind, MapId } from '../sim/types';
 import type { RoleId } from '../characters/cast';
+import { guiseOf } from './maps';
 
 
 export interface Troupe {
@@ -71,4 +72,9 @@ export function lookOfHazard(hazard: Hazard): KindLook | null {
   if (kind in KIND_LOOKS) return KIND_LOOKS[kind];
   const known = KIND_OF_MECHANIC[mechanicNameOf(hazard)];
   return known ? KIND_LOOKS[known] : null;
+}
+
+export function lookInMap(hazard: Hazard, map: MapId): KindLook | null {
+  const look = lookOfHazard(hazard);
+  return look && { ...look, ...guiseOf(map, hazard.kind) };
 }

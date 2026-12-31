@@ -1,6 +1,7 @@
 import type { RandomSource } from '../random';
 import { CHASER, MAZE, PLAYER, RULES } from '../tuning';
 import type { Difficulty, Territory } from '../types';
+import { isSolid } from './blocks';
 import { distancesFrom } from './distances';
 import { type Route, shuffled } from './exits';
 import { centreCell, type Grid, isOpen, neighbour, SIDES } from './grid';
@@ -35,7 +36,7 @@ export function canEscapeFrom(grid: Grid, territory: Territory, difficulty: Diff
 
 export function cellsTrappedBehind(grid: Grid, den: number, exits: readonly number[]): number[] {
   const { steps } = distancesFrom(grid, [centreCell(grid.size), ...exits], (cell) => cell !== den);
-  return Array.from(steps, (_, cell) => cell).filter((cell) => cell !== den && steps[cell] < 0);
+  return Array.from(steps, (_, cell) => cell).filter((cell) => cell !== den && !isSolid(grid, cell) && steps[cell] < 0);
 }
 
 export function findTerritory(grid: Grid, routes: Route[], difficulty: Difficulty, random: RandomSource): Territory | null {
@@ -53,7 +54,7 @@ export function findTerritory(grid: Grid, routes: Route[], difficulty: Difficult
     const { steps } = distancesFrom(grid, [den]);
     const cells: number[] = [];
     steps.forEach((away, cell) => {
-      if (away <= CHASER.zoneReach) cells.push(cell);
+      if (away >= 0 && away <= CHASER.zoneReach) cells.push(cell);
     });
     if (cells.some((cell) => others.has(cell) || fromCentre[cell] < CLOSEST_TO_CENTRE)) continue;
     if (cellsTrappedBehind(grid, den, exits).length > 0) continue;

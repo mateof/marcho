@@ -1,7 +1,8 @@
+import { THIN_WALLS } from '../maze/rules';
 import type { MapRules } from './index';
 
 export const porto: MapRules = {
-  loopShare: 0.45,
+  ...THIN_WALLS,
   cast: {
     chasers: ['xabaril', 'cans'],
     bosses: [

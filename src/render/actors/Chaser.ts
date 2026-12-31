@@ -7,6 +7,7 @@ import type { ChaserMode, Level, MatchState, PackMember, SimEvent } from '../../
 import { BODY_ROOM, type Vision } from '../core/Vision';
 import type { Cloakroom } from '../hazards/Cloakroom';
 import { StagedClip } from '../hazards/StagedClip';
+import { guiseOf } from '../maps';
 import { showTrinkets } from '../shadelessTrinkets';
 
 export const CHASER_SIZE = 1.35;
@@ -51,6 +52,7 @@ export class Chaser {
   readonly group = new Group();
   private readonly beasts: Beast[];
   private readonly isDog: boolean;
+  private readonly enjoysBuns: boolean;
   private seconds = 0;
   private mode: ChaserMode = 'asleep';
   private hasTrophy = false;
@@ -60,13 +62,16 @@ export class Chaser {
     cloakroom: Cloakroom,
     private readonly vision: Vision,
   ) {
+    const guise = guiseOf(level.map, level.chaser);
+    const leader = guise?.role ?? level.chaser;
     this.isDog = level.chaser === 'cans';
+    this.enjoysBuns = 'eat' in clipsOf(leader);
     this.beasts = Array.from({ length: this.isDog ? SPREAD.length : 1 }, (_, index) => {
-      const role = lookOf(level.chaser, index);
+      const role = lookOf(leader, index);
       const model = cloakroom.single(role);
       const trinkets = new TrinketModels(cloakroom.material);
       const holder = new Group();
-      holder.scale.setScalar(CHASER_SIZE);
+      holder.scale.setScalar(guise?.size ?? CHASER_SIZE);
       holder.add(model.mesh, trinkets.group);
       this.group.add(holder);
       return { role, model, trinkets, holder, staged: new StagedClip(model, clipsOf(role)), aside: { x: 0, z: 0 }, spot: { x: 0, z: 0 }, still: 0 };
@@ -95,12 +100,13 @@ export class Chaser {
       const hasMoved = Math.abs(x - spot.x) + Math.abs(z - spot.z) > MOVED;
       beast.still = hasMoved ? 0 : beast.still + delta;
       Object.assign(spot, { x, z });
-      const isGone = this.mode === 'defeated' && !this.isDog && this.seconds > 1.3;
+      const isGone = this.mode === 'defeated' && !this.enjoysBuns && this.seconds > 1.3;
       holder.visible = !isGone && this.vision.sees(x, z, BODY_ROOM);
       if (!holder.visible) return;
       holder.position.set(x + aside.x, 0, z + aside.z);
       holder.rotation.y = isBiting ? Math.atan2(facingX * BITE_REACH - aside.x, facingZ * BITE_REACH - aside.z) : Math.atan2(facingX, facingZ);
-      const name = clipOfBeast({ mode: this.mode, isMoving: beast.still < STILL_AFTER, isDog: this.isDog, isLeader: index === 0, hasTrophy: this.hasTrophy });
+      const mood = clipOfBeast({ mode: this.mode, isMoving: beast.still < STILL_AFTER, isDog: this.isDog, isLeader: index === 0, hasTrophy: this.hasTrophy });
+      const name = this.mode === 'defeated' && this.enjoysBuns ? 'eat' : mood;
       const clip = staged.clip(name);
       const pace = name === 'warning' ? clip.seconds / (CHASER.warnTicks / TICK_RATE) : 1;
       const time = this.seconds * pace + (clip.loops && name !== 'warning' ? index * 0.21 : 0);

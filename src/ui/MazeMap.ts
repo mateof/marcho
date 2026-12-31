@@ -1,3 +1,4 @@
+import { isSolid } from '../sim/maze/blocks';
 import { EAST, isOpen, neighbour, NORTH, SIDES, SOUTH, STEP_X, STEP_Z } from '../sim/maze/grid';
 import { centreX, centreZ } from '../sim/space';
 import { MAZE } from '../sim/tuning';
@@ -8,6 +9,8 @@ const MARGIN = 3.4;
 const INK = '#1b1230';
 const FLOOR = '#4a3576';
 const WALL = '#cfc3e8';
+const BLOCK = '#a694cb';
+const SEAM = 0.15;
 const PLAZA = '#6a4fa8';
 const EXIT = '#fff6e3';
 
@@ -24,14 +27,24 @@ export function touchingStretches(size: number, thread: readonly number[]): numb
   return stretches;
 }
 
+function drawBlocks(pen: Pen, level: Level): void {
+  pen.fillStyle = BLOCK;
+  const half = MAZE.cell / 2 + SEAM;
+  for (let cell = 0; cell < level.open.length; cell++) {
+    if (isSolid(level, cell)) pen.fillRect(centreX(level.size, cell) - half, centreZ(level.size, cell) - half, half * 2, half * 2);
+  }
+}
+
 function drawWalls(pen: Pen, level: Level): void {
   const half = MAZE.cell / 2;
   pen.beginPath();
   for (let cell = 0; cell < level.open.length; cell++) {
     for (const side of SIDES) {
       const isExit = level.exits.some((exit) => exit.cell === cell && exit.side === side);
-      const isDrawnByTheOther = side !== EAST && side !== SOUTH && neighbour(level.size, cell, side) >= 0;
-      if (isExit || isDrawnByTheOther || isOpen(level, cell, side)) continue;
+      const beyond = neighbour(level.size, cell, side);
+      const isDrawnByTheOther = side !== EAST && side !== SOUTH && beyond >= 0;
+      const isInsideBlock = beyond >= 0 && isSolid(level, cell) && isSolid(level, beyond);
+      if (isExit || isDrawnByTheOther || isInsideBlock || isOpen(level, cell, side)) continue;
       const x = centreX(level.size, cell) + STEP_X[side] * half;
       const z = centreZ(level.size, cell) + STEP_Z[side] * half;
       const isLevel = side === SOUTH || side === NORTH;
@@ -97,6 +110,7 @@ export function drawMazeMap(canvas: HTMLCanvasElement, level: Level, pixels: num
   pen.fillRect(-side / 2, -side / 2, side, side);
   pen.fillStyle = PLAZA;
   pen.fillRect(-MAZE.cell * 1.5, -MAZE.cell * 1.5, MAZE.cell * 3, MAZE.cell * 3);
+  drawBlocks(pen, level);
   drawWalls(pen, level);
   drawExits(pen, level);
   for (let seat = threads.length - 1; seat >= 0; seat--) strokeThread(pen, level, seat, threads.length, threads[seat], share);

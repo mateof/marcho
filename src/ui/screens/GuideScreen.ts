@@ -1,10 +1,12 @@
+import { fill } from '../../i18n/format';
 import type { Language } from '../../i18n/languages';
+import { mapText } from '../../i18n/maps';
 import { MESSAGES, type Messages } from '../../i18n/messages';
 import { NEIGHBOUR_IDS, type NeighbourId, neighbourText } from '../../i18n/neighbours';
 import type { Bindings, PadAction } from '../../input/bindings';
 import { type GamepadFamily, labelsInUse } from '../../input/gamepadNames';
 import type { InputDevice } from '../../input/InputHub';
-import { NEIGHBOUR_GROUPS, VERBS, verbsFor } from '../../shell/neighbours';
+import { homesOf, NEIGHBOUR_GROUPS, VERBS, verbsFor } from '../../shell/neighbours';
 import { element, icon, ICONS, setText } from '../dom';
 import { STEP_IDS, stepDrawing, type StepId } from '../drawings/steps';
 import { padKey } from '../padLabels';
@@ -145,6 +147,7 @@ export class GuideScreen {
   private neighbourCard(id: NeighbourId, messages: Messages): HTMLElement {
     const text = neighbourText(id, this.language);
     const verbs = verbsFor(id).map((verb) => element('span', { class: `verb verb-${verb}` }, icon(ICONS[VERBS[verb].icon]), messages[VERBS[verb].label]));
+    const homes = homesOf(id).map((map) => mapText(map, this.language).name).join(', ');
     return element(
       'li',
       { class: 'neighbour', 'data-row': true },
@@ -154,6 +157,7 @@ export class GuideScreen {
         {},
         element('h4', {}, text?.name ?? id),
         element('p', { class: 'neighbour-line' }, text?.line ?? ''),
+        element('p', { class: 'neighbour-homes' }, fill(messages.neighbourHomes, { homes })),
         element('p', {}, text?.how ?? ''),
         element('p', { class: 'verbs' }, ...verbs),
       ),

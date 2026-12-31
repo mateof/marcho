@@ -1,4 +1,5 @@
 import { isOnTheRoad } from '../render/hazards/clock';
+import { shownAs } from '../render/maps';
 import { hazardPose, type HazardStage, hazardTick, isHazardCalm, mechanicOf } from '../sim/hazards';
 import { lengthOf } from '../sim/math';
 import { centreX, centreZ } from '../sim/space';
@@ -78,7 +79,7 @@ export function hazardsAround(level: Level, state: MatchState, player: PlayerSta
     if (distance >= reach) return [];
     const isTraveller = hazard.track.length > 0;
     const isAbout = !isTraveller || (mover !== undefined && isOnTheRoad(mover, hazardPose(hazard, hazardTick(state, index))));
-    return [{ index, kind: kindOf(hazard), distance, across, stage: stageOf(hazard, state, index), isTraveller, isAbout }];
+    return [{ index, kind: shownAs(level.map, kindOf(hazard)), distance, across, stage: stageOf(hazard, state, index), isTraveller, isAbout }];
   });
 }
 
