@@ -1,15 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GameView, MatchSetup } from '../../src/game/contract';
 import { Shell } from '../../src/shell/Shell';
-import { createMatch, stepMatch } from '../../src/sim/match';
-import { generateLevel } from '../../src/sim/maze/generate';
+import { stepMatch } from '../../src/sim/match';
 import { GULLS, TICK_RATE } from '../../src/sim/tuning';
-import { DIFFICULTIES, type Level, type MatchState, type PlayerInput, type SimEvent } from '../../src/sim/types';
+import { DIFFICULTIES, type SimEvent } from '../../src/sim/types';
 import { type KeyValueStore, ProfileStore } from '../../src/storage/profile';
 import { arenaWith, EASTWARDS, STILL } from '../support/arena';
 import { FakeAudioContext, installFakeAudio } from '../support/fakeAudio';
 import { FakeElement, type FakePage, FakeResizeObserver, installFakePage, send } from '../support/fakeDom';
 import { fakePad } from '../support/fakePads';
+import { FakeView } from '../support/fakeView';
 
 vi.mock('../../src/ui/Portraits', () => ({
   Portraits: class {
@@ -17,61 +16,6 @@ vi.mock('../../src/ui/Portraits', () => ({
     rest(): void {}
   },
 }));
-
-type EventListener = Parameters<GameView['onEvents']>[0];
-type FrameListener = Parameters<GameView['onFrame']>[0];
-
-class FakeView implements GameView {
-  readonly setups: MatchSetup[] = [];
-  readonly scenes: string[] = [];
-  paused = true;
-  failing: Error | null = null;
-  input: PlayerInput | null = null;
-  level: Level = generateLevel('easy', 1);
-  state: MatchState = createMatch(this.level, { players: 3, round: 0 });
-  hear: EventListener = () => {};
-  follow: FrameListener = () => {};
-
-  async prepare(setup: MatchSetup): Promise<void> {
-    this.setups.push(setup);
-    if (this.failing) throw this.failing;
-    this.state = createMatch(this.level, { players: setup.seats.length, round: 0 });
-  }
-  start(): void {
-    this.paused = false;
-  }
-  setPaused(paused: boolean): void {
-    this.paused = paused;
-  }
-  skipOverview(): void {
-    this.scenes.push('skipped');
-  }
-  setInput(input: PlayerInput): void {
-    this.input = input;
-  }
-  onEvents(listener: EventListener): () => void {
-    this.hear = listener;
-    return () => {};
-  }
-  onFrame(listener: FrameListener): () => void {
-    this.follow = listener;
-    return () => {};
-  }
-  showBackdrop(): void {
-    this.scenes.push('backdrop');
-  }
-  covered: readonly unknown[] = [];
-  setFreeArea(): void {}
-  setCovered(areas: readonly unknown[]): void {
-    this.covered = areas;
-  }
-  showCharacter(character: string): void {
-    this.scenes.push(character);
-  }
-  resize(): void {}
-  setReducedMotion(): void {}
-  dispose(): void {}
-}
 
 let page: FakePage;
 let view: FakeView;
@@ -544,6 +488,27 @@ describe('Shell', () => {
     getOut(0, 1800);
     expect(store.profile.records.easy).toBe(30);
     complaint.mockRestore();
+  });
+
+  it('shows the postcard and the name of the only map, without a strip to choose from', () => {
+    press('.card', 1);
+    expect(overlay.querySelector('.race .map-words')?.textContent).toBe('Porto MarcharAínda sen marcaA vila onde ninguén quere que marches.Labirinto novo en cada carreira');
+    expect(overlay.querySelector('.race .map-nickname')?.hidden).toBe(true);
+    expect(overlay.querySelector('.race .postcard img')?.getAttribute('src')).toMatch(/postcard/);
+    expect(overlay.querySelectorAll('.map-strip, input[name="map"]')).toEqual([]);
+  });
+
+  it('plays in the only map when the saved choice was a random place, and does not forget the choice', async () => {
+    store.profile.settings.map = 'random';
+    store.save();
+    press('.card', 1);
+    press('input[name="difficulty"]', 1);
+    expect(overlay.querySelector('.race .map-words')?.textContent).toContain('Porto MarcharAínda sen marca');
+    expect(overlay.querySelectorAll('.card')[1].textContent).toBe('Porto MarcharPrésa · 2 rivais · Aínda sen marca');
+    press('.race .primary');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(view.setups.map(({ map }) => map)).toEqual(['porto']);
+    expect(store.profile.settings.map).toBe('random');
   });
 
   it('goes from the results to choose another race', async () => {

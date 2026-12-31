@@ -4,10 +4,12 @@ import { PEOPLE, PERSON_IDS } from '../../src/characters/people';
 import { BUBBLES, bubbleText, PLACES, speechOf } from '../../src/i18n/bubbles';
 import { fill, formatClock, formatTime } from '../../src/i18n/format';
 import { LANGUAGES, preferredLanguage } from '../../src/i18n/languages';
+import { mapText } from '../../src/i18n/maps';
 import { MESSAGES } from '../../src/i18n/messages';
 import { NEIGHBOUR_IDS, neighbourName, neighbourText } from '../../src/i18n/neighbours';
 import { personText, pieceName } from '../../src/i18n/people';
 import { glyphFor } from '../../src/lettering/glyphs';
+import { MAP_IDS } from '../../src/sim/types';
 import { PIECES, SLOTS } from '../../src/shell/outfits';
 
 const SOURCES = new URL('../../src/', import.meta.url);
@@ -29,6 +31,7 @@ describe('messages', () => {
       ...Object.values(MESSAGES[language]),
       ...NEIGHBOUR_IDS.map((id) => neighbourName(id, language)),
       ...PERSON_IDS.map((id) => PEOPLE[id].name),
+      ...MAP_IDS.map((id) => mapText(id, language).name),
     ];
     const missing = [...new Set(texts.join('').toUpperCase())].filter(
       (character) => !` ${ONLY_IN_BODY_TEXT}`.includes(character) && glyphFor(character) === undefined,

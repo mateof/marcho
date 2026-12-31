@@ -1,5 +1,6 @@
 import type { HazardVariantId } from './hazards';
-import type { ChaserKind, Difficulty, HazardKind, HelperKind, NeighbourKind } from './types';
+import { rulesOf } from './maps';
+import type { ChaserKind, Difficulty, HazardKind, HelperKind, MapId, NeighbourKind } from './types';
 
 export const KIND_VARIANTS: Record<HazardKind, readonly HazardVariantId[]> = {
   centola: ['gate', 'gateQuick'],
@@ -27,34 +28,18 @@ const KINDS = new Map(
   ),
 );
 
-const CHASERS: readonly ChaserKind[] = ['xabaril', 'cans'];
-const BOSSES: readonly (readonly HazardKind[])[] = [
-  ['herminia', 'chelo'],
-  ['chelo', 'peliqueiro'],
-  ['peliqueiro', 'herminia'],
-];
-const SEA: readonly (readonly HazardKind[])[] = [
-  ['centola', 'berberechos'],
-  ['polbo', 'necoras'],
-  ['percebes', 'navallas'],
-];
-const TOWN: readonly (readonly HazardKind[])[] = [
-  ['balbina', 'lector'],
-  ['remedios', 'fuco'],
-  ['moncho', 'pementos'],
-];
-const HELPERS: readonly HelperKind[] = ['farruco', 'farruco', 'quico'];
 const GENTLE_ROUNDS = 2;
 
 export function wholeRound(round: number): number {
   return Number.isFinite(round) ? Math.max(0, Math.floor(round)) : 0;
 }
 
-export function castFor(difficulty: Difficulty, asked: number): NeighbourKind[] {
+export function castFor(difficulty: Difficulty, asked: number, map: MapId = 'porto'): NeighbourKind[] {
+  const { chasers, bosses, sea, town, helpers } = rulesOf(map).cast;
   const round = wholeRound(asked);
   const turn = round % 3;
   const isGentle = difficulty === 'easy' && round < GENTLE_ROUNDS;
-  return [CHASERS[round % 2], ...BOSSES[isGentle ? 0 : turn], ...SEA[turn], ...TOWN[turn], HELPERS[turn]];
+  return [chasers[round % 2], ...bosses[isGentle ? 0 : turn], ...sea[turn], ...town[turn], helpers[turn]];
 }
 
 export function chaserOf(cast: readonly NeighbourKind[]): ChaserKind {

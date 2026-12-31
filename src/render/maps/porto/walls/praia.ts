@@ -1,6 +1,6 @@
 import { type BufferGeometry } from 'three';
-import { ShapeBuilder } from '../../core/ShapeBuilder';
-import { scatter, WALL } from '../wallLayout';
+import { ShapeBuilder } from '../../../core/ShapeBuilder';
+import { scatter, WALL } from '../../../maze/wallLayout';
 
 const ROCKS = [0x0e5c6b, 0x12687a, 0x0b4d5c, 0x176f78];
 const WEED = 0x2f7d5c;

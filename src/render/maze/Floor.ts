@@ -5,8 +5,9 @@ import { MAZE } from '../../sim/tuning';
 import type { Level } from '../../sim/types';
 import { hasPassage } from '../../sim/walls';
 import { Owned } from '../core/Owned';
+import type { ZoneLooks } from '../maps';
 import { paintFloors } from './floorTextures';
-import { quarterOfCell, QUARTERS } from './quarters';
+import { zoneOfCell } from './zones';
 
 const TILE = MAZE.cell * 2;
 const CORNERS = [[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]] as const;
@@ -27,7 +28,7 @@ export class Floor {
   readonly mesh: Mesh;
   private readonly owned = new Owned();
 
-  constructor(level: Level) {
+  constructor(level: Level, zones: ZoneLooks) {
     const { size } = level;
     const half = MAZE.cell / 2;
     const positions: number[] = [];
@@ -36,7 +37,7 @@ export class Floor {
     const walls: number[] = [];
     const posts: number[] = [];
     for (let cell = 0; cell < size * size; cell++) {
-      const layer = QUARTERS.indexOf(quarterOfCell(level, cell));
+      const layer = zoneOfCell(level, cell);
       const closed = SIDES.map((side) => (hasPassage(level, cell, side) ? 0 : 1));
       const isEmpty = closed.every((side) => side === 0);
       for (const [x, z] of CORNERS) {
@@ -54,7 +55,7 @@ export class Floor {
     geometry.setAttribute('layer', new Float32BufferAttribute(layers, 1));
     geometry.setAttribute('walls', new Float32BufferAttribute(walls, 4));
     geometry.setAttribute('posts', new Float32BufferAttribute(posts, 1));
-    const floors = this.owned.keep(paintFloors());
+    const floors = this.owned.keep(paintFloors(zones));
     const material = this.owned.keep(new MeshLambertMaterial());
     material.onBeforeCompile = (shader) => {
       shader.uniforms.floors = { value: floors };

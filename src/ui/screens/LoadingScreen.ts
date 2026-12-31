@@ -1,7 +1,10 @@
 import type { Language } from '../../i18n/languages';
+import { mapText } from '../../i18n/maps';
 import { MESSAGES, type Messages } from '../../i18n/messages';
 import { neighbourName } from '../../i18n/neighbours';
+import type { MapId } from '../../sim/types';
 import { element, setText } from '../dom';
+import { Postcard } from '../Postcard';
 import { type TextButton, textButton } from '../sheet';
 import { ThreadBar } from '../ThreadBar';
 
@@ -14,6 +17,9 @@ interface Guest {
 
 export class LoadingScreen {
   readonly root: HTMLElement;
+  private readonly postcard = new Postcard();
+  private readonly mapName = element('b');
+  private readonly mapLine = element('span');
   private readonly title = element('h2');
   private readonly status = element('p', { class: 'loading-status', role: 'status' });
   private readonly guestsRow = element('ul', { class: 'cast' });
@@ -22,6 +28,7 @@ export class LoadingScreen {
   private readonly retry: TextButton;
   private readonly menu: TextButton;
   private readonly actions: HTMLElement;
+  private map: MapId = 'porto';
   private guests: Guest[] = [];
   private tipIndex = 0;
   private hasFailed = false;
@@ -34,14 +41,18 @@ export class LoadingScreen {
     this.root = element(
       'section',
       { class: 'screen loading', hidden: true },
-      this.title,
+      this.postcard.root,
+      element('header', { class: 'loading-head' }, element('p', { class: 'loading-map' }, this.mapName, this.mapLine), this.title),
       this.guestsRow,
       element('div', { class: 'loading-low' }, this.tip, this.bar.root, this.status, this.actions),
     );
   }
 
-  begin(cast: readonly string[], showPortrait: (image: HTMLImageElement, id: string) => void): void {
+  begin(map: MapId, cast: readonly string[], showPortrait: (image: HTMLImageElement, id: string) => void): void {
     this.hasFailed = false;
+    this.map = map;
+    this.postcard.forgetFailure();
+    this.postcard.show(map);
     this.tipIndex = (this.tipIndex + 1) % TIPS.length;
     this.guests = cast.map((id) => ({ id, name: element('span') }));
     this.guestsRow.replaceChildren(
@@ -72,6 +83,9 @@ export class LoadingScreen {
 
   private refresh(): void {
     const messages = MESSAGES[this.language];
+    const { name, line } = mapText(this.map, this.language);
+    setText(this.mapName, name);
+    setText(this.mapLine, line);
     setText(this.title, messages.cast);
     this.root.setAttribute('aria-label', messages.cast);
     setText(this.tip, messages[TIPS[this.tipIndex]]);

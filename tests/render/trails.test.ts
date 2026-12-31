@@ -5,6 +5,7 @@ import { CAMERA_FIELD, CAMERA_TILT, CameraRig } from '../../src/render/CameraRig
 import { BODY_ROOM, Vision } from '../../src/render/core/Vision';
 import { EdgeMarks, edgeSpots, MARK_REACH } from '../../src/render/effects/EdgeMarks';
 import { KNOCK, Particles } from '../../src/render/effects/Particles';
+import { lookOf } from '../../src/render/maps';
 import { buildCoast } from '../../src/render/maze/coast';
 import { buildLandmarks, landmarkRow } from '../../src/render/maze/landmarks';
 import { generateLevel } from '../../src/sim/maze/generate';
@@ -89,7 +90,7 @@ it('still sees a body whose centre has just left the picture, but not one furthe
 });
 
 it('splits the landmarks so that the ones out of the picture are not drawn', () => {
-  const stretches = buildLandmarks(generateLevel('hard', 5));
+  const stretches = buildLandmarks(generateLevel('hard', 5), lookOf('porto'));
   const side = 31 * 3.2;
   expect(stretches.length).toBeGreaterThan(12);
   for (const stretch of stretches) {
@@ -99,7 +100,7 @@ it('splits the landmarks so that the ones out of the picture are not drawn', () 
 });
 
 it('splits the coast without losing any of it', () => {
-  const stretches = buildCoast(40, 5);
+  const stretches = buildCoast(40, 5, lookOf('porto').zones);
   const triangles = stretches.map((stretch) => stretch.getIndex()!.count / 3);
   expect(triangles.reduce((sum, count) => sum + count, 0)).toBe(1840);
   for (const { boundingSphere } of stretches) expect(boundingSphere!.radius).toBeLessThan(40);

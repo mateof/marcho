@@ -168,7 +168,7 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
   const buildBackdrop = async (): Promise<void> => {
     const seats = (['maruxa', 'suso', 'pura', 'anxo'] as const).map((character) => ({ character, skill: 'normal' as const }));
     const seed = Math.floor(Math.random() * 2 ** 31);
-    const next = await assemble({ difficulty: 'easy', seed, round: 0, seats }, SHOWCASE_RADIUS, () => {});
+    const next = await assemble({ map: 'porto', difficulty: 'easy', seed, round: 0, seats }, SHOWCASE_RADIUS, () => {});
     next.run.skipOverview();
     for (let ticks = 0; ticks < LEAD_IN_SECONDS * TICK_RATE; ticks++) next.run.advance(1 / TICK_RATE);
     present(next, 'backdrop');

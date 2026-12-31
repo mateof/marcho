@@ -7,7 +7,8 @@ import type { Helpers } from '../actors/Helpers';
 import type { Place as Spot } from '../actors/Players';
 import type { Vision } from '../core/Vision';
 import { isOnTheRoad, poseOfHazard } from '../hazards/clock';
-import { quarterOfCell } from '../maze/quarters';
+import { lookOf as lookOfMap } from '../maps';
+import { zoneOfCell } from '../maze/zones';
 import { lookOfHazard } from '../roles';
 import { Bubbles, type SayOptions, type Speech } from './Bubbles';
 
@@ -136,7 +137,7 @@ export class Chatter {
       if (!this.isInSight(mover)) continue;
       const pass = this.passes.get(hazard);
       if (!pass) {
-        const place = quarterOfCell(this.level, track[track.length - 1]);
+        const { place } = lookOfMap(this.level.map).zones[zoneOfCell(this.level, track[track.length - 1])];
         if (this.sayAsHazard('vanTo', hazard, { place, lasts: ROUTE_LASTS, isSmallTalk: true })) this.passes.set(hazard, { since: this.seconds, hasSoldFish: false });
       } else if (!pass.hasSoldFish && this.seconds > pass.since + FISH_AFTER) {
         pass.hasSoldFish = this.sayAsHazard('freshFish', hazard, { isSmallTalk: true });

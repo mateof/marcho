@@ -10,8 +10,8 @@ import { Owned } from './core/Owned';
 import { PALETTE } from './core/palette';
 import { ShapeBuilder } from './core/ShapeBuilder';
 import { createToyMaterial } from './core/toyMaterial';
-import { cow, haystack, horreo, oak } from './maze/landmarks/corredoira';
-import { bunting } from './maze/landmarks/praza';
+import { cow, haystack, horreo, oak } from './maps/porto/landmarks/corredoira';
+import { bunting } from './maps/porto/landmarks/praza';
 
 const FIELD = 28;
 const TALL = 2.35;

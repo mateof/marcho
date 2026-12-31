@@ -7,12 +7,19 @@ import { CAMERA_TILT, CameraRig } from '../../src/render/CameraRig';
 import { Vision } from '../../src/render/core/Vision';
 import { Bubbles } from '../../src/render/effects/Bubbles';
 import { Chatter } from '../../src/render/effects/Chatter';
+import { lookOf } from '../../src/render/maps';
+import { zoneOfCell } from '../../src/render/maze/zones';
 import { HAZARD_VARIANTS } from '../../src/sim/hazards';
 import { createMatch } from '../../src/sim/match';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { centreX, centreZ } from '../../src/sim/space';
 import type { Hazard, Level, MatchState } from '../../src/sim/types';
 import { stubCanvas } from '../support/blankCanvas';
+
+vi.mock('../../src/render/maps', async (original) => {
+  const { TRIALS, withTrialLooks } = await import('../support/trialMaps');
+  return withTrialLooks(await original<typeof import('../../src/render/maps')>(), TRIALS);
+});
 
 beforeEach(stubCanvas);
 afterEach(() => vi.unstubAllGlobals());
@@ -28,9 +35,9 @@ interface Street {
   wait: (seconds: number) => void;
 }
 
-function street(hazards: Partial<Hazard>[], own: RoleId = 'maruxa', helpers: Level['helpers'] = []): Street {
+function street(hazards: Partial<Hazard>[], own: RoleId = 'maruxa', helpers: Level['helpers'] = [], map: Level['map'] = 'porto'): Street {
   const { cell } = base.hazards[0];
-  const level: Level = { ...base, helpers, hazards: hazards.map((hazard) => ({ ...base.hazards[0], track: [], offset: 0, ...hazard })) };
+  const level: Level = { ...base, map, helpers, hazards: hazards.map((hazard) => ({ ...base.hazards[0], track: [], offset: 0, ...hazard })) };
   const state = createMatch(level, { players: 2, round: 0 });
   Object.assign(state, { tick: 1 });
   const at = { x: centreX(level.size, cell), z: centreZ(level.size, cell) };
@@ -104,9 +111,9 @@ describe('Chatter', () => {
     expect(scene.said).toEqual([[line, undefined]]);
   });
 
-  it('tells where Chelo is going when she comes, and then sells her fish', () => {
+  it.each(['porto', 'redes'] as const)('tells where in %s Chelo is going when she comes, and then sells her fish', (map) => {
     const track = base.exits[0].path.slice(0, 5);
-    const scene = street([{ kind: 'chelo', variant: 'van', track }]);
+    const scene = street([{ kind: 'chelo', variant: 'van', track }], 'maruxa', [], map);
     const { x, z } = scene.state.players[0];
     const van = { hazard: 0, x, z, facingX: 1, facingZ: 0 };
     scene.state.tick = 400;
@@ -115,7 +122,7 @@ describe('Chatter', () => {
     expect(scene.said).toEqual([]);
     scene.state.movers = [{ ...van, isActive: true }];
     scene.wait(1);
-    expect(scene.said).toEqual([['vanTo', expect.stringMatching(/corredoira|praia|peirao|praza/)]]);
+    expect(scene.said).toEqual([['vanTo', lookOf(map).zones[zoneOfCell(base, track[4])].place]]);
     scene.wait(5);
     expect(lines(scene)).toEqual(['vanTo', 'freshFish']);
   });

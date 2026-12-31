@@ -5,6 +5,10 @@ export type Difficulty = 'easy' | 'normal' | 'hard';
 
 export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'normal', 'hard'];
 
+export const MAP_IDS = ['porto', 'coruna', 'vigo', 'castros', 'corme', 'redes', 'santiago'] as const;
+
+export type MapId = (typeof MAP_IDS)[number];
+
 export type HazardKind =
   | 'centola'
   | 'polbo'
@@ -68,6 +72,7 @@ export interface Territory {
 }
 
 export interface Level {
+  map: MapId;
   version: number;
   seed: number;
   attempt: number;

@@ -1,4 +1,4 @@
-import type { ShapeBuilder } from '../../core/ShapeBuilder';
+import type { ShapeBuilder } from '../../../core/ShapeBuilder';
 
 export function lighthouse(shape: ShapeBuilder, x: number, z: number): void {
   shape.cylinder(1.45, 1.6, 0.5, 12, 0xb6c4cc, { at: [x, 0.25, z] });

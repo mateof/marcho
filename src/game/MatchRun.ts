@@ -38,8 +38,8 @@ function gullOnTheWay(from: Gull, to: Gull, share: number): Gull {
   return { ...(isAppearing ? to : onTheWay(from, to, share)), ticksLeft: to.ticksLeft + 1 - share };
 }
 
-export function levelFor({ difficulty, seed, round }: MatchSetup): Level {
-  return generateLevel(difficulty, seed, round);
+export function levelFor({ map, difficulty, seed, round }: MatchSetup): Level {
+  return generateLevel(difficulty, seed, round, map);
 }
 
 export class MatchRun {

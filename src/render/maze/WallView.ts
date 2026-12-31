@@ -1,11 +1,9 @@
 import { BoxGeometry, type BufferGeometry, type Camera, Frustum, Group, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, MeshBasicMaterial, MeshDepthMaterial, Quaternion, Sphere, Vector3 } from 'three';
 import { Owned } from '../core/Owned';
 import { createToyMaterial, LOWEST_SHARE } from '../core/toyMaterial';
+import type { WallShapes, ZoneLooks } from '../maps';
 import { type Standing, WallLowering } from './WallLowering';
-import type { Quarter } from './quarters';
 import { WALL, type WallPiece } from './wallLayout';
-import { DISTANT_SHAPES } from './walls/distant';
-import { WALL_SHAPES, type WallShapes } from './walls/index';
 
 const UP = new Vector3(0, 1, 0);
 
@@ -15,8 +13,8 @@ const SHADOW_REACH = WALL.height * 1.2;
 
 export function batchWalls(pieces: readonly WallPiece[]): number[][] {
   const batches = new Map<string, number[]>();
-  pieces.forEach(({ quarter, shape, variant }, index) => {
-    const key = [quarter, shape === 'post' ? shape : variant].join(':');
+  pieces.forEach(({ zone, shape, variant }, index) => {
+    const key = [zone, shape === 'post' ? shape : variant].join(':');
     const batch = batches.get(key);
     if (batch) batch.push(index);
     else batches.set(key, [index]);
@@ -133,15 +131,20 @@ export class WallView {
   private readonly laidThrough = new Matrix4();
   private laid = { x: Infinity, z: Infinity, reach: 0 };
 
-  constructor(private readonly pieces: readonly WallPiece[]) {
+  constructor(
+    private readonly pieces: readonly WallPiece[],
+    zones: ZoneLooks,
+  ) {
     this.lowering = new WallLowering(pieces);
     this.shadows = this.owned.keep(new WallShadows(pieces));
     this.group.add(this.shadows.mesh);
     const material = this.owned.keep(createToyMaterial({ dips: true }));
     this.places = pieces.map(({ x, z, along }) => new Matrix4().makeRotationY(along === 'z' ? Math.PI / 2 : 0).setPosition(x, 0, z));
-    const shapeOf = (kinds: Record<Quarter, WallShapes>, { quarter, shape, variant }: WallPiece): BufferGeometry => (shape === 'post' ? kinds[quarter].post() : kinds[quarter].run(variant));
+    const shapeOf = (shapes: WallShapes, { shape, variant }: WallPiece): BufferGeometry => (shape === 'post' ? shapes.post() : shapes.run(variant));
     for (const members of batchWalls(pieces)) {
-      const [near, far] = [WALL_SHAPES, DISTANT_SHAPES].map((kinds) => this.owned.keep(new WallPile(shapeOf(kinds, pieces[members[0]]), material, members.length)));
+      const [first] = members;
+      const { near: detailed, far: simple } = zones[pieces[first].zone].walls;
+      const [near, far] = [detailed, simple].map((shapes) => this.owned.keep(new WallPile(shapeOf(shapes, pieces[first]), material, members.length)));
       this.batches.push({ members, near, far });
       this.group.add(near.mesh, far.mesh);
     }
