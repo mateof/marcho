@@ -375,7 +375,7 @@ export class Shell {
   private playNew(): void {
     const { map, difficulty } = this.settings;
     const place = pickMap(map, this.mazeSeen?.map ?? null);
-    void this.play(planMatch(this.store.profile, place, freshSeed(), this.store.takeRound(difficulty)));
+    void this.play(planMatch(this.store.profile, place, freshSeed(), this.store.takeRound(difficulty, place)));
   }
 
   private playAgain(): void {

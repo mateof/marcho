@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameAudio } from '../../src/audio/GameAudio';
-import { warn } from '../../src/audio/kindSounds';
+import { call, warn } from '../../src/audio/kindSounds';
 import { Soundscape } from '../../src/shell/Soundscape';
 import { HAZARD_VARIANTS } from '../../src/sim/hazards';
 import { createMatch } from '../../src/sim/match';
@@ -102,6 +102,12 @@ describe('Soundscape', () => {
     const [{ from, to = from, length }] = tone.mock.calls[0];
     expect(to).toBeLessThan(from);
     expect(length).toBeCloseTo(landsAfter(level) / TICK_RATE);
+  });
+
+  it.each([['redes', 'evaristo'], ['porto', 'xabaril']] as const)('calls the chaser of %s with the voice of %s', (map, voice) => {
+    vi.mocked(call).mockClear();
+    sound.hear({ type: 'chaserWakes', player: 0 }, { ...base, map, chaser: 'xabaril' });
+    expect(vi.mocked(call).mock.calls.map(([who]) => who)).toEqual([voice]);
   });
 
   it('laughs again in the race that starts with the gull of the last one still coming', () => {
