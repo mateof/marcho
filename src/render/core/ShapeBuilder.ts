@@ -57,6 +57,10 @@ function chamferedBox([width, height, depth]: Triple, chamfer: number): BufferGe
 export class ShapeBuilder {
   private readonly parts: BufferGeometry[] = [];
 
+  get isEmpty(): boolean {
+    return this.parts.length === 0;
+  }
+
   add(source: BufferGeometry, color: number, { at = [0, 0, 0], turn = [0, 0, 0], scale = [1, 1, 1], glow = 0 }: PlaceOptions = {}): this {
     const geometry = source.index ? source.toNonIndexed() : source;
     if (geometry !== source) source.dispose();
@@ -75,6 +79,14 @@ export class ShapeBuilder {
     geometry.setAttribute('glow', new Float32BufferAttribute(new Float32Array(count).fill(glow), 1));
     geometry.deleteAttribute('uv');
     this.parts.push(geometry);
+    return this;
+  }
+
+  placed(at: Triple, turn: number, draw: (part: ShapeBuilder) => void): this {
+    const part = new ShapeBuilder();
+    draw(part);
+    const place = new Matrix4().makeRotationY(turn).setPosition(...at);
+    for (const geometry of part.parts) this.parts.push(geometry.applyMatrix4(place));
     return this;
   }
 

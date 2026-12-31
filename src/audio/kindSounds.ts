@@ -31,6 +31,8 @@ export const KIND_WARNINGS: Readonly<Record<string, Play>> = {
   centola: knocks([1300, 1100, 1350, 1150], 0.06, 0.04),
   polbo: together(voice([[180, 420]], 0, 0.3, 'sine'), sweep(500, 1400, 0.3, 4)),
   necoras: knocks([1700, 1850, 1650, 1900, 1750, 1950], 0.045, 0.03),
+  charcos: voice([[300, 620], [360, 760], [320, 700]], 0.11, 0.08, 'sine'),
+  marea: together(sweep(300, 1100, 0.5, 0.8), knocks([620, 540], 0.16, 0.08, 'triangle')),
   berberechos: knocks([2100, 1500], 0.09, 0.05, 'triangle'),
   percebes: together(voice([[320, 210]], 0, 0.22, 'sine'), sweep(900, 400, 0.25)),
   navallas: voice([[260, 1500]], 0, 0.16, 'triangle'),
@@ -39,6 +41,7 @@ export const KIND_WARNINGS: Readonly<Record<string, Play>> = {
   remedios: together(sweep(2600, 900, 0.4), knocks([330], 0, 0.12, 'triangle')),
   fuco: voice([[330, 460], [440, 390]], 0.17, 0.15),
   moncho: knocks([140, 120, 150, 125], 0.1, 0.09, 'sine'),
+  pintor: together(knocks([140, 120, 150, 125], 0.1, 0.09, 'sine'), knocks([980, 820], 0.14, 0.06, 'triangle')),
   pementos: together(sweep(1200, 4200, 0.5, 2), knocks([2400, 2700, 2500], 0.08, 0.02)),
   lector: voice([[1320, 1320], [1760, 1760]], 0.13, 0.09, 'sine'),
   herminia: voice([[430, 560], [520, 480], [560, 640], [480, 420]], 0.12, 0.11),
@@ -50,6 +53,7 @@ export const KIND_WARNINGS: Readonly<Record<string, Play>> = {
 
 export const CHASER_CALLS: Readonly<Record<string, Play>> = {
   xabaril: together(voice([[120, 80], [150, 85]], 0.2, 0.18), sweep(420, 180, 0.4, 2)),
+  evaristo: together(voice([[1500, 1900], [1700, 1100]], 0.16, 0.12), voice([[230, 260], [250, 200]], 0.2, 0.16)),
   cans: voice([[420, 260], [450, 270], [520, 280]], 0.17, 0.11),
 };
 

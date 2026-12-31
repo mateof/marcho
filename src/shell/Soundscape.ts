@@ -3,6 +3,7 @@ import type { GameAudio } from '../audio/GameAudio';
 import { call, warn } from '../audio/kindSounds';
 import type { Mood } from '../audio/music';
 import { MOVER_HEARD } from '../render/hazards/clock';
+import { shownAs } from '../render/maps';
 import { MATCH, PIPER, TICK_RATE } from '../sim/tuning';
 import type { Level, MatchState, SimEvent } from '../sim/types';
 import { hazardsAround, isHunting, type NearbyHazard } from './neighbourhood';
@@ -41,7 +42,7 @@ export class Soundscape {
       if (event.player === PLAYER) playOwn('finish', audio);
       else playRivalFinish(audio);
     } else if (event.type === 'chaserWakes') {
-      if (event.player === PLAYER) call(level.chaser, audio, 1);
+      if (event.player === PLAYER) call(shownAs(level.map, level.chaser), audio, 1);
     } else if (event.type === 'truceEnds' || ('player' in event && event.player === PLAYER)) playOwn(event.type, audio);
   }
 

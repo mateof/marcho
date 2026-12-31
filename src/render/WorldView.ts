@@ -26,15 +26,18 @@ import { Cloakroom } from './hazards/Cloakroom';
 import { isOnTheRoad, MOVER_HEARD, poseOfHazard } from './hazards/clock';
 import { HazardStage } from './hazards/HazardStage';
 import { journeyAt, shotAt } from './journey';
-import { lookOf, type MapLook, type PlazaLook } from './maps';
+import { lookOf, type MapLook, type PlazaLook, shownAs } from './maps';
 import { buildCoast } from './maze/coast';
 import { type Decal, Decals } from './maze/Decals';
 import { BEACONS_LIT_AT, exitPlace, Exits, UPRIGHT_ROOM } from './maze/Exits';
 import { Floor } from './maze/Floor';
 import { buildLandmarks } from './maze/landmarks';
+import { groundOf } from './maze/ground';
 import { Gulls } from './maze/Gulls';
 import { Sea } from './maze/Sea';
 import { Signpost } from './maze/Signpost';
+import { layTown } from './maze/town';
+import { TownView } from './maze/TownView';
 import type { Standing } from './maze/WallLowering';
 import { layWalls } from './maze/wallLayout';
 import { WallView } from './maze/WallView';
@@ -100,7 +103,7 @@ export class WorldView {
   isReduced = false;
   private readonly owned = new Owned();
   private readonly sun = new DirectionalLight();
-  private readonly walls: WallView;
+  private readonly walls: WallView | TownView;
   private readonly signpost: Signpost;
   private readonly floor: Floor;
   private readonly sea: Sea;
@@ -149,14 +152,15 @@ export class WorldView {
     const cast = this.owned.keep(createCharacterMaterial(atlas));
     const cloakroom = new Cloakroom(cast);
     const walls = layWalls(level);
-    this.walls = new WallView(walls, zones);
+    const groundAt = groundOf(level);
+    this.walls = this.look.town ? new TownView(layTown(level, this.look.town.coats), this.look.town, groundAt) : new WallView(walls, this.look.zones);
     this.signpost = new Signpost(walls, toy);
     this.floor = new Floor(level, zones);
     this.sea = new Sea(half, sea);
     this.gulls = new Gulls(level, toy);
     this.exits = new Exits(level);
     const coast = buildCoast(half, level.seed, zones).map((stretch) => new Mesh(this.owned.keep(stretch), toy));
-    const landmarks = buildLandmarks(level, this.look).map((stretch) => new Mesh(this.owned.keep(stretch), toy));
+    const landmarks = buildLandmarks(level, this.look, groundAt).map((stretch) => new Mesh(this.owned.keep(stretch), toy));
     for (const stretch of coast) stretch.receiveShadow = true;
     for (const stretch of landmarks) stretch.castShadow = true;
     this.decals = new Decals(decalsOf(level, plaza));
@@ -236,7 +240,7 @@ export class WorldView {
       this.gulls.scare(event.exit, this.seconds);
     } else if (event.type === 'chaserDefeated') {
       const at = { x: chaser.x, z: chaser.z };
-      this.pickups.throwFrom(event.player, places[event.player], at, () => this.particles.burst({ ...(this.level.chaser === 'xabaril' ? WOOL : KNOCK), ...at, y: 0.9 }));
+      this.pickups.throwFrom(event.player, places[event.player], at, () => this.particles.burst({ ...(shownAs(this.level.map, this.level.chaser) === 'xabaril' ? WOOL : KNOCK), ...at, y: 0.9 }));
     }
   }
 

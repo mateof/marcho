@@ -50,6 +50,11 @@ describe('the chaser', () => {
           for (const hasTrophy of [true, false]) expect(Object.keys(clipsOf(role))).toContain(clipOfBeast({ mode, isMoving, isLeader, hasTrophy, isDog: role === 'cans' }));
   });
 
+  it('has a clip for don Evaristo in every mood of the charge', () => {
+    for (const mode of MODES.filter((known) => known !== 'biting' && known !== 'defeated'))
+      for (const isMoving of [true, false]) expect(Object.keys(clipsOf('evaristo'))).toContain(clipOfBeast({ mode, isMoving, isLeader: true, hasTrophy: false, isDog: false }));
+  });
+
   it('bites for as long as it holds the trousers and parades the cloth only after having bitten', () => {
     const dog = { isDog: true, isLeader: true, isMoving: true, hasTrophy: false };
     expect(clipOfBeast({ ...dog, mode: 'biting' })).toBe('bite');

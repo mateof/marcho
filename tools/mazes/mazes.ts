@@ -1,7 +1,7 @@
 import { createBot, seatInputs } from '../../src/sim/ai/bots';
 import type { BotMind } from '../../src/sim/ai/mind';
 import { fingerprint } from '../../src/sim/fingerprint';
-import { PLAYABLE_MAPS } from '../../src/sim/maps';
+import { PLAYABLE_MAPS, UPCOMING_MAPS } from '../../src/sim/maps';
 import { createMatch, IDLE_INPUT, phaseOf, skipOverview, stepMatch } from '../../src/sim/match';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { MATCH, TICK_RATE } from '../../src/sim/tuning';
@@ -9,6 +9,7 @@ import { DIFFICULTIES, type Difficulty, type Level, type MapId, type MatchState,
 import { problemsOf } from '../balance/levels';
 import { drawMap, MARKS, RIVAL_COLOURS, ROUTE_COLOURS, STAGE_COLOURS } from './drawMap';
 
+const MAPS = [...PLAYABLE_MAPS, ...UPCOMING_MAPS];
 const SIDE_NAMES = ['east', 'south', 'west', 'north'];
 const MOST_SEARCHED = 2000;
 const SETBACKS: readonly SimEvent['type'][] = ['stun', 'reel', 'shove', 'caught', 'bite'];
@@ -187,7 +188,7 @@ find('legend').replaceChildren(
     return item;
   }),
 );
-mapField.replaceChildren(...PLAYABLE_MAPS.map((id) => new Option(id)));
+mapField.replaceChildren(...MAPS.map((id) => new Option(id)));
 find('controls').addEventListener('submit', (event) => event.preventDefault());
 difficultyField.addEventListener('change', () => openFromFields());
 seedField.addEventListener('change', () => openFromFields());
@@ -206,6 +207,6 @@ addEventListener('resize', show);
 
 const asked = new URLSearchParams(location.search);
 const askedDifficulty = DIFFICULTIES.find((difficulty) => difficulty === asked.get('difficulty')) ?? 'normal';
-const askedMap = PLAYABLE_MAPS.find((id) => id === asked.get('map')) ?? PLAYABLE_MAPS[0];
+const askedMap = MAPS.find((id) => id === asked.get('map')) ?? MAPS[0];
 open(askedDifficulty, Number(asked.get('seed')) || 1, Number(asked.get('round')) || 0, askedMap);
 requestAnimationFrame(frame);

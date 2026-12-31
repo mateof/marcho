@@ -7,9 +7,9 @@ import type { Helpers } from '../actors/Helpers';
 import type { Place as Spot } from '../actors/Players';
 import type { Vision } from '../core/Vision';
 import { isOnTheRoad, poseOfHazard } from '../hazards/clock';
-import { lookOf } from '../maps';
+import { lookOf, shownAs } from '../maps';
 import { zoneOfCell } from '../maze/zones';
-import { lookOfHazard } from '../roles';
+import { lookInMap } from '../roles';
 import { Bubbles, type SayOptions, type Speech } from './Bubbles';
 
 const ADVICE_LASTS = 2.4;
@@ -20,7 +20,7 @@ const IMPATIENT = 0.5;
 const UNTOUCHABLE = 3.6;
 const ARROWS = ['→', '↓', '←', '↑'];
 const TAGS: readonly BubbleId[] = ['onSale', 'price', 'frozen'];
-const WARNINGS: Partial<Record<HazardKind, BubbleId>> = { remedios: 'hotPeel', fuco: 'ropeTight', moncho: 'ladder', herminia: 'hey', percebes: 'scared' };
+const WARNINGS: Partial<Record<RoleId, BubbleId>> = { remedios: 'hotPeel', fuco: 'ropeTight', moncho: 'ladder', pintor: 'ladder', herminia: 'hey', percebes: 'scared' };
 const COLLEAGUES: Partial<Record<RoleId, HazardKind | HelperKind>> = { anxo: 'farruco', carmina: 'balbina', pura: 'chelo', suso: 'fuco' };
 
 type At = { x: number; z: number };
@@ -63,6 +63,9 @@ export class Chatter {
   react(event: SimEvent, moment: Moment): void {
     this.last = moment;
     switch (event.type) {
+      case 'chaserWakes':
+        if (shownAs(this.level.map, this.level.chaser) === 'evaristo') this.sayAsChaser('havana');
+        break;
       case 'shout':
         this.sayAsPlayer('passDog', event.player);
         break;
@@ -111,8 +114,9 @@ export class Chatter {
   }
 
   private warn(state: MatchState): void {
-    this.level.hazards.forEach((hazard, index) => {
-      const id = WARNINGS[hazard.kind];
+    this.level.hazards.forEach((_, index) => {
+      const role = this.roleOf(index);
+      const id = role && WARNINGS[role];
       if (!id || this.seconds < (this.saidAt.get(index) ?? -Infinity) + REPEATS_AFTER || !this.isInSight(this.spotOf(index))) return;
       const { stage, progress } = poseOfHazard(this.level, state, index);
       if (stage !== 'warning' || (id === 'hey' && progress < IMPATIENT)) return;
@@ -198,6 +202,11 @@ export class Chatter {
     return this.isInSight(this.spotOf(hazard)) && this.bubbles.say(id, () => this.spotOf(hazard), { speaker: `hazard ${hazard}`, ...options });
   }
 
+  private sayAsChaser(id: BubbleId): boolean {
+    const spot = (): At => this.last?.state.chaser ?? { x: 0, z: 0 };
+    return this.isInSight(spot()) && this.bubbles.say(id, spot, { speaker: 'chaser' });
+  }
+
   private isInSight({ x, z }: At): boolean {
     return this.vision.sees(x, z);
   }
@@ -213,7 +222,7 @@ export class Chatter {
   }
 
   private roleOf(hazard: number): RoleId | undefined {
-    return lookOfHazard(this.level.hazards[hazard])?.role;
+    return lookInMap(this.level.hazards[hazard], this.level.map)?.role;
   }
 
   dispose(): void {

@@ -5,6 +5,7 @@ import { MAZE } from '../../sim/tuning';
 import type { Level } from '../../sim/types';
 import { ShapeBuilder } from '../core/ShapeBuilder';
 import type { MapLook } from '../maps';
+import type { GroundAt } from './ground';
 import { zoneOnSide } from './zones';
 
 const EXIT_ROOM = 4.6;
@@ -24,7 +25,7 @@ export function landmarkRow(widths: readonly number[], half: number, gate: numbe
   return row;
 }
 
-export function buildLandmarks({ size, seed, exits }: Level, { zones, farewell, buildBoat }: MapLook): BufferGeometry[] {
+export function buildLandmarks({ size, seed, exits }: Level, { zones, farewell, buildBoat }: MapLook, groundAt: GroundAt): BufferGeometry[] {
   const half = (size * MAZE.cell) / 2;
   return SIDES.flatMap((side) => {
     const stretches = new Map<number, ShapeBuilder>();
@@ -39,10 +40,14 @@ export function buildLandmarks({ size, seed, exits }: Level, { zones, farewell, 
       isEastWest ? [STEP_X[side] * (half + out), along] : [along, STEP_Z[side] * (half + out)];
     const exit = exits.find((candidate) => candidate.side === side);
     const gate = exit ? (isEastWest ? centreZ(size, exit.cell) : centreX(size, exit.cell)) : Infinity;
-    if (exit) farewell(shapeAt(gate), (across, out) => at(gate + across, out), isEastWest);
-    const { landmarks } = zones[zoneOnSide(seed, side)];
+    const zone = zoneOnSide(seed, side);
+    if (exit) farewell(shapeAt(gate), (across, out) => at(gate + across, out), isEastWest, zone);
+    const { landmarks } = zones[zone];
     const widths = landmarks.map(({ width }) => (isEastWest ? 4.6 : width));
-    for (const { index, along } of landmarkRow(widths, half, gate)) landmarks[index].build(shapeAt(along), ...at(along, landmarks[index].out));
+    for (const { index, along } of landmarkRow(widths, half, gate)) {
+      const [x, z] = at(along, landmarks[index].out);
+      shapeAt(along).placed([0, groundAt(x, z), 0], 0, (shape) => landmarks[index].build(shape, x, z));
+    }
     [-0.62, -0.2, 0.28, 0.7].forEach((share, index) => {
       const [x, z] = at(share * half, 17 + ((index * 7) % 4) * 3.4);
       buildBoat(shapeAt(share * half), x, z, index, side);

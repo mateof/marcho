@@ -6,7 +6,7 @@ import { fill, formatClock, formatTime } from '../../src/i18n/format';
 import { LANGUAGES, preferredLanguage } from '../../src/i18n/languages';
 import { mapText } from '../../src/i18n/maps';
 import { MESSAGES } from '../../src/i18n/messages';
-import { NEIGHBOUR_IDS, neighbourName, neighbourText } from '../../src/i18n/neighbours';
+import { calloutOf, GUISE_IDS, NEIGHBOUR_IDS, neighbourName, neighbourText } from '../../src/i18n/neighbours';
 import { personText, pieceName } from '../../src/i18n/people';
 import { glyphFor } from '../../src/lettering/glyphs';
 import { MAP_IDS } from '../../src/sim/types';
@@ -134,5 +134,15 @@ describe('formats', () => {
 
   it('fill the gaps they know', () => {
     expect(fill('{name}: {seconds} s', { name: 'Suso', seconds: 20 })).toBe('Suso: 20 s');
+  });
+
+  it('names and warns about the neighbours that only some map dresses up, in every language', () => {
+    for (const language of LANGUAGES) for (const id of GUISE_IDS) {
+      const { name, hint, hit } = calloutOf(id, language)!;
+      expect(name && hint && hit, `${id} ${language}`).toBeTruthy();
+      expect(hint.length, hint).toBeLessThanOrEqual(34);
+    }
+    expect(calloutOf('polbo', 'gl')).toBe(neighbourText('polbo', 'gl'));
+    expect(calloutOf('toString', 'gl')).toBeNull();
   });
 });

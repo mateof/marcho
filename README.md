@@ -55,9 +55,9 @@ npm run balance
 | `src/sim/hazards` | Hazards: one file per mechanic in `mechanics/` |
 | `src/sim/ai` | Rivals. They decide from what they see and remember, never from the level. After two minutes they recall the map that everybody saw in the overview |
 | `src/render` | The world in 3D. It reads the race and never writes to it |
-| `src/render/maze` | Walls, floors, coast, landmarks and exits, by zone, for any map |
-| `src/render/maps` | The look of each map: its four zones, light, sea, square, farewell, postcard and miniature |
-| `src/render/hazards` | Models of the hazards by `kind`, in `../roles.ts`; if a kind has no model, the one of its mechanic |
+| `src/render/maze` | Walls or houses, floors, coast, landmarks and exits, by zone, for any map |
+| `src/render/maps` | The look of each map: its four zones, light, sea, square, farewell, postcard and miniature, its houses if it is a town and who takes the place of whom |
+| `src/render/hazards` | Models of the hazards by `kind`, in `../roles.ts`; if a kind has no model, the one of its mechanic, and if the map has a `guise` for it, that one |
 | `src/game` | `createGameView(canvas)`: the contract with the screens, the steps of the race and the menu scenes |
 | `src/shell` | The way through the screens, the match to prepare and what is said about it |
 | `src/ui` | Screens, race display and touch controls, in plain DOM and CSS |
@@ -71,6 +71,14 @@ npm run balance
 ### Changing the view
 
 `src/main.ts` creates the view in one line. `createGameView` draws the world in 3D and `tools/shell/flatView.ts` is a flat view with the real race, only to try the menus; any other needs to keep `GameView`. The screens tell the view with `setFreeArea` which part they leave free for the backdrop, the overview and the race, and with `setCovered` what the race display and the touch controls cover, so that the marks at the edge of the screen keep clear. During a race every screen shows the same amount of ground, whatever its shape. A neighbour, an event or a garment without its own text or sound does not break anything: it goes unnamed or silent.
+
+### Maps that are on their way
+
+`UPCOMING_MAPS`, in `src/sim/maps/index.ts`, lists the maps that already have rules and a look but cannot be chosen in the game. The tools open them: `/tools/world/?map=redes&play`, `/tools/mazes/?map=redes`, `/tools/postcard/?map=redes&seed=9&out=3` and `npm run balance 300 redes`. Taking a map out of the list publishes it.
+
+A map with a `town` in its look has houses instead of walls. `layTown` turns the walls and the solid cells of the maze into buildings, always from the seed, and `TownView` draws the nearest ones in detail for as long as the triangles last. `groundOf(level)`, in `src/render/maze/ground.ts`, is the only place that says how high the ground is for the houses and the landmarks.
+
+The `guises` of a look change how a neighbour looks, is called and sounds in that map, and never how it behaves: in Redes the tide takes the place of the barnacles, wet paint of the cockles, Moncho paints and don Evaristo chases instead of the boar. Their texts are in `GUISE_TEXTS`, in `src/i18n/neighbours.ts`.
 
 ### Contract for the drawing
 
@@ -94,7 +102,7 @@ Call `stepMatch` 60 times per second (`TICK_RATE`). The drawing reads `level` an
 
 **Exits.** `level.exits` has the four: `kind` (`long`, `middle` or `short`), `knots` (1 to 3, the danger to show on the map), `path` from the centre and the indexes of its `hazards`.
 
-**Who is there.** `round` counts the races played in a row, from 0, and chooses with the difficulty the eight neighbours of the maze: `level.cast`. Any three rounds in a row bring all nineteen; on easy, from the third on, because the first two have no peliqueiro. The tables are in the rules of each map, in `src/sim/maps`.
+**Who is there.** `round` counts the races played in a row, from 0, and chooses with the difficulty the eight neighbours of the maze: `level.cast`. In Porto Marchar any three rounds in a row bring all nineteen; on easy, from the third on, because the first two have no peliqueiro. The tables are in the rules of each map, in `src/sim/maps`.
 
 **Input.** `x` and `z` go from -127 to 127. `jump` and `act` are the state of the button; the simulation finds the press.
 

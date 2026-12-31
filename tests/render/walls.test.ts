@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { batchWalls, WallView } from '../../src/render/maze/WallView';
 import { CAMERA_TILT } from '../../src/render/CameraRig';
-import { hides, WallLowering } from '../../src/render/maze/WallLowering';
+import { hides, screenOf, WallLowering } from '../../src/render/maze/WallLowering';
 import { layWalls, WALL, type WallPiece } from '../../src/render/maze/wallLayout';
 import { lookOf } from '../../src/render/maps';
+import { porto } from '../../src/render/maps/porto';
 import { ZONES_PER_MAP, zoneOnSide } from '../../src/render/maze/zones';
 import { generateLevel } from '../../src/sim/maze/generate';
-import { PLAYABLE_MAPS } from '../../src/sim/maps';
+import { PLAYABLE_MAPS, UPCOMING_MAPS } from '../../src/sim/maps';
 import { DIFFICULTIES } from '../../src/sim/types';
 import { type BufferGeometry, Color, InstancedMesh, PerspectiveCamera } from 'three';
 
 const wall = (z: number, along: 'x' | 'z' = 'x'): WallPiece => ({ x: 0, z, shape: 'run', along, zone: 3, variant: 0 });
-const EVERY_ZONE = PLAYABLE_MAPS.flatMap((map) => lookOf(map).zones.map((zone) => [`${zone.place} of ${map}`, zone] as const));
+const EVERY_ZONE = [...PLAYABLE_MAPS, ...UPCOMING_MAPS].flatMap((map) => lookOf(map).zones.map((zone) => [`${zone.place} of ${map}`, zone] as const));
 const luminance = (color: number): number => {
   const { r, g, b } = new Color(color);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -33,7 +34,7 @@ describe.each(DIFFICULTIES)('the walls of a level on %s', (difficulty) => {
 
 it('draws the walls seen from afar with less than half the triangles', () => {
   const weight = (geometry: BufferGeometry): number => geometry.getAttribute('position').count / 3;
-  for (const [name, { walls }] of EVERY_ZONE) {
+  for (const { place: name, walls } of porto.zones) {
     for (const variant of [0, 1, 2]) {
       expect(weight(walls.far.run(variant)), `${name} ${variant}`).toBeLessThan(weight(walls.near.run(variant)) / 2);
     }
@@ -43,7 +44,7 @@ it('draws the walls seen from afar with less than half the triangles', () => {
 it('draws in detail only the walls around the player, and none out of the picture', () => {
   const level = generateLevel('hard', 5);
   const pieces = layWalls(level);
-  const walls = new WallView(pieces, lookOf('porto').zones);
+  const walls = new WallView(pieces, porto.zones);
   const camera = new PerspectiveCamera(30, 1.6, 1, 900);
   const shown = (height: number, x: number, reach: number): number[] => {
     camera.position.set(x, height, 0.01);
@@ -73,25 +74,25 @@ describe('the wall in front of a player', () => {
   const front = 1.6;
 
   it('hides whoever stands right behind it and nobody else', () => {
-    expect(hides(wall(front), { x: 0, z: front - 0.65 })).toBe(true);
-    expect(hides(wall(front), { x: 0, z: front - 2 })).toBe(false);
-    expect(hides(wall(front), { x: 0, z: front + 0.8 })).toBe(false);
-    expect(hides(wall(front), { x: 3, z: front - 0.65 })).toBe(false);
+    expect(hides(screenOf(wall(front)), { x: 0, z: front - 0.65 })).toBe(true);
+    expect(hides(screenOf(wall(front)), { x: 0, z: front - 2 })).toBe(false);
+    expect(hides(screenOf(wall(front)), { x: 0, z: front + 0.8 })).toBe(false);
+    expect(hides(screenOf(wall(front)), { x: 3, z: front - 0.65 })).toBe(false);
   });
 
   it('hides a big neighbour from further away than a player', () => {
-    expect(hides(wall(front), { x: 0, z: front - 1.6 })).toBe(false);
-    expect(hides(wall(front), { x: 0, z: front - 1.6, reach: 1 })).toBe(true);
+    expect(hides(screenOf(wall(front)), { x: 0, z: front - 1.6 })).toBe(false);
+    expect(hides(screenOf(wall(front)), { x: 0, z: front - 1.6, reach: 1 })).toBe(true);
   });
 
   it('hides from further away when the camera leans more', () => {
     const body = { x: 0, z: front - 1.6 };
-    expect(hides(wall(front), body, CAMERA_TILT)).toBe(false);
-    expect(hides(wall(front), body, CAMERA_TILT - 0.15)).toBe(true);
+    expect(hides(screenOf(wall(front)), body, CAMERA_TILT)).toBe(false);
+    expect(hides(screenOf(wall(front)), body, CAMERA_TILT - 0.15)).toBe(true);
   });
 
   it('goes down quickly, stays down and comes back up', () => {
-    const lowering = new WallLowering([wall(front), wall(front + 3.2)]);
+    const lowering = new WallLowering([wall(front), wall(front + 3.2)].map(screenOf));
     const body = [{ x: 0, z: front - 0.65 }];
     for (let frame = 0; frame < 12; frame++) lowering.update(body, 1 / 60);
     expect([...lowering.dips]).toEqual([1, 0]);

@@ -1,4 +1,5 @@
 import type { MapLook } from '../../src/render/maps';
+import { porto } from '../../src/render/maps/porto';
 import type { MapRules } from '../../src/sim/maps';
 import type { MazeRules } from '../../src/sim/maze/rules';
 import { MAP_IDS, type MapId } from '../../src/sim/types';
@@ -16,11 +17,11 @@ export const TRIALS: readonly MapId[] = MAP_IDS.filter((id) => id !== 'porto');
 
 const TRIAL_WALLS = [0x2f6f8f, 0x8a3f5c, 0x56684a, 0x7a4b2a, 0x3f4f9a, 0x5b4460];
 
-function trialLook(real: MapLook, map: MapId): MapLook {
+function trialLook(map: MapId): MapLook {
   const order = MAP_IDS.indexOf(map);
-  const [first, ...others] = real.zones;
+  const [first, ...others] = porto.zones;
   return {
-    ...real,
+    ...porto,
     miniature: `<path d="M8 56V28l24-18 24 18v28z" fill="hsl(${order * 51} 70% 60%)"/>`,
     postcard: `trial-${map}.webp`,
     zones: [{ ...first, tones: { ...first.tones, wall: TRIAL_WALLS[order - 1] } }, ...others],
@@ -49,5 +50,5 @@ export function withTrialMazes<Real extends RulesModule>(real: Real, mazes: Part
 }
 
 export function withTrialLooks<Real extends LooksModule>(real: Real, trials: readonly MapId[]): Real {
-  return { ...real, lookOf: (map: MapId) => (trials.includes(map) ? trialLook(real.lookOf('porto'), map) : real.lookOf(map)) };
+  return { ...real, lookOf: (map: MapId) => (trials.includes(map) ? trialLook(map) : real.lookOf(map)) };
 }

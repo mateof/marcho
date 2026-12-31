@@ -45,7 +45,7 @@ const boxOf = ({ points, triangles }: PosedPiece): Box3 => {
 };
 
 const momentsOf = (id: RoleId): { clip: string; share: number }[] => Object.keys(roleOf(id).clips).flatMap((clip) => INSTANTS.map((share) => ({ clip, share })));
-const NEIGHBOURS_WITH_ARMS = ROLE_IDS.filter((id) => roleOf(id).bones === NEIGHBOUR_BONES);
+const NEIGHBOURS_WITH_ARMS = ROLE_IDS.filter((id) => roleOf(id).bones === NEIGHBOUR_BONES || id === 'evaristo');
 const NEW_ARRIVALS = ROLE_IDS.filter((id) => ['neighbour', 'beast', 'creature', 'flock'].includes(roleOf(id).family) && !['herminia', 'quico', 'polbo'].includes(id));
 
 describe('village folk', () => {
@@ -106,9 +106,9 @@ describe('village folk', () => {
     expect(box.min.y).toBeGreaterThan(0.2);
   });
 
-  it('carries the ladder low enough to jump and high enough to notice', () => {
+  it.each(['moncho', 'pintor'] as const)('%s carries the ladder low enough to jump and high enough to notice', (id) => {
     const ladder = (clip: string): Box3 => {
-      const body = at('moncho', clip, 0);
+      const body = at(id, clip, 0);
       return boxOf({ ...body, triangles: body.triangles.filter((corners) => corners.every((index) => Math.abs(body.points[index].z) > 0.5)) });
     };
     expect(ladder('turnLow').max.y).toBeLessThan(JUMP * 0.75);
@@ -130,14 +130,14 @@ describe('village folk', () => {
     expect(folkTrinketsAt('xabaril', 'unravel', 0.8).filter(({ kind }) => kind === 'skein').length).toBeGreaterThan(4);
   });
 
-  it.each([['cans', 'shout'], ['faisca', 'shout'], ['roque', 'shout'], ['chelo', 'shout'], ['necoras', 'shout'], ['polbo', 'puff']] as const)('%s warns with a mark that can be seen without sound and is gone while idle', (id, kind) => {
+  it.each([['cans', 'shout'], ['faisca', 'shout'], ['roque', 'shout'], ['chelo', 'shout'], ['evaristo', 'shout'], ['necoras', 'shout'], ['polbo', 'puff']] as const)('%s warns with a mark that can be seen without sound and is gone while idle', (id, kind) => {
     const { warning } = roleOf(id).clips;
     const marked = INSTANTS.filter((share) => folkTrinketsAt(id, 'warning', share * warning.seconds).some((trinket) => trinket.kind === kind && trinket.size > 0.05));
     expect(marked.length).toBeGreaterThanOrEqual(INSTANTS.length / 2);
     expect(folkTrinketsAt(id, 'idle', 0.4)).toEqual([]);
   });
 
-  it.each(['peliqueiro', 'chelo', 'necoras', 'onda', 'xabaril', 'cans', 'faisca', 'roque'] as const)('%s turns around its own middle because the maze moves it', (id) => {
+  it.each(['peliqueiro', 'chelo', 'necoras', 'onda', 'xabaril', 'evaristo', 'cans', 'faisca', 'roque'] as const)('%s turns around its own middle because the maze moves it', (id) => {
     const { min, max } = boxOf(at(id, 'idle', 0));
     expect(Math.abs(min.x + max.x) / 2).toBeLessThan(0.2);
     expect(Math.abs(min.z + max.z) / 2).toBeLessThan(0.25);
@@ -172,6 +172,38 @@ describe('village folk', () => {
     expect(height('percebes', 'hide')).toBeLessThan(height('percebes', 'idle') * 0.4);
     expect(height('navallas', 'idle')).toBeLessThan(0.05);
     expect(height('navallas', 'out')).toBeGreaterThan(0.7);
+  });
+});
+
+describe('neighbours of Redes', () => {
+  const topOf = (id: RoleId, clip: string, share: number): number => boxOf(at(id, clip, share)).max.y;
+  const spread = (id: RoleId, clip: string, share: number): number => {
+    const { min, max } = boxOf(at(id, clip, share));
+    return max.z - min.z;
+  };
+
+  it('floods the ground and pours down the wall before the tide comes', () => {
+    expect(spread('marea', 'warning', 0.9)).toBeGreaterThan(spread('marea', 'idle', 0) * 1.4);
+    expect(topOf('marea', 'warning', 0.9)).toBeGreaterThan(topOf('marea', 'idle', 0) * 1.4);
+  });
+
+  it('swells the bubbles of the wet paint before they burst', () => {
+    expect(topOf('charcos', 'warning', 0.9)).toBeGreaterThan(topOf('charcos', 'idle', 0) * 2);
+    expect(topOf('charcos', 'burst', 0.5)).toBeGreaterThan(topOf('charcos', 'warning', 0.9) * 2);
+  });
+
+  it('lets don Evaristo enjoy the bun instead of falling apart like the boar', () => {
+    const { clips } = roleOf('evaristo');
+    expect(Object.keys(clips)).toEqual(expect.arrayContaining(['idle', 'warning', 'run', 'giveUp', 'eat']));
+    expect(Object.keys(clips)).not.toContain('unravel');
+    expect(clips.eat.at(0.5).faces.prop).toBe(1);
+    expect(clips.run.at(0.2).faces.prop).toBe(0);
+  });
+
+  it('opens the suitcase of don Evaristo while he warns', () => {
+    const opening = (share: number): number => poseAt(roleOf('evaristo').clips.warning, share * roleOf('evaristo').clips.warning.seconds).bones.lid.angleTo(poseAt(roleOf('evaristo').clips.idle, 0).bones.lid);
+    expect(opening(0)).toBeCloseTo(0);
+    expect(opening(0.9)).toBeGreaterThan(1.5);
   });
 });
 

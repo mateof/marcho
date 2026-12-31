@@ -442,6 +442,32 @@ const en: Record<NeighbourId, NeighbourText> = {
 
 const NEIGHBOUR_TEXTS: Record<Language, Record<NeighbourId, NeighbourText>> = { gl, es, en };
 
+export const GUISE_IDS = ['marea', 'charcos', 'pintor', 'evaristo'] as const;
+
+type GuiseId = (typeof GUISE_IDS)[number];
+type Callout = Pick<NeighbourText, 'name' | 'hint' | 'hit'>;
+
+const GUISE_TEXTS: Record<Language, Record<GuiseId, Callout>> = {
+  gl: {
+    marea: { name: 'A marea', hint: 'Sobe a auga, aparta!', hit: 'Levoute a marea!' },
+    charcos: { name: 'A pintura fresca', hint: 'Salta sen parar!', hit: 'Quedaches pegado na pintura!' },
+    pintor: { name: 'O pintor', hint: 'Ollo á escada!', hit: 'Moncho, home, a escada!' },
+    evaristo: { name: 'Don Evaristo', hint: 'Que che conta a vida!', hit: 'Contouche a vida enteira!' },
+  },
+  es: {
+    marea: { name: 'La marea', hint: '¡Sube el agua, aparta!', hit: '¡Te llevó la marea!' },
+    charcos: { name: 'La pintura fresca', hint: '¡Salta sin parar!', hit: '¡Te quedaste pegado en la pintura!' },
+    pintor: { name: 'El pintor', hint: '¡Ojo con la escalera!', hit: '¡Moncho, hombre, la escalera!' },
+    evaristo: { name: 'Don Evaristo', hint: '¡Que te cuenta su vida!', hit: '¡Te contó la vida entera!' },
+  },
+  en: {
+    marea: { name: 'The tide', hint: "Water's rising, step aside!", hit: 'The tide took you!' },
+    charcos: { name: 'Wet paint', hint: 'Keep hopping!', hit: 'Stuck in the paint!' },
+    pintor: { name: 'The painter', hint: 'Mind the ladder!', hit: 'Moncho, the ladder!' },
+    evaristo: { name: 'Don Evaristo', hint: "He'll tell you his life story!", hit: 'He told you his whole life!' },
+  },
+};
+
 const AVELINO: Record<Language, string> = {
   gl: 'O señor Avelino',
   es: 'El señor Avelino',
@@ -450,6 +476,10 @@ const AVELINO: Record<Language, string> = {
 
 export function neighbourText(id: string, language: Language): NeighbourText | null {
   return Object.hasOwn(NEIGHBOUR_TEXTS[language], id) ? NEIGHBOUR_TEXTS[language][id as NeighbourId] : null;
+}
+
+export function calloutOf(id: string, language: Language): Callout | null {
+  return Object.hasOwn(GUISE_TEXTS[language], id) ? GUISE_TEXTS[language][id as GuiseId] : neighbourText(id, language);
 }
 
 export function neighbourName(id: string, language: Language, look = 0): string {

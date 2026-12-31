@@ -4,7 +4,7 @@ import { centreX, centreZ } from '../../sim/space';
 import type { Level, MatchState, Mover, SimEvent } from '../../sim/types';
 import { BODY_ROOM, type Vision } from '../core/Vision';
 import type { Standing } from '../maze/WallLowering';
-import { lookOfHazard } from '../roles';
+import { lookInMap, lookOfHazard } from '../roles';
 import { isOnTheRoad, poseOfHazard } from './clock';
 import { DangerMats, threatOf } from './DangerMats';
 import { createHazardModel, type HazardModel, type ModelKit, throwOf } from './models';
@@ -34,7 +34,7 @@ export class HazardStage {
   *build(): Generator<number, void> {
     const { hazards, size } = this.level;
     for (const [index, hazard] of hazards.entries()) {
-      const model = createHazardModel(hazard, this.kit);
+      const model = createHazardModel(hazard, this.kit, lookInMap(hazard, this.level.map));
       model.group.position.set(centreX(size, hazard.cell), 0, centreZ(size, hazard.cell));
       model.group.visible = false;
       this.models.push(model);

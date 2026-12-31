@@ -26,6 +26,7 @@ const gl = {
   frozen: 'Conxelado',
   price: '2,95 €',
   noTouching: 'Ao peliqueiro non se lle toca.',
+  havana: 'Cando eu estaba na Habana…',
 };
 
 export type BubbleId = keyof typeof gl;
@@ -55,6 +56,7 @@ const es: Record<BubbleId, string> = {
   frozen: 'Congelado',
   price: gl.price,
   noTouching: 'Al peliqueiro no se le toca.',
+  havana: 'Cuando yo estaba en La Habana…',
 };
 
 const en: Record<BubbleId, string> = {
@@ -82,16 +84,17 @@ const en: Record<BubbleId, string> = {
   frozen: 'Frozen',
   price: gl.price,
   noTouching: 'Nobody touches the peliqueiro.',
+  havana: 'Back when I was in Havana…',
 };
 
-export type Place = 'corredoira' | 'praia' | 'peirao' | 'praza';
+export type Place = 'corredoira' | 'praia' | 'peirao' | 'praza' | 'cores' | 'beiramar' | 'hortas';
 
 export const BUBBLES: Record<Language, Record<BubbleId, string>> = { gl, es, en };
 
 export const PLACES: Record<Language, Record<Place, string>> = {
-  gl: { corredoira: 'a Corredoira', praia: 'a Praia', peirao: 'o Peirao', praza: 'a Praza' },
-  es: { corredoira: 'la Corredoira', praia: 'la Playa', peirao: 'el Muelle', praza: 'la Plaza' },
-  en: { corredoira: 'the Lane', praia: 'the Beach', peirao: 'the Pier', praza: 'the Square' },
+  gl: { corredoira: 'a Corredoira', praia: 'a Praia', peirao: 'o Peirao', praza: 'a Praza', cores: 'as Cores', beiramar: 'a Beiramar', hortas: 'as Hortas' },
+  es: { corredoira: 'la Corredoira', praia: 'la Playa', peirao: 'el Muelle', praza: 'la Plaza', cores: 'los Colores', beiramar: 'la Orilla', hortas: 'las Huertas' },
+  en: { corredoira: 'the Lane', praia: 'the Beach', peirao: 'the Pier', praza: 'the Square', cores: 'the Colours', beiramar: 'the Waterside', hortas: 'the Gardens' },
 };
 
 export function speechOf(id: BubbleId, place: Place | undefined, language: Language): string {
