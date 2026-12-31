@@ -9,6 +9,8 @@ const INSIDE = 0.12;
 const NAPE = 0.03;
 const WHITE = 0xfffaf0;
 const LINE = 0x2a1830;
+const EYE_CUTS = 2;
+const LID_RAISE = 0.016;
 
 export interface FaceSpec {
   skin: number;
@@ -43,7 +45,8 @@ export function onHead(across: number, up: number, lift: number, face?: Pick<Fac
   return direction.multiplyScalar(radius).add(new Vector3(HEAD.x, HEAD.y, HEAD.z));
 }
 
-type Glance = readonly [across: number, up: number, scale: number, sink?: number];
+type Lift = (across: number, up: number) => number;
+type Glance = readonly [across: number, up: number, scale: number, sink?: Lift];
 type Flat = (u: number, v: number) => readonly [across: number, up: number, lift: number];
 
 export class FaceSculptor {
@@ -74,17 +77,17 @@ export class FaceSculptor {
     moves: Record<string, Glance> = {},
     hide: readonly string[] = [],
   ): void {
-    const shape = (shift: readonly [number, number], scale: number, sink = 0): Surface =>
+    const shape = (shift: readonly [number, number], scale: number, sink: Lift = () => 0): Surface =>
       this.bent((u, v) => {
         const turn = u * Math.PI * 2;
         const across = center[0] + shift[0] + Math.cos(turn) * size[0] * v * scale;
         const up = center[1] + shift[1] + Math.sin(turn) * size[1] * v * scale;
-        return [across, up, lift(across, up) - sink];
+        return [across, up, lift(across, up) - sink(across, up)];
       });
     const morphs: Record<string, Surface> = {};
     for (const [name, [x, y, scale, sink]] of Object.entries(moves)) morphs[name] = shape([x, y], scale, sink);
     for (const name of hide) morphs[name] = this.inside(...center);
-    this.sculpt.grid({ ...finish, bone: 'head', columns: corners, rows: rings, at: shape([0, 0], 1), morphs });
+    this.sculpt.grid({ ...finish, bone: 'head', columns: corners, rows: rings, leastCuts: EYE_CUTS, at: shape([0, 0], 1), morphs });
   }
 
   head(): this {
@@ -129,18 +132,20 @@ export class FaceSculptor {
   private eye(side: number, { x, y, width, height, iris, lid, lash, shadow }: FaceSpec['eye']): void {
     const at = [side * x, y] as const;
     const swirl = ['spiral'];
-    this.disc(at, [width * 1.07, height * 1.06], this.dome(side, -0.002), 12, 1, { color: LINE, shade: 0 });
-    this.disc(at, [width, height], this.dome(side, 0.002), 12, 2, { color: WHITE, shade: 0.25 });
+    const glance = (dx: number, dy: number, scale = 1, sink?: Lift): Glance => [dx * width, dy * height, scale, sink];
+    const flatten = (extra: number): Lift => (across, up) => this.dome(side, extra)(across, up) * 0.8;
+    const press = { blink: glance(0, 0, 1, flatten(-0.004)) };
+    this.disc(at, [width * 1.07, height * 1.06], this.dome(side, -0.002), 12, 1, { color: LINE, shade: 0 }, press);
+    this.disc(at, [width, height], this.dome(side, 0.002), 12, 2, { color: WHITE, shade: 0.25 }, press);
     const inward = -side * width * 0.1;
-    const glance = (dx: number, dy: number, scale = 1, sink = 0): Glance => [dx * width, dy * height, scale, sink];
-    const moves = { lookX: glance(0.24, 0), lookY: glance(0, 0.2), wide: glance(0, 0, 0.62), blink: glance(0, -0.12, 0.85, 0.006) };
+    const moves = { lookX: glance(0.24, 0), lookY: glance(0, 0.2), wide: glance(0, 0, 0.62), blink: glance(0, -0.12, 0.85, flatten(-0.002)) };
     const dark = new Color(iris).multiplyScalar(0.55);
     const light = new Color(iris);
     const middle = [at[0] + inward, y - height * 0.04] as const;
     const pupil = (dx: number, dy: number): readonly [number, number] => [middle[0] + dx * width, middle[1] + dy * height];
     this.disc(middle, [width * 0.84, height * 0.84], this.dome(side, 0.008), 12, 1, { color: ({ y: up }) => dark.clone().lerp(light, up < HEAD.y + 0.02 ? 1.25 : 0.3), shade: 0 }, moves, swirl);
     this.disc(middle, [width * 0.52, height * 0.55], this.dome(side, 0.013), 10, 1, { color: 0x140a1c, shade: 0 }, moves, swirl);
-    const shine = { lookX: glance(0.2, 0), lookY: glance(0, 0.16), wide: glance(-0.06, -0.08, 0.75), blink: glance(0, -0.3, 0.7, 0.016) };
+    const shine = { lookX: glance(0.2, 0), lookY: glance(0, 0.16), wide: glance(-0.06, -0.08, 0.75), blink: glance(0, -0.3, 0.7, flatten(0.004)) };
     this.disc(pupil(0.28, 0.34), [width * 0.25, height * 0.24], this.dome(side, 0.018), 7, 1, { color: WHITE, shade: 0, glow: 0.7 }, shine, swirl);
     this.disc(pupil(-0.26, -0.3), [width * 0.12, height * 0.11], this.dome(side, 0.018), 4, 1, { color: WHITE, shade: 0, glow: 0.5 }, shine, swirl);
     this.lid(side, lid, shadow ?? this.face.skin, lash);
@@ -155,23 +160,23 @@ export class FaceSculptor {
       const top = edge(across) * 1.12;
       return Math.min(Math.max(level + (1 - across * across) * 0.1, -top), top);
     };
-    const lids = (level: number): Surface =>
+    const lids = (level: number, raise = 0): Surface =>
       this.bent((u, v) => {
         const across = -Math.cos(u * Math.PI);
         const top = edge(across) * 1.12;
         const up = top + (low(across, level) - top) * v;
         const place = [side * x + across * width * 1.1, y + up * height] as const;
-        return [...place, cover(...place)];
+        return [...place, cover(...place) + raise];
       });
-    const lashes = (level: number): Surface =>
+    const lashes = (level: number, raise = 0): Surface =>
       this.bent((u, v) => {
         const across = -Math.cos(u * Math.PI);
         const wing = Math.max(0, across * side) ** 3 * lash;
         const place = [side * x + across * width * (1.1 + wing * 0.22), y + (low(across, level) - (1 - v) * 0.02 + v * -0.11 + wing * 0.3) * height] as const;
-        return [...place, cover(...place) + 0.004 + wing * 0.01];
+        return [...place, cover(...place) + raise + 0.004 + wing * 0.01];
       });
-    this.sculpt.grid({ columns: 6, rows: 2, bone: 'head', color, shade: 0.4, at: lids(rest), morphs: { blink: lids(-0.86), wide: lids(1.05) } });
-    this.sculpt.grid({ columns: 8, rows: 1, bone: 'head', color: LINE, shade: 0, at: lashes(rest), morphs: { blink: lashes(-0.86), wide: lashes(1.05) } });
+    this.sculpt.grid({ columns: 6, rows: 2, leastCuts: EYE_CUTS, bone: 'head', color, shade: 0.4, at: lids(rest), morphs: { blink: lids(-0.86, LID_RAISE), wide: lids(1.05) } });
+    this.sculpt.grid({ columns: 8, rows: 1, leastCuts: EYE_CUTS, bone: 'head', color: LINE, shade: 0, at: lashes(rest), morphs: { blink: lashes(-0.86, LID_RAISE), wide: lashes(1.05) } });
   }
 
   private swirl(side: number): void {
@@ -237,6 +242,17 @@ export class FaceSculptor {
   }
 
   mouths(teeth: 'even' | 'gap' = 'even'): this {
+    const { y } = this.face.smile;
+    this.smile(['effort', 'scare', 'dizzy', 'laugh']);
+    this.laugh(teeth);
+    this.shape('scare', [0, y - 0.02], [0.105, 0.15], 0.006, 0x3d1026, 10);
+    this.shape('scare', [0, y - 0.09], [0.07, 0.065], 0.01, 0xe8606e, 6);
+    this.effort();
+    this.dizzy();
+    return this;
+  }
+
+  smile(hiddenBy: readonly Mouth[] = []): this {
     const { width, curve, skew, y, color } = this.face.smile;
     const smile: Surface = (u, v) => {
       const stations: Station[] = Array.from({ length: 6 }, (_, index) => {
@@ -256,13 +272,8 @@ export class FaceSculptor {
       color,
       shade: 0,
       at: smile,
-      morphs: Object.fromEntries((['effort', 'scare', 'dizzy', 'laugh'] as const).map((name) => [name, gone])),
+      morphs: Object.fromEntries(hiddenBy.map((name) => [name, gone])),
     });
-    this.laugh(teeth);
-    this.shape('scare', [0, y - 0.02], [0.105, 0.15], 0.006, 0x3d1026, 10);
-    this.shape('scare', [0, y - 0.09], [0.07, 0.065], 0.01, 0xe8606e, 6);
-    this.effort();
-    this.dizzy();
     return this;
   }
 

@@ -37,10 +37,11 @@ export function posed({ data }: Sculpt, matrices: ReadonlyMap<string, Matrix4>):
 
 function edgesThrough(from: PosedPiece, into: PosedPiece): number {
   const box = new Box3().setFromPoints(into.points);
+  const near = new Box3().setFromPoints(from.points);
   const faces = into.triangles.map(([a, b, c]) => {
     const corners = [into.points[a], into.points[b], into.points[c]] as const;
     return { corners, box: new Box3().setFromPoints([...corners]) };
-  });
+  }).filter((face) => face.box.intersectsBox(near));
   const ray = new Ray();
   const hit = new Vector3();
   const seen = new Set<string>();
@@ -64,4 +65,6 @@ function edgesThrough(from: PosedPiece, into: PosedPiece): number {
   return crossings;
 }
 
-export const crossings = (one: PosedPiece, other: PosedPiece): number => edgesThrough(one, other) + edgesThrough(other, one);
+const boxOf = ({ points, triangles }: PosedPiece): Box3 => new Box3().setFromPoints(triangles.flatMap((corners) => corners.map((index) => points[index])));
+
+export const crossings = (one: PosedPiece, other: PosedPiece): number => (boxOf(one).intersectsBox(boxOf(other)) ? edgesThrough(one, other) + edgesThrough(other, one) : 0);

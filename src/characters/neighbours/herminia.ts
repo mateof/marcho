@@ -57,7 +57,7 @@ const scarf = (sculpt: Sculpt): void => {
   for (const side of SIDES) lock(sculpt, { points: [[side * 0.01, 0.825, 0.2], [side * 0.075, 0.8, 0.205], [side * 0.12, 0.745, 0.2]], sizes: [0.016, 0.034, 0.012], flat: 0.45, color: 0xc8324a, tip: 0xe8606a, bone: 'head', front: [0, 0, 1] });
 };
 
-const cane = (sculpt: Sculpt): void => {
+export const cane = (sculpt: Sculpt): void => {
   const x = 0.392;
   const z = 0.034;
   const path: Point[] = [[x, 0, z], [x, 0.4, z], [x, 0.56, z], [x, 0.615, z + 0.022], [x, 0.63, z + 0.068], [x, 0.6, z + 0.108], [x, 0.545, z + 0.112]];
@@ -66,7 +66,7 @@ const cane = (sculpt: Sculpt): void => {
   sculpt.loft({ sides: 5, bone: 'held', color: 0xffc22e, stations: [{ at: [x, 0.47, z], x: 0.024, z: 0.024 }, { at: [x, 0.5, z], x: 0.024, z: 0.024 }] });
 };
 
-const chair = (sculpt: Sculpt): void => {
+export const chair = (sculpt: Sculpt): void => {
   const paint = 0x3fa58c;
   const post = (from: Point, to: Point, size: number): void => {
     sculpt.loft({ sides: 4, turn: Math.PI / 4, bone: 'stand', color: paint, stations: [{ at: from, x: size, z: size }, { at: to, x: size, z: size }] });

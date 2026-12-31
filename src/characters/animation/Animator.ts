@@ -1,9 +1,12 @@
-import type { CharacterModel } from '../CharacterModel';
 import { smooth } from '../math';
 import { type Clip, mixPoses, type Pose } from './pose';
 
 export function poseAt(clip: Clip, seconds: number): Pose {
   return clip.at(clip.loops ? seconds % clip.seconds : Math.min(seconds, clip.seconds));
+}
+
+export interface Posable {
+  show(pose: Pose): void;
 }
 
 export class Animator<Name extends string> {
@@ -13,7 +16,7 @@ export class Animator<Name extends string> {
   private fade = 0;
 
   constructor(
-    private readonly model: CharacterModel,
+    private readonly model: Posable,
     private readonly clips: Record<Name, Clip>,
     first: Name,
   ) {

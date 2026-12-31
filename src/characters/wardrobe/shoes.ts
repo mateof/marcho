@@ -42,4 +42,27 @@ const booties: Piece = (sculpt) => {
   }
 };
 
-export const SHOE_PIECES: Record<ShoesId, Piece> = { clogs, boots, booties };
+const slippers: Piece = (sculpt) => {
+  for (const side of SIDES) {
+    foot(sculpt, side, [[-0.078, 0.042, 0, 0], [-0.065, 0.042, 0.05, 0.042], [0.07, 0.04, 0.066, 0.04], [0.145, 0.036, 0.048, 0.032], [0.162, 0.034, 0, 0]], soled(0x2a1a30, 0xc98545, 0.02));
+    ankle(sculpt, side, [[0.05, 0.05], [0.1, 0.05], [0.17, 0.056]], () => new Color(0xfff6e6));
+    sculpt.blob([side * 0.122, 0.078, 0.1], [0.03, 0.016, 0.02], 5, 2, { bone: shoeBone(side), color: 0xc4262e });
+  }
+};
+
+const wellies: Piece = (sculpt) => {
+  for (const side of SIDES) {
+    foot(sculpt, side, [[-0.084, 0.045, 0, 0], [-0.07, 0.046, 0.058, 0.046], [0.07, 0.047, 0.074, 0.047], [0.145, 0.04, 0.058, 0.036], [0.165, 0.036, 0, 0]], soled(0xf7f4ff, 0x8d86a8, 0.03));
+    ankle(sculpt, side, [[0.06, 0.066], [0.12, 0.066], [0.19, 0.078]], ({ v }) => new Color(v > 0.8 ? 0x2f9fb0 : 0xf7f4ff));
+  }
+};
+
+const gaiters: Piece = (sculpt) => {
+  for (const side of SIDES) {
+    foot(sculpt, side, [[-0.082, 0.045, 0, 0], [-0.068, 0.045, 0.054, 0.045], [0.07, 0.044, 0.068, 0.043], [0.14, 0.038, 0.052, 0.034], [0.158, 0.035, 0, 0]], soled(0x6a3d2c, 0xe9c46a, 0.024));
+    ankle(sculpt, side, [[0.056, 0.07], [0.12, 0.062], [0.19, 0.08]], ({ v }) => new Color(v > 0.85 ? 0xc4262e : 0x2f2438));
+    sculpt.blob([side * 0.168, 0.125, 0.012], [0.01, 0.01, 0.01], 4, 2, { bone: shoeBone(side), color: 0xffd257 });
+  }
+};
+
+export const SHOE_PIECES: Record<ShoesId, Piece> = { clogs, boots, booties, slippers, wellies, gaiters };

@@ -93,7 +93,87 @@ const barnacles: CarriedPiece = (sculpt, { spine }, drawn) => {
   crossStrap(sculpt, 0xe9d3a0);
 };
 
-export const EXTRA_PIECES: Record<ExtraId, CarriedPiece> = { potatoes, lantern, barnacles };
+const sieve: CarriedPiece = (sculpt, { spine }) => {
+  const z = -(spine + GAP + 0.035);
+  const [y, size] = [0.565, 0.215];
+  const rim: readonly (readonly [depth: number, reach: number])[] = [[0, size - 0.02], [0, size], [0.075, size], [0.075, size - 0.03], [0.045, size - 0.03]];
+  sculpt.grid({
+    columns: 12,
+    rows: rim.length - 1,
+    relief: 'knots',
+    bone: 'back',
+    color: ({ v }) => new Color(v > 0.3 && v < 0.7 ? 0xc98a4a : 0x8a5a33),
+    at: (u, v) => {
+      const [depth, reach] = rim[Math.round(v * (rim.length - 1))];
+      const turn = u * Math.PI * 2;
+      return new Vector3(Math.cos(turn) * reach, y + Math.sin(turn) * reach, z - depth);
+    },
+  });
+  const disc = (depth: number, facing: number) => (u: number, v: number): Vector3 => {
+    const turn = facing * u * Math.PI * 2;
+    return new Vector3(Math.cos(turn) * v * (size - 0.02), y + Math.sin(turn) * v * (size - 0.02), z - depth);
+  };
+  sculpt.grid({ columns: 12, rows: 2, relief: 'flat', bone: 'back', shade: 0.4, color: ({ u, v }) => new Color(0xfff2dc).lerp(new Color(0xc9b48a), (Math.round(u * 12) + Math.round(v * 2)) % 2 ? 0.7 : 0), at: disc(0.05, -1) });
+  sculpt.grid({ columns: 12, rows: 1, relief: 'flat', bone: 'back', color: 0xa8703c, at: disc(0.004, 1) });
+  crossStrap(sculpt, 0xc4262e);
+};
+
+export function fishAt(sculpt: Sculpt, bone: string, [x, y, z]: Point, lean: number, size: number, tone: number): void {
+  const up = (along: number): Point => [x + Math.sin(lean) * along * size, y + Math.cos(lean) * along * size, z];
+  sculpt.loft({
+    sides: 6,
+    bone,
+    front: [0, 0, 1],
+    color: ({ u, v }) => (v < 0.2 ? new Color(0x3f5f8f) : new Color(tone).lerp(new Color(0xf4fbff), u > 0.1 && u < 0.4 ? 0.8 : 0)),
+    stations: [{ at: up(-0.18), x: 0, z: 0 }, { at: up(-0.12), x: size * 0.045, z: size * 0.03 }, { at: up(0), x: size * 0.07, z: size * 0.045 }, { at: up(0.13), x: size * 0.022, z: size * 0.018 }, { at: up(0.22), x: size * 0.085, z: size * 0.008 }, { at: up(0.215), x: 0, z: 0 }],
+  });
+}
+
+const fish: CarriedPiece = (sculpt, { spine }) => {
+  const z = -(spine + GAP + 0.095);
+  sculpt.loft({
+    sides: 8,
+    bone: 'back',
+    color: ({ u, v }) => new Color(0xd9a35c).lerp(new Color(0x9a6a35), ((Math.round(u * 8) + Math.round(v * 4)) % 2) * 0.55),
+    print: printed('straw'),
+    stations: [{ at: [0, 0.42, z], x: 0, z: 0 }, { at: [0, 0.42, z], x: 0.16, z: 0.07, square: 2.6 }, { at: [0, 0.56, z], x: 0.225, z: 0.09, square: 2.6 }, { at: [0, 0.575, z], x: 0.205, z: 0.074, square: 2.6 }, { at: [0, 0.53, z], x: 0, z: 0 }],
+  });
+  fishAt(sculpt, 'back', [-0.11, 0.6, z], -0.35, 0.72, 0x6fa3d8);
+  fishAt(sculpt, 'back', [0.01, 0.615, z + 0.01], 0.06, 0.78, 0x8fc0e8);
+  fishAt(sculpt, 'back', [0.12, 0.6, z], 0.42, 0.7, 0x5f8fd0);
+  crossStrap(sculpt, 0x8a5a33);
+};
+
+const TARTAN = 0x2f8a55;
+
+export function pipes(sculpt: Sculpt, bone: string, from: Point, tips: readonly Point[]): void {
+  tips.forEach((tip, index) => {
+    const along = (share: number): Point => [from[0] + (tip[0] - from[0]) * share, from[1] + (tip[1] - from[1]) * share, from[2] + (tip[2] - from[2]) * share];
+    const thick = 0.024 - index * 0.003;
+    sculpt.loft({
+      sides: 5,
+      bone,
+      front: [0, 0, 1],
+      color: ({ v }) => new Color(v > 0.45 && v < 0.55 ? 0xffd98a : v > 0.95 ? 0xfff2dc : 0x3a2430),
+      stations: [{ at: along(0), x: thick * 0.7, z: thick * 0.7 }, { at: along(0.45), x: thick * 0.8, z: thick * 0.8 }, { at: along(0.5), x: thick * 1.35, z: thick * 1.35 }, { at: along(0.85), x: thick, z: thick }, { at: along(1), x: thick * 1.8, z: thick * 1.8 }],
+    });
+    const end = along(0.93);
+    sculpt.blob([end[0], end[1] - 0.02, end[2]], [0.028, 0.034, 0.028], 5, 2, { bone, color: index % 2 ? 0xffc22e : 0xc4262e });
+  });
+}
+
+const bagpipe: CarriedPiece = (sculpt, { spine }, drawn) => {
+  const z = -(spine + GAP + 0.105);
+  const whole = (piece: Sculpt): void => {
+    piece.blob([0.03, 0.53, z], [0.185, 0.125, 0.1], 8, 5, { bone: 'back', color: ({ u, v }) => new Color(TARTAN).lerp(new Color(0x1d5a3a), (Math.round(u * 8 + v * 5) % 2) * 0.6) });
+    pipes(piece, 'back', [-0.1, 0.57, z - 0.03], [[-0.56, 0.76, z - 0.06], [-0.48, 0.64, z - 0.05]]);
+  };
+  if (drawn) sculpt.vanishing('prop', [0, 0.55, z], whole);
+  else whole(sculpt);
+  crossStrap(sculpt, 0xc4262e);
+};
+
+export const EXTRA_PIECES: Record<ExtraId, CarriedPiece> = { potatoes, lantern, barnacles, sieve, fish, bagpipe };
 
 const ball = (sculpt: Sculpt, belly: number, light: number, dark: number, turns: number, bumpy: number): void => {
   const center = new Vector3(0.105, 0.465, belly + 0.018);
@@ -119,4 +199,5 @@ export const THREAD_PIECES: Record<ThreadId, FittedPiece> = {
   wool: (sculpt, { belly }) => ball(sculpt, belly, 0xff8a63, 0xd9472a, 1, 0.05),
   net: (sculpt, { belly }) => ball(sculpt, belly, 0x5fe3c0, 0x1f8f7c, 2, 0.12),
   rope: (sculpt, { belly }) => ball(sculpt, belly, 0xf3dca6, 0xa9793f, 1, 0.1),
+  corn: (sculpt, { belly }) => ball(sculpt, belly, 0xffd84a, 0xe58a1f, 3, 0.2),
 };
