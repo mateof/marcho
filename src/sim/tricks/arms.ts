@@ -2,8 +2,9 @@ import { lengthOf } from '../math';
 import { isPlaza, opposite, type Side, SIDES, STEP_X, STEP_Z } from '../maze/grid';
 import { cellAt } from '../space';
 import type { Level, MatchState } from '../types';
-import { canBeHit, isFairVictim } from './blows';
+import { canBeHit, isFairVictim, nearestOf } from './blows';
 import { isStraightWalk } from './lines';
+import { startShaking } from './shakes';
 import { ARM, WARN_TICKS } from './tables';
 import type { Blow, Threat, Tricks } from './types';
 
@@ -26,18 +27,11 @@ export function armTargetOf(level: Level, state: MatchState, index: number): num
   const ahead = SIDES.reduce((best, side) =>
     STEP_X[side] * facingX + STEP_Z[side] * facingZ > STEP_X[best] * facingX + STEP_Z[best] * facingZ ? side : best,
   );
-  let nearest: number | null = null;
-  let least = Infinity;
-  players.forEach((other, victim) => {
-    const gapX = other.x - x;
-    const gapZ = other.z - z;
-    const distance = lengthOf(gapX, gapZ);
-    if (victim === index || distance >= least || gapX * STEP_X[ahead] + gapZ * STEP_Z[ahead] <= 0) return;
-    if (!isDownTheLine(level, state, index, victim, ARM.reach, [ahead]) || !canBeHit(level, state, tricks, victim, 'polbo')) return;
-    nearest = victim;
-    least = distance;
+  const downTheLine = Array.from(players.keys()).filter((victim) => {
+    const isAhead = (players[victim].x - x) * STEP_X[ahead] + (players[victim].z - z) * STEP_Z[ahead] > 0;
+    return victim !== index && isAhead && isDownTheLine(level, state, index, victim, ARM.reach, [ahead]) && canBeHit(level, state, tricks, victim, 'polbo');
   });
-  return nearest;
+  return nearestOf(state, tricks, index, downTheLine);
 }
 
 export function reachOut(level: Level, state: MatchState, index: number): Blow[] | null {
@@ -57,5 +51,5 @@ export function closeTheArm(level: Level, state: MatchState, { by, victim, isDod
   }
   const { x, z } = state.players[by];
   const target = state.players[victim];
-  return [{ victim, by, trick: 'polbo', distance: lengthOf(target.x - x, target.z - z), settle: () => (tricks.shakes[victim].count = 0) }];
+  return [{ victim, by, trick: 'polbo', distance: lengthOf(target.x - x, target.z - z), settle: (verdict) => startShaking(tricks, victim, verdict) }];
 }

@@ -12,6 +12,7 @@ import { isCarried } from './setbacks';
 import { RIDES } from './slides';
 import { createTricks, NO_TRICKS, stepTricks } from './tricks';
 import { isHelpless, wearOff } from './tricks/effects';
+import { mostSpeedBehindVictim } from './tricks/slaps';
 import type { Ask, TrickRules } from './tricks/types';
 import { stepTruces } from './truces';
 import { MATCH, RULES } from './tuning';
@@ -92,12 +93,13 @@ export function stepMatch(level: Level, state: MatchState, inputs: readonly Play
   if (state.tick === 0) state.events.push({ type: 'go' });
   stepTruces(level, state);
   const asks: Ask[] = [];
+  const mostSpeeds = state.players.map((_, index) => mostSpeedBehindVictim(level, state, index));
   state.players.forEach((player, index) => {
     const input = inputs[index] ?? IDLE_INPUT;
     const isFree = hasFreeHands(player) && !isHelpless(player);
     const acts = isFree && input.act && !player.actHeld;
     const usesItem = isFree && input.item && !player.itemHeld;
-    stepPlayer(level, state, index, input);
+    stepPlayer(level, state, index, input, mostSpeeds[index]);
     if (hasFreeHands(player) && player.heldBy === null) {
       if (acts) {
         if (!actOnTheStreet(level, state, index)) asks.push({ player: index, button: 'act' });

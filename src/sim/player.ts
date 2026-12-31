@@ -8,7 +8,6 @@ import { INPUT_RANGE, LOOKOUT, MAZE, PENALTY, PLAYER } from './tuning';
 import { isExposed, placeInHazard, punish, release } from './setbacks';
 import { RIDES } from './slides';
 import { gripOf, isHelpless, noEffects } from './tricks/effects';
-import { mostSpeedBehindVictim } from './tricks/slaps';
 import { zigzag } from './tricks/sway';
 import type { Level, MatchState, PlayerInput, PlayerState } from './types';
 import { hasPassage, keepInsideWalls } from './walls';
@@ -150,11 +149,12 @@ function followReel(level: Level, state: MatchState, index: number): void {
   state.events.push({ type: 'reelEnd', player: index });
 }
 
-function moveBody(level: Level, state: MatchState, index: number): void {
+function moveBody(level: Level, state: MatchState, index: number, isSteering = false): void {
   const player = state.players[index];
   const beforeX = player.x;
   const beforeZ = player.z;
   const from = cellAt(level.size, beforeX, beforeZ);
+  if (isSteering) zigzag(level, player);
   player.x += player.vx;
   player.z += player.vz;
   const drop = dropAt(level, beforeX, beforeZ, player.x, player.z);
@@ -244,7 +244,7 @@ function escape(level: Level, state: MatchState, index: number): void {
   state.events.push({ type: 'finish', player: index, exit });
 }
 
-export function stepPlayer(level: Level, state: MatchState, index: number, input: PlayerInput): void {
+export function stepPlayer(level: Level, state: MatchState, index: number, input: PlayerInput, mostSpeed = Infinity): void {
   const player = state.players[index];
   if (player.mode === 'out') return;
   if (player.fall) {
@@ -288,7 +288,7 @@ export function stepPlayer(level: Level, state: MatchState, index: number, input
     jumpOrFall(state, index, isBusy ? { ...input, jump: false } : input);
     const push = isBusy ? 0 : 1 / INPUT_RANGE;
     const wanted = steer(level, player, input.x * push, input.z * push);
-    const speed = Math.min(PLAYER.speed * paceOf(level, player), mostSpeedBehindVictim(level, state, index));
+    const speed = Math.min(PLAYER.speed * paceOf(level, player), mostSpeed);
     const acceleration = PLAYER.acceleration * gripOf(player);
     player.vx = approach(player.vx, wanted.x * speed, acceleration);
     player.vz = approach(player.vz, wanted.z * speed, acceleration);
@@ -297,8 +297,7 @@ export function stepPlayer(level: Level, state: MatchState, index: number, input
       player.facingX = wanted.x / strength;
       player.facingZ = wanted.z / strength;
     }
-    if (strength > 0) zigzag(level, player);
-    moveBody(level, state, index);
+    moveBody(level, state, index, strength > 0);
     if (isOutside(level, player)) {
       escape(level, state, index);
       return;

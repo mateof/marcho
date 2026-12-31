@@ -2176,7 +2176,7 @@ kbd svg {
   animation: throb 0.35s ease-in-out infinite alternate;
 }
 
-.touch[data-use='itemWaits'] .touch-use {
+.touch:is([data-use='itemWaits'], [data-use='nobodyInRange'], [data-use='badSpot'], [data-use='nobodyLeft']) .touch-use {
   opacity: 0.6;
 }
 

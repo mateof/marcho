@@ -67,14 +67,21 @@ export function createTricks(level: Level, players: number, rules: TrickRules): 
   };
 }
 
+export type Hitch = 'itemWaits' | 'nobodyInRange' | 'badSpot' | 'nobodyLeft';
+
+export function hitchOf(level: Level, state: MatchState, item: ItemId, index: number): Hitch | null {
+  const { tricks, tick } = state;
+  if (tricks === null) return 'itemWaits';
+  if ((ITEMS[item].isFar || item === 'polbo') && !hasRivalsInside(state, index)) return 'nobodyLeft';
+  if (ITEMS[item].isFar) return tick >= tricks.farReadyAt ? null : 'itemWaits';
+  if (item === 'platano') return canDropPeel(level, state, index) ? null : 'badSpot';
+  if (item === 'polbo') return armTargetOf(level, state, index) !== null ? null : 'nobodyInRange';
+  return item === 'vieira' && tricks.bodies.some(({ trick, by }) => trick === 'vieira' && by === index) ? 'itemWaits' : null;
+}
+
 export function isItemReady(level: Level, state: MatchState, index: number): boolean {
   const { item } = state.players[index];
-  const { tricks, tick } = state;
-  if (item === null || tricks === null) return false;
-  if (ITEMS[item].isFar) return tick >= tricks.farReadyAt && hasRivalsInside(state, index);
-  if (item === 'platano') return canDropPeel(level, state, index);
-  if (item === 'polbo') return armTargetOf(level, state, index) !== null;
-  return item !== 'vieira' || !tricks.bodies.some(({ trick, by }) => trick === 'vieira' && by === index);
+  return item !== null && hitchOf(level, state, item, index) === null;
 }
 
 function useItem(level: Level, state: MatchState, tricks: Tricks, index: number): Blow[] | null {

@@ -84,7 +84,7 @@ describe('TouchControls', () => {
   it('has a single button for everything, which says what it will do', () => {
     const use = root.querySelector('.touch-use')!;
     expect(root.querySelectorAll('.touch-button')).toHaveLength(2);
-    for (const meaning of ['slap', 'vieira', 'queimada', 'itemWaits'] as const) {
+    for (const meaning of ['slap', 'vieira', 'queimada', 'itemWaits', 'nobodyInRange', 'badSpot', 'nobodyLeft'] as const) {
       controls.mean(meaning, MESSAGES.gl);
       expect(root.dataset.use).toBe(meaning);
       expect(use.textContent).toBe(MESSAGES.gl[MEANINGS[meaning].label]);

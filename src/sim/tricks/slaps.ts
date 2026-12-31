@@ -3,7 +3,7 @@ import { neighbour, SIDES } from '../maze/grid';
 import { isCarried } from '../setbacks';
 import { cellAt } from '../space';
 import type { Level, MatchState, PlayerState } from '../types';
-import { canBeHit, isFairVictim } from './blows';
+import { canBeHit, isFairVictim, nearestOf } from './blows';
 import { grant, isHelpless } from './effects';
 import { isLevelWay } from './lines';
 import { SLAP } from './tables';
@@ -32,16 +32,10 @@ export function isAtHand(
 export function slapTargetOf(level: Level, state: MatchState, index: number): number | null {
   const { tricks, players } = state;
   if (!tricks?.rules.slaps || tricks.slapReadyAt[index] > state.tick) return null;
-  let nearest: number | null = null;
-  let least = Infinity;
-  players.forEach((other, victim) => {
-    if (victim === index || !isAtHand(level, players[index], other, SLAP.startReach) || !canBeHit(level, state, tricks, victim, 'slap')) return;
-    const distance = lengthOf(other.x - players[index].x, other.z - players[index].z);
-    if (distance >= least) return;
-    nearest = victim;
-    least = distance;
-  });
-  return nearest;
+  const atHand = Array.from(players.keys()).filter(
+    (victim) => victim !== index && isAtHand(level, players[index], players[victim], SLAP.startReach) && canBeHit(level, state, tricks, victim, 'slap'),
+  );
+  return nearestOf(state, tricks, index, atHand);
 }
 
 export function raiseHand(level: Level, state: MatchState, tricks: Tricks, index: number): boolean {

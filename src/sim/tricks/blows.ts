@@ -1,12 +1,13 @@
 import { mechanicOf } from '../hazards';
 import { stepsTo } from '../maze/distances';
 import { nextRandom } from '../random';
+import { lengthOf } from '../math';
 import { placeInStream } from '../ground';
 import { isExposed, placeInHazard } from '../setbacks';
 import { cellAt } from '../space';
 import type { Level, MatchState, PlayerState } from '../types';
 import { grant, isHarmed } from './effects';
-import { STREAM } from '../tuning';
+import { MAZE, PLAYER, STREAM } from '../tuning';
 import { TRICK_LIMITS, TRICKS } from './tables';
 import type { Blow, TrickId, Tricks, Verdict } from './types';
 
@@ -25,15 +26,26 @@ function isAmongHazards(level: Level, { x, z }: PlayerState, cell: number): bool
   });
 }
 
-function isOverWater(level: Level, { x, z }: PlayerState, cell: number): boolean {
-  return level.streams.some((stream) => stream.kind === 'leap' && stream.cell === cell && Math.abs(placeInStream(level, stream, x, z).along) < STREAM.reach);
+function isLeaping(level: Level, { x, z, vx, vz, airTicks }: PlayerState): boolean {
+  if (airTicks === 0) return false;
+  const speed = Math.max(PLAYER.speed, lengthOf(vx, vz));
+  return level.streams.some((stream) => {
+    if (stream.kind !== 'leap') return false;
+    const { along, across } = placeInStream(level, stream, x, z);
+    if (Math.abs(across) >= MAZE.cell / 2) return false;
+    if (Math.abs(along) < STREAM.reach) return true;
+    const heading = Math.sign(stream.axis === 'x' ? vx : vz);
+    const tookOffAt = along * heading - speed * airTicks;
+    const landsAt = along * heading + speed * (PLAYER.jumpTicks - airTicks);
+    return heading !== 0 && tookOffAt < 0 && landsAt > -STREAM.reach;
+  });
 }
 
 export function isFairVictim(level: Level, state: MatchState, index: number): boolean {
   const player = state.players[index];
   if (state.tick < TRICK_LIMITS.calmTicks || !isExposed(player) || player.bittenTicks > 0) return false;
   const cell = cellAt(level.size, player.x, player.z);
-  return cell >= 0 && !isAmongHazards(level, player, cell) && !isOverWater(level, player, cell) && !isNearAnExit(level, cell);
+  return cell >= 0 && !isAmongHazards(level, player, cell) && !isLeaping(level, player) && !isNearAnExit(level, cell);
 }
 
 function hasHadEnough(state: MatchState, { hits }: Tricks, victim: number, trick: TrickId): boolean {
@@ -86,6 +98,14 @@ function apply(state: MatchState, { hits }: Tricks, { victim, by, trick }: Blow,
 export function turnOf(state: MatchState, { seed }: Tricks, index: number): number {
   const { place } = state.players[index];
   return nextRandom({ seed: seed ^ Math.imul(state.tick + 1, TICK_SEED) ^ Math.imul(place + 1, PLACE_SEED) });
+}
+
+export function nearestOf(state: MatchState, tricks: Tricks, index: number, seats: readonly number[]): number | null {
+  const { x, z } = state.players[index];
+  const inOrder = seats
+    .map((seat) => ({ seat, distance: lengthOf(state.players[seat].x - x, state.players[seat].z - z) }))
+    .sort((a, b) => a.distance - b.distance || turnOf(state, tricks, a.seat) - turnOf(state, tricks, b.seat));
+  return inOrder[0]?.seat ?? null;
 }
 
 export function landBlows(level: Level, state: MatchState, tricks: Tricks, blows: readonly Blow[]): Verdict[] {

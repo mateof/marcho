@@ -44,6 +44,11 @@ export interface Hit {
   trick: TrickId;
 }
 
+export interface Warning {
+  victim: number;
+  tick: number;
+}
+
 export interface TrickBody {
   id: number;
   trick: TrickId;
@@ -54,7 +59,7 @@ export interface TrickBody {
   vz: number;
   ticksLeft: number;
   bouncesLeft: number;
-  warned: number[];
+  warned: Warning[];
   passed: number[];
 }
 

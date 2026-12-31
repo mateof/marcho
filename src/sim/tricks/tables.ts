@@ -122,6 +122,7 @@ export const SHELL = {
   ticks: 180,
   warnReach: 9,
   spinTicks: 20,
+  noticeTicks: 20,
 };
 
 export const WARN_TICKS: Record<Threat['trick'], number> = {

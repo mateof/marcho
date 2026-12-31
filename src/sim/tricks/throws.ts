@@ -2,7 +2,7 @@ import { whereItWouldBe } from '../gulls';
 import { lengthOf } from '../math';
 import type { Level, MatchState } from '../types';
 import { isWithinThrow, letFly } from '../weapons';
-import { canBeHit } from './blows';
+import { canBeHit, nearestOf } from './blows';
 import { RING, WARN_TICKS } from './tables';
 import type { Blow, Threat, Tricks } from './types';
 
@@ -10,15 +10,10 @@ export function throwTargetOf(level: Level, state: MatchState, index: number): n
   const { tricks, players } = state;
   const thrower = players[index];
   if (!tricks?.rules.items || !thrower.armed) return null;
-  let nearest: number | null = null;
-  let least = Infinity;
-  players.forEach((other, victim) => {
-    const distance = lengthOf(other.x - thrower.x, other.z - thrower.z);
-    if (victim === index || distance >= least || !isWithinThrow(thrower, other) || !canBeHit(level, state, tricks, victim, 'chestnut')) return;
-    nearest = victim;
-    least = distance;
-  });
-  return nearest;
+  const withinThrow = Array.from(players.keys()).filter(
+    (victim) => victim !== index && isWithinThrow(thrower, players[victim]) && canBeHit(level, state, tricks, victim, 'chestnut'),
+  );
+  return nearestOf(state, tricks, index, withinThrow);
 }
 
 export function throwAtRival(level: Level, state: MatchState, tricks: Tricks, index: number): boolean {

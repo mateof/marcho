@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { WEST } from '../../../src/sim/maze/grid';
-import { centreX, centreZ } from '../../../src/sim/space';
-import { canBeHit } from '../../../src/sim/tricks/blows';
+import { SOUTH, WEST } from '../../../src/sim/maze/grid';
+import { cellAt, centreX, centreZ } from '../../../src/sim/space';
+import { canBeHit, isNearAnExit } from '../../../src/sim/tricks/blows';
 import { armTargetOf } from '../../../src/sim/tricks/arms';
 import { grant } from '../../../src/sim/tricks/effects';
 import { canDropPeel } from '../../../src/sim/tricks/peels';
@@ -17,15 +17,15 @@ const USING: PlayerInput = { ...STILL, item: true };
 const EDGE = 5;
 const HALF = MAZE.cell / 2;
 
-function withDrop(): TrickArena {
+function withDrop(edge = EDGE): TrickArena {
   const arena = trickArena(2);
   const { level, state } = arena;
   const { path } = level.exits[0];
-  const [from, to] = [path[EDGE], path[EDGE + 1]];
+  const [from, to] = [path[edge], path[edge + 1]];
   state.tricks!.baskets = [];
   level.drops.push({ from, to });
   level.passages[to] &= ~(1 << WEST);
-  for (const cell of path.slice(0, EDGE + 1)) level.heights[cell] = RELIEF.dropLevels;
+  for (const cell of path.slice(0, edge + 1)) level.heights[cell] = RELIEF.dropLevels;
   for (const player of state.players) Object.assign(player, { facingX: 1, facingZ: 0 });
   return arena;
 }
@@ -82,6 +82,21 @@ describe('between the top and the foot of a drop', () => {
     expect(shell.x).toBeGreaterThan(centreX(level.size, level.exits[0].path[EDGE + 1]) - HALF);
   });
 
+  it('whoever sways over the edge with the liqueur falls like anybody else', () => {
+    const { level, state, run } = trickArena(1);
+    state.tricks!.baskets = [];
+    const from = level.exits[0].path[EDGE];
+    const to = from + level.size;
+    level.drops.push({ from, to });
+    level.passages[from] |= 1 << SOUTH;
+    level.heights[from] = RELIEF.dropLevels;
+    const [player] = state.players;
+    grant(player, 'herbs');
+    Object.assign(player, { x: centreX(level.size, from), z: centreZ(level.size, from) + HALF - 0.02, facingX: 1, facingZ: 0, thread: [from] });
+    expect(run([EASTWARDS], 1)).toContainEqual({ type: 'fall', player: 0, drop: 0 });
+    expect(player.fall).not.toBeNull();
+  });
+
   it('a scallop stays in the hand of whoever jumps down with it, and leaves from below', () => {
     const { level, state, placeAt, run } = withDrop();
     placeAt(0, EDGE, HALF - 0.3);
@@ -96,19 +111,34 @@ describe('between the top and the foot of a drop', () => {
 
 describe('what stays on the floor', () => {
   it('leaves no puddle at the edge, at the foot or in the air of a drop', () => {
-    const { level, state, placeAt, run } = withDrop();
+    const edge = 4;
+    const { level, state, placeAt, run } = withDrop(edge);
     const { path } = level.exits[0];
     placeAt(0, 2);
-    placeAt(1, EDGE - 1, 1);
+    placeAt(1, edge - 1, 1);
     grant(state.players[1], 'drizzled');
     state.tricks!.cloud = { by: 0, holder: 1, from: null, staysUntil: 0, ticksLeft: 300 };
     run([STILL, EASTWARDS], 130);
     const cells = state.tricks!.puddles.map(({ x }) => path.findIndex((cell) => Math.abs(x - centreX(level.size, cell)) <= HALF));
-    expect(state.players[1].x).toBeGreaterThan(centreX(level.size, path[EDGE + 2]));
-    expect(cells).toContain(EDGE - 1);
-    expect(cells).toContain(EDGE + 2);
-    expect(cells).not.toContain(EDGE);
-    expect(cells).not.toContain(EDGE + 1);
+    expect(state.players[1].x).toBeGreaterThan(centreX(level.size, path[edge + 2]));
+    expect(cells).toContain(edge - 1);
+    expect(cells).toContain(edge + 2);
+    expect(cells).not.toContain(edge);
+    expect(cells).not.toContain(edge + 1);
+  });
+
+  it('leaves no puddle on the last cells before an exit', () => {
+    const { level, state, placeAt, run } = trickArena(2);
+    state.tricks!.baskets = [];
+    placeAt(0, 1);
+    placeAt(1, 5);
+    grant(state.players[1], 'drizzled');
+    state.tricks!.cloud = { by: 0, holder: 1, from: null, staysUntil: 0, ticksLeft: 300 };
+    run([STILL, EASTWARDS], 170);
+    const { puddles } = state.tricks!;
+    expect(state.players[1].x).toBeGreaterThan(centreX(level.size, level.exits[0].path[8]));
+    expect(puddles.length).toBeGreaterThan(0);
+    expect(puddles.filter(({ x, z }) => isNearAnExit(level, cellAt(level.size, x, z)))).toEqual([]);
   });
 
   it.each(['ford', 'leap', 'bridge'] as const)('leaves no puddle in the water of a %s', (kind) => {
@@ -127,6 +157,74 @@ describe('what stays on the floor', () => {
     expect(canDropPeel(level, state, 0)).toBe(false);
     placeAt(0, EDGE - 3);
     expect(canDropPeel(level, state, 0)).toBe(true);
+  });
+});
+
+describe('the whole jump over a stream', () => {
+  const runTo = (from: number, takeOff: number, heading: 1 | -1 = 1): { isSafe: boolean[]; landedAt: number } => {
+    const { level, state, run, placeAt } = withStream('leap');
+    const [, jumper] = state.players;
+    const middle = centreX(level.size, level.streams[0].cell);
+    placeAt(0, 1);
+    jumper.x = middle + from;
+    const isSafe: boolean[] = [];
+    let hasJumped = false;
+    for (let tick = 0; tick < 120; tick++) {
+      const jump: boolean = !hasJumped && (jumper.x - middle - takeOff) * heading >= 0;
+      hasJumped ||= jump;
+      run([STILL, { ...STILL, x: EASTWARDS.x * heading, jump }], 1);
+      if (jumper.airTicks > 0) isSafe.push(!canBeHit(level, state, state.tricks!, 1, 'chestnut'));
+      else if (hasJumped) break;
+    }
+    return { isSafe, landedAt: jumper.x - middle };
+  };
+
+  it.each([-1.2, -1.5, -2])('is safe from the take-off at %d to the landing', (takeOff) => {
+    const { isSafe, landedAt } = runTo(-4, takeOff);
+    expect(landedAt).toBeGreaterThan(STREAM.reach);
+    expect(isSafe).toHaveLength(35);
+    expect(new Set(isSafe)).toEqual(new Set([true]));
+  });
+
+  it('is safe also from a standing start on the bank', () => {
+    expect(new Set(runTo(-1.2, -1.2).isSafe)).toEqual(new Set([true]));
+  });
+
+  it('does not land in the water for a chestnut at the last step before it', () => {
+    const { level, state, run, placeAt } = withStream('leap');
+    const [, jumper] = state.players;
+    const middle = centreX(level.size, level.streams[0].cell);
+    placeAt(0, 1);
+    jumper.x = middle - 4;
+    const seen: string[] = [];
+    let isThrown = false;
+    for (let tick = 0; tick < 90; tick++) {
+      if (!isThrown && jumper.airTicks > 0 && jumper.x > middle - STREAM.reach - 0.2) {
+        isThrown = true;
+        state.tricks!.threats.push({ trick: 'chestnut', by: 0, victim: 1, x: jumper.x + 0.09, z: jumper.z, ticksLeft: 1, isDodged: false });
+      }
+      seen.push(...run([STILL, { ...EASTWARDS, jump: jumper.x > middle - 2.2 && jumper.x < middle - 2 }], 1).map(({ type }) => type));
+    }
+    expect(isThrown).toBe(true);
+    expect(seen).not.toContain('splash');
+  });
+
+  it.each([
+    ['running away from it', 1, 1, 1],
+    ['running away from it, on the other side', -1, -1, -1],
+    ['landing well before it', -6.5, -6.4, 1],
+  ] as const)('is no shelter when jumping %s', (_, from, takeOff, heading) => {
+    const { isSafe } = runTo(from, takeOff, heading);
+    expect(isSafe.length).toBeGreaterThan(30);
+    expect(new Set(isSafe)).toEqual(new Set([false]));
+  });
+
+  it('is no shelter when hopping on the spot beside it', () => {
+    const { level, state, run } = withStream('leap');
+    state.players[1].x = centreX(level.size, level.streams[0].cell) - 1.2;
+    run([STILL, { ...STILL, jump: true }], 10);
+    expect(state.players[1].airTicks).toBeGreaterThan(0);
+    expect(canBeHit(level, state, state.tricks!, 1, 'chestnut')).toBe(true);
   });
 });
 
