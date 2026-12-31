@@ -35,9 +35,9 @@ describe('the ink', () => {
     return arena;
   }
 
-  it('stains for two seconds and a half every rival inside, and not the one who squirts it', () => {
+  it('stains for two seconds every rival inside, and not the one who squirts it', () => {
     const { state } = inked(4);
-    expect(state.players.map(({ effects }) => effects.inked)).toEqual([0, 150, 150, 150]);
+    expect(state.players.map(({ effects }) => effects.inked)).toEqual([0, 120, 120, 120]);
   });
 
   it('does not stain who has gone out or has an umbrella', () => {
@@ -66,7 +66,7 @@ describe('the ink', () => {
     const { state, run, placeAt } = inked(2);
     placeAt(1, 1);
     run([STILL, EASTWARDS], 60);
-    expect(state.players[1].effects.inked).toBe(90);
+    expect(state.players[1].effects.inked).toBe(60);
   });
 
   it('comes off at once in the water', () => {

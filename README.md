@@ -292,7 +292,7 @@ The aim was from 40 % to 70 %, so Porto Marchar on hard goes over the limit that
 
 A threat is in `tricks.threats` from its warning until it happens: `trick`, `by`, `victim`, `x`, `z` and `ticksLeft`. `WARN_TICKS` has how long each warning is.
 
-The stains on the screen of who is inked are in `src/render/effects/InkLayer.ts`, over the vignette and under the marks at the edge and the bubbles. They never cover more than 35 % of it nor the two cells around the player. The rivals see less too, and may let a danger pass until they shake it off: over 200 splashes for each difficulty, half in Porto Marchar and half in Redes, the ink costs them a median of 77 ticks on easy, 109 on normal and 29 on hard. It is accepted that it costs so little on hard. `EdgeMarks` has a mark for the shell that comes and another for the cloud.
+The stains on the screen of who is inked are in `src/render/effects/InkLayer.ts`, over the vignette and under the marks at the edge and the bubbles. They never cover more than 35 % of it nor the two cells around the player. The rivals see less too, and may let a danger pass until they shake it off: over 200 splashes for each difficulty, half in Porto Marchar and half in Redes, the ink costs them a median of 39 ticks on easy, 39 on normal and 31 on hard, and more than 150 one time in four. It is accepted that it costs so little on hard. `EdgeMarks` has a mark for the shell that comes and another for the cloud.
 
 **How it is drawn.** `TrickStage` asks for each thing by its name with `put`, which adds the height of the ground and nowhere else, and tilts with the slope what lies on the floor, or hangs it from a bone of whoever has it. `Props` draws them all in one call, from `ITEM_SHAPES` and `PROP_SHAPES`, and `FloorMarks` draws in another what lies on the floor: shadows, rings, puddles, trails and the symbol of whose each skin and each shell is. Neither casts a shadow. Above `MOST_TRIANGLES` the shapes lose their ink outline, from the last one asked for to the first, but nothing is ever left out. A new item needs a silhouette that is told apart in black at 20 px.
 
@@ -321,6 +321,21 @@ What each body does is in `ANTICS`, in `src/characters/animation/antics.ts`: pos
 `isCarried(player)` is true while falling or on a slide: nothing hurts them and their hands are busy. On a slide no item is used, nothing is thrown and nobody slaps or is slapped: what was already coming fails, and a hand that was up or a shell that was spinning is lost by getting on. What they had on goes on wearing off, and the cloud goes down with them without passing to anybody. Shells bounce at the mouth and at the foot (`isStreetAhead`), and whoever is slipping, seated or gripped stays at the mouth.
 
 **How fast.** Of all that hurries a player only the highest counts (`boostOf`), so a turbo on top of the herbs or the pepper never goes above 1.5, and of all that holds them back only the lowest. Whoever has the hand up keeps the pace of the victim for as long as that victim can still be slapped.
+
+**What it does to the race.** Four rivals of the same skill, with the same mazes in both cases, from 600 to 1,500 for each map and difficulty. With slaps, items, turbos and slides all on, the median race changes this much against all of them off:
+
+| | Easy | Normal | Hard |
+| --- | --- | --- | --- |
+| Porto Marchar, first out | +0.9 % | +1.0 % | +2.3 % |
+| Porto Marchar, everybody | +1.0 % | +1.6 % | +2.7 % |
+| Redes, first out | +0.1 % | +0.3 % | -1.6 % |
+| Redes, everybody | -0.9 % | -1.0 % | -1.0 % |
+
+The limit is 5 %. The first one is out after 62 to 70 seconds, each seat wins from 23 % to 27 % of the races, and the routes, walked by an average player who knows the way, differ by 8.4 % at most. Turbos and slides together favour no route by more than 1.5 points over another. Nobody is hit twice in less than four seconds, and the longest spell without control with a trick in it is 1.9 seconds.
+
+The time without control must not grow by more than 25 %, and in Redes on hard it does: it goes from 0.16 to 0.23 seconds for each minute of race, 38 % more. It is accepted because there is almost none to begin with: what is added is less than a tenth of a second a minute.
+
+Taking one item out of the fair moves the median by less than 3 %. The ink is the one that weighs the most: without it everybody is 2.5 % quicker. One item given at second 20 wins its owner from none to five more races in a hundred; the herbs are the strongest, and the ink gives half of that. The rivals hardly make use of the garlic, because they already keep away from the chaser: it is for people.
 
 ### Adding a map
 

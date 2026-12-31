@@ -322,6 +322,6 @@ describe('a rival stained with ink', () => {
       while (state.players[0].mode !== 'out' && state.tick < start + 3000) stepMatch(level, state, [botInput(level, state, 0, mind)]);
       return state.tick - start;
     };
-    expect(ticksWith(150) - ticksWith(0)).toBeGreaterThanOrEqual(45);
+    expect(ticksWith(120) - ticksWith(0)).toBeGreaterThanOrEqual(45);
   });
 });

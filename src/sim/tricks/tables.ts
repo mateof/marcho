@@ -25,7 +25,7 @@ export const EFFECTS: Record<EffectId, Effect> = {
   scalded: { ...HARM, ticks: 60, pace: 0.6 },
   slipping: { ...HARM, ticks: 42, grip: 0.18, isHelpless: true },
   seated: { ...HARM, ticks: 42, isHelpless: true },
-  inked: { ...HARM, ticks: 150 },
+  inked: { ...HARM, ticks: 120 },
   drizzled: { ...HARM, ticks: 300, pace: 0.9, grip: 1 / 3 },
   gripped: { ...HARM, ticks: 42, isHelpless: true },
   winded: { ...PLAIN, ticks: 24, pace: 0.8 },
@@ -178,7 +178,7 @@ export const ARM = {
 };
 
 export const INK = {
-  shakenTicks: 18,
+  shakenTicks: 12,
   mostShakes: 5,
 };
 
