@@ -38,7 +38,7 @@ npm run check
 npm run balance
 ```
 
-- `npm run dev` also serves `/tools/mazes/`, a flat map of any maze: routes, cells, hazards, estimated seconds per skill, rules it breaks, four rivals racing and the fingerprints of the maze and the race. It takes `?difficulty=hard&seed=7`. It is not part of the build.
+- `npm run dev` also serves `/tools/mazes/`, a flat map of any maze: routes, cells, hazards, estimated seconds per skill, rules it breaks, four rivals racing and the fingerprints of the maze and the race. It takes `?difficulty=hard&seed=7&round=2`. It is not part of the build.
 - `npm run dev` also serves `/tools/world/`, the maze in 3D: a race with or without autopilot, the menu backdrop and the wardrobe, with draw calls and triangles. It takes `?difficulty=hard&seed=7`, `&auto` for the autopilot, `&play` to start at once, `&quality=low|medium|high` and `&bare` to hide the panel. It is not part of the build.
 - `npm run dev` also serves `/tools/cover/`, which draws `public/cover.png` and `public/icon.png` to download. It is not part of the build either.
 - `npm run balance` generates 10,000 mazes per difficulty, checks every rule, walks the routes and races the rivals. `npm run balance 300` is enough while changing things.
@@ -72,8 +72,8 @@ npm run balance
 ### Contract for the drawing
 
 ```ts
-const level = generateLevel('normal', seed);
-const state = createMatch(level, { players: 4, round: 0 });
+const level = generateLevel('normal', seed, round);
+const state = createMatch(level, { players: 4, round });
 const seats = [null, createBot(level, 'easy', 1), createBot(level, 'normal', 2), createBot(level, 'hard', 3)];
 
 stepMatch(level, state, seatInputs(level, state, seats, playerInput));
@@ -89,20 +89,36 @@ Call `stepMatch` 60 times per second (`TICK_RATE`). The drawing reads `level` an
 
 **Exits.** `level.exits` has the four: `kind` (`long`, `middle` or `short`), `knots` (1 to 3, the danger to show on the map), `path` from the centre and the indexes of its `hazards`.
 
+**Who is there.** `round` counts the races played in a row, from 0, and chooses with the difficulty the eight neighbours of the maze: `level.cast`. Any three rounds in a row bring all nineteen; on easy, from the third on, because the first two have no peliqueiro. The tables are in `src/sim/cast.ts`.
+
 **Input.** `x` and `z` go from -127 to 127. `jump` and `act` are the state of the button; the simulation finds the press.
 
 **Players.** Height is `heightOf(airTicks)`.
 
 | `mode` | Meaning |
 | --- | --- |
-| `running` | In control. `shieldTicks > 0`: nothing hurts them |
-| `stunned` | Cannot move for `modeTicks`; a blow may still push them |
+| `running` | In control, unless `heldBy` is not `null`: then the peliqueiro of that hazard carries them. `shieldTicks > 0`: nothing hurts them |
+| `stunned` | Cannot move for `modeTicks`; a blow may still push them. With `heldBy`, that hazard has them and moves them itself |
 | `reeled` | The thread drags them back along `reelPath`; `modeTicks` of `reelTicks` left |
 | `out` | Finished, at `finishedAt` through `exit` |
 
-`thread` is the list of cells walked. Draw a stretch only between neighbouring cells: after a setback the next cell may be far. `armed` means carrying a chestnut. `visionRadiusOf(level, player)` is how far they see, wider while `lookoutTicks > 0`.
+`thread` is the list of cells walked. Draw a stretch only between neighbouring cells: after a setback the next cell may be far. `armed` means carrying something to throw and `carries` says what: `chestnut` or `loaf`. `visionRadiusOf(level, player)` is how far they see, wider while `lookoutTicks > 0`.
 
-**Hazards.** Each one has `cell`, `axis` (the direction of the corridor), `variant` and `offset`. `hazardPose(hazard, state.tick)` gives what to draw:
+More about a player:
+
+| Field | Meaning |
+| --- | --- |
+| `greeted` | Hazards already greeted |
+| `hasteTicks` | Left of running faster after a greeting |
+| `sinkTicks` | Time on the ground among the cockles, which bite at `drag.biteTicks` |
+| `bittenTicks`, `shouts` | A dog holds the trousers, and how many times they have shouted at it |
+| `isPatched` | A dog has torn the trousers; it lasts the whole race |
+| `danceTicks` | Left of the dance that asking for music costs |
+| `adviceHeard` | Index in `level.advice` while near Quico |
+
+**Hazards.** Each one has `kind` (who it is), `look` (which of their looks, 0 or 1 for `herminia`), `cell`, `axis` (the direction of the corridor), `variant` (how it behaves) and `offset`. `hazardPose(hazard, hazardTick(state, index))` gives what to draw. Use `hazardTick` and not `state.tick`: a truce stops the clock of each hazard, and `isHazardCalm(state, index)` tells that it cannot hurt.
+
+
 
 | Field | Meaning |
 | --- | --- |
@@ -111,9 +127,13 @@ Call `stepMatch` 60 times per second (`TICK_RATE`). The drawing reads `level` an
 | `ticksLeft` | Until the stage ends |
 | `turn` | 0 to 1 within the whole cycle |
 
-`mechanicOf(variant)` gives `reach` along the corridor and `shape` with its measures. The bar turns `turn` of a circle around a pivot at `shape.pivotAcross` from the middle of the corridor, starting along the axis. The look is not decided here: the drawing chooses it from the variant and the kind of maze.
+`mechanicOf(variant)` gives `reach` along the corridor and `shape` with its measures. The bar turns `turn` of a circle around a pivot at `shape.pivotAcross` from the middle of the corridor, starting along the axis. The wave (`wave`) always runs towards positive `x` or `z`. Balbina (`dance`) throws forwards along the axis in the first half of `turn` and backwards in the second.
 
-**The rest.** `state.chaser` has a position, a facing and a `mode` (`asleep`, `warning`, `chasing`, `returning`, `defeated`). The chestnut `level.weapons[i]` is there while `state.weapons[i].readyAt <= state.tick`. `standingsOf(level, state)` gives the ranking.
+**What moves.** `state.movers` has the place, facing and `isActive` of every body that travels: the crabs, the wave, and the peliqueiro and the van of Chelo, whose hazards have a `track` of cells and no fixed place. Those two are only on the scene while `isActive`. `moverWarns` comes `warnTicks` before each pass.
+
+**Who helps.** `level.helpers` has the kind and cell of the two. Pressing `act` beside `farruco` starts a truce; `state.truces` has the circles where nothing hurts, with `helper: null` for the one behind the van. `quico` only talks: `level.advice[i]` has the side he `points` to and `isSure`. When he is sure he is wrong; when he hesitates he is right.
+
+**The rest.** `level.chaser` is `xabaril` or `cans`. `state.chaser` has a position, a facing and a `mode` (`asleep`, `warning`, `chasing`, `returning`, `defeated` and, for the dogs, `biting` and `sitting`). `state.pack` has the other dogs, which only follow. The chestnut `level.weapons[i]` is there while `state.weapons[i].readyAt <= state.tick`. `standingsOf(level, state)` gives the ranking.
 
 **Events**, valid until the next step:
 
@@ -121,16 +141,23 @@ Call `stepMatch` 60 times per second (`TICK_RATE`). The drawing reads `level` an
 | --- | --- |
 | `go`, `over` | The race starts and ends |
 | `jump`, `land` | A player leaves the ground and touches it again |
-| `stun` | A hazard hits a player |
+| `stun`, `shove` | A hazard hits a player; `shove` when it pushes them its own way |
+| `caught`, `released` | A hazard grabs a player and lets go |
 | `reel`, `reelEnd` | The thread starts and stops pulling, `to` the last `knot` or the `centre`. `hazard` is `null` when it was the chaser |
-| `pickup`, `gesture` | A chestnut is taken; the button is pressed with nothing to use |
+| `pickup`, `loaf`, `gesture` | A chestnut is taken; Remedios gives a loaf; the button is pressed with nothing to use |
+| `greet` | A player greets |
+| `moverWarns` | A travelling body is about to set off |
+| `truceStarts`, `truceEnds` | The music starts and stops |
+| `advice` | A player hears Quico |
+| `bite`, `letGo`, `dogSits` | A dog bites, lets go, or sits because it was shouted at in time |
+| `shout` | A player shouts at the dogs: «Pasa, can!». `count` is 1 to 3 while bitten and 0 before |
 | `chaserWakes`, `chaserGivesUp`, `chaserDefeated`, `chaserReturns` | Changes of the chaser |
 | `lookout` | A player opens the wide view |
 | `finish` | A player gets out |
 
 ### Adding a hazard
 
-Write a file in `src/sim/hazards/mechanics/`, add it to `MECHANICS` in `src/sim/hazards/index.ts` and copy the costs that `npm run balance` measures. The generator, the rivals and the tests pick it up; a test fails if it is not listed, never appears in a maze, has no safe moment or its costs are wrong.
+Write a file in `src/sim/hazards/mechanics/`, add it to `MECHANICS` in `src/sim/hazards/index.ts`, give each variant to somebody in `KIND_VARIANTS` in `src/sim/cast.ts` and copy the costs that `npm run balance` measures. The generator, the rivals and the tests pick it up; a test fails if it is not listed, never appears in a maze, has no safe moment or its costs are wrong.
 
 ## Licenza
 

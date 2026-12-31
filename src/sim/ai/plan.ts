@@ -29,14 +29,15 @@ function ticksUntilCaught(mind: BotMind, chaser: SeenChaser, cell: number): numb
 
 export function planPath(mind: BotMind, chaser: SeenChaser | null, isArmed: boolean): number[] {
   const { size, exits, zone } = mind.briefing;
-  const { refusedStep } = mind;
-  const fear = CHASER_COSTS[mind.skill] + mind.repelled * GROWING_FEAR;
+  const { refusedStep, advised } = mind;
+  const fear = CHASER_COSTS[mind.briefing.chaser][mind.skill] + mind.repelled * GROWING_FEAR;
   const threat = isArmed || chaser?.mode === 'returning' ? null : chaser;
   const search = cheapestFrom(size, mind.cell, (from, side, to, soFar) => {
     if (isKnownWall(mind, from, side, to)) return Infinity;
     const isRefused = refusedStep?.from === from && refusedStep.to === to;
+    const isAdvisedAgainst = advised !== null && advised.cell === from && advised.points !== side;
     const isKnown = isRemembered(mind, from) || isRemembered(mind, to);
-    const cost = TICKS_PER_CELL * (isKnown ? 1 : UNKNOWN_STEP) + mind.hazardCosts[to] + (isRefused ? REFUSED_COST : 0);
+    const cost = TICKS_PER_CELL * (isKnown ? 1 : UNKNOWN_STEP) + mind.hazardCosts[to] + (isRefused || isAdvisedAgainst ? REFUSED_COST : 0);
     if (isArmed || !zone.includes(to)) return cost;
     const isCaught = threat !== null && ticksUntilCaught(mind, threat, to) < soFar + TICKS_PER_CELL;
     const timesCaught = mind.caughtAt.filter((cell) => cell === to).length;

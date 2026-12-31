@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cheapestSide, problemsOf } from '../../tools/balance/levels';
+import { roundOf } from '../../tools/balance/rounds';
 import { fingerprint } from '../../src/sim/fingerprint';
 import { generateLevel } from '../../src/sim/maze/generate';
 import type { Difficulty, Level } from '../../src/sim/types';
@@ -18,9 +19,9 @@ function cheapestKind(level: Level, skill: Difficulty): string {
 export function studyLevels(difficulty: Difficulty, firstSeed: number, lastSeed: number): void {
   describe(`${difficulty} mazes ${firstSeed} to ${lastSeed}`, () => {
     const seeds = Array.from({ length: lastSeed - firstSeed + 1 }, (_, index) => firstSeed + index);
-    const levels = seeds.map((seed) => generateLevel(difficulty, seed));
+    const levels = seeds.map((seed) => generateLevel(difficulty, seed, roundOf(seed)));
 
-    it('are connected, with four fair exits, safe hazards, an escape from the chaser and weapons at hand', () => {
+    it('are connected, with four fair exits, safe hazards, the cast of the round, an escape from everybody and weapons at hand', () => {
       const broken = levels.flatMap((level) => problemsOf(level).map((problem) => `seed ${level.seed}: ${problem}`));
       expect(broken).toEqual([]);
     });
@@ -38,7 +39,7 @@ export function studyLevels(difficulty: Difficulty, firstSeed: number, lastSeed:
 
     it('come out the same when the seed is repeated', () => {
       for (const level of levels.slice(0, REPEATED)) {
-        expect(fingerprint(generateLevel(difficulty, level.seed))).toBe(fingerprint(level));
+        expect(fingerprint(generateLevel(difficulty, level.seed, level.round))).toBe(fingerprint(level));
       }
     });
   });

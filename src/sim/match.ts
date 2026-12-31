@@ -1,7 +1,12 @@
-import { createChaser, stepChaser } from './chaser';
+import { shoutAtDogs } from './dogs';
+import { createChaser, createPack, stepChaser } from './chaser';
 import { distancesFrom } from './maze/distances';
+import { stepMovers } from './movers';
+import { askForMusic, greet } from './neighbours';
 import { createPlayer, stepPlayer } from './player';
 import { cellAt } from './space';
+import { hearAdvice } from './advice';
+import { stepTruces } from './truces';
 import { MATCH, RULES } from './tuning';
 import type { Level, MatchPhase, MatchState, PlayerInput } from './types';
 import { collectWeapons, useWeapon } from './weapons';
@@ -25,6 +30,11 @@ export function createMatch(level: Level, options: MatchOptions): MatchState {
     players: Array.from({ length: players }, (_, index) => createPlayer(level.size, index + round)),
     chaser: createChaser(level),
     weapons: level.weapons.map(() => ({ readyAt: tick })),
+    movers: [],
+    pack: createPack(level),
+    truces: [],
+    hazardClocks: level.hazards.map(() => ({ delay: 0, calmUntil: tick })),
+    helpersReadyAt: level.helpers.map(() => tick),
     events: [],
   };
 }
@@ -40,18 +50,31 @@ export function phaseOf(state: MatchState): MatchPhase {
   return state.tick >= DROP_AT ? 'descent' : 'overview';
 }
 
+function act(level: Level, state: MatchState, index: number): void {
+  if (state.players[index].bittenTicks > 0 && shoutAtDogs(level, state, index)) return;
+  if (greet(level, state, index) || askForMusic(level, state, index) || shoutAtDogs(level, state, index)) return;
+  useWeapon(state, index);
+}
+
 export function stepMatch(level: Level, state: MatchState, inputs: readonly PlayerInput[]): void {
   state.events = [];
   if (state.over) return;
   state.tick += 1;
   if (state.tick < 0) return;
   if (state.tick === 0) state.events.push({ type: 'go' });
+  stepTruces(level, state);
   state.players.forEach((player, index) => {
     const input = inputs[index] ?? IDLE_INPUT;
     const acts = input.act && !player.actHeld && player.mode === 'running';
     stepPlayer(level, state, index, input);
-    if (acts && player.mode === 'running') useWeapon(state, index);
+    if (acts && player.mode === 'running' && player.heldBy === null) act(level, state, index);
+    hearAdvice(level, state, index);
   });
+  stepMovers(
+    level,
+    state,
+    state.players.map((_, index) => inputs[index] ?? IDLE_INPUT),
+  );
   collectWeapons(level, state);
   stepChaser(level, state);
   if (state.events.some(({ type }) => type === 'finish')) {

@@ -8,6 +8,7 @@ export interface BotSkill {
   distraction: number;
   wrongTurn: number;
   hesitationTicks: number;
+  dodges: number;
   preference: Record<RouteKind, number>;
 }
 
@@ -19,7 +20,8 @@ export const SKILLS: Record<Difficulty, BotSkill> = {
     caution: 4,
     distraction: 0.3,
     wrongTurn: 0.5,
-    hesitationTicks: 110,
+    hesitationTicks: 170,
+    dodges: 0.3,
     preference: { long: 0.7, middle: 0.1, short: 0.1 },
   },
   normal: {
@@ -29,7 +31,8 @@ export const SKILLS: Record<Difficulty, BotSkill> = {
     caution: 4,
     distraction: 0.14,
     wrongTurn: 0.4,
-    hesitationTicks: 80,
+    hesitationTicks: 150,
+    dodges: 0.6,
     preference: { long: 0.25, middle: 0.25, short: 0.25 },
   },
   hard: {
@@ -40,6 +43,7 @@ export const SKILLS: Record<Difficulty, BotSkill> = {
     distraction: 0.02,
     wrongTurn: 0.08,
     hesitationTicks: 15,
+    dodges: 0.9,
     preference: { long: 0.1, middle: 0.1, short: 0.7 },
   },
 };

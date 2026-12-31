@@ -24,6 +24,7 @@ export function useWeapon(state: MatchState, index: number): void {
     return;
   }
   player.armed = false;
+  player.carries = null;
   chaser.mode = 'defeated';
   chaser.modeTicks = CHASER.returnTicks;
   chaser.target = null;
@@ -40,6 +41,7 @@ export function collectWeapons(level: Level, state: MatchState): void {
     );
     if (weapon < 0) return;
     player.armed = true;
+    player.carries = 'chestnut';
     state.weapons[weapon].readyAt = state.tick + WEAPON.regrowTicks;
     state.events.push({ type: 'pickup', player: index, weapon });
   });

@@ -1,17 +1,20 @@
+import { castFor, chaserOf, helperOf } from '../cast';
 import { sideCellsOf } from '../hazards';
 import { nextRandom, type RandomSource } from '../random';
 import { RULES } from '../tuning';
 import type { Difficulty, Exit, Level, RouteKind } from '../types';
 import { carve } from './carve';
+import { placeConvoys } from './convoys';
 import { distancesFrom } from './distances';
 import { openRoutes, type Route, shuffled } from './exits';
 import { centreCell, type Grid, isJunction, isPlaza, neighbour, SIDES } from './grid';
+import { adviceFor, placeHelpers } from './helpers';
 import { openLoops } from './loops';
 import { type PlacedHazards, placeHazards } from './placeHazards';
 import { findTerritory, placeWeapons } from './territory';
 
-export const GENERATOR_VERSION = 1;
-const MOST_ATTEMPTS = 256;
+export const GENERATOR_VERSION = 2;
+const MOST_ATTEMPTS = 1024;
 const PLACEMENT_TRIES = 8;
 export const LOOKOUT_COUNT = 3;
 const LOOKOUT_FROM_CENTRE = 6;
@@ -62,7 +65,7 @@ function hazardsNear(grid: Grid, { hazards }: PlacedHazards): number[][] {
   return near;
 }
 
-function tryLevel(difficulty: Difficulty, seed: number, attempt: number): Level | null {
+function tryLevel(difficulty: Difficulty, seed: number, attempt: number, round: number): Level | null {
   const random = { seed: (Math.imul(seed, 7919) + Math.imul(attempt, 104729)) | 0 };
   nextRandom(random);
   const { size } = RULES[difficulty];
@@ -74,17 +77,23 @@ function tryLevel(difficulty: Difficulty, seed: number, attempt: number): Level 
     routes.map(({ path }) => path[path.length - 1]),
     random,
   );
+  const cast = castFor(difficulty, round);
   const territory = findTerritory(grid, routes, difficulty, random);
   if (!territory) return null;
   let placed: PlacedHazards | null = null;
   for (let tries = 0; tries < PLACEMENT_TRIES && !placed; tries++) {
-    placed = placeHazards(grid, routes, territory, difficulty, random);
+    placed = placeHazards(grid, routes, territory, difficulty, cast, random);
   }
   if (!placed) return null;
   const taken = new Set([...placed.hazards.map(({ cell }) => cell), ...territory.cells]);
   const weapons = placeWeapons(grid, routes, territory, (cell) => taken.has(cell));
   if (!weapons) return null;
   weapons.forEach((cell) => taken.add(cell));
+  const helpers = placeHelpers(grid, routes, helperOf(cast), (cell) => taken.has(cell), random);
+  if (!helpers) return null;
+  helpers.forEach(({ cell }) => taken.add(cell));
+  const convoys = placeConvoys(grid, routes, territory, placed.hazards, cast, random);
+  if (!convoys) return null;
   const lookouts = placeLookouts(grid, (cell) => taken.has(cell), random);
   if (!lookouts) return null;
   const exits = exitsOf(routes, placed);
@@ -99,17 +108,22 @@ function tryLevel(difficulty: Difficulty, seed: number, attempt: number): Level 
     open: grid.open,
     passages,
     exits,
-    hazards: placed.hazards,
+    hazards: [...placed.hazards, ...convoys],
     hazardsNear: hazardsNear(grid, placed),
     territory,
     weapons,
     lookouts,
+    round,
+    cast,
+    chaser: chaserOf(cast),
+    helpers,
+    advice: adviceFor(grid, helpers, exits, random),
   };
 }
 
-export function generateLevel(difficulty: Difficulty, seed: number): Level {
+export function generateLevel(difficulty: Difficulty, seed: number, round = 0): Level {
   for (let attempt = 0; attempt < MOST_ATTEMPTS; attempt++) {
-    const level = tryLevel(difficulty, seed, attempt);
+    const level = tryLevel(difficulty, seed, attempt, round);
     if (level) return level;
   }
   throw new Error(`No ${difficulty} maze for seed ${seed} in ${MOST_ATTEMPTS} attempts`);

@@ -4,12 +4,13 @@ import { fingerprint } from '../../src/sim/fingerprint';
 import { createMatch, IDLE_INPUT, phaseOf, skipOverview, stepMatch } from '../../src/sim/match';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { MATCH, TICK_RATE } from '../../src/sim/tuning';
-import { DIFFICULTIES, type Difficulty, type Level, type MatchState } from '../../src/sim/types';
+import { DIFFICULTIES, type Difficulty, type Level, type MatchState, type SimEvent } from '../../src/sim/types';
 import { problemsOf } from '../balance/levels';
 import { drawMap, MARKS, RIVAL_COLOURS, ROUTE_COLOURS, STAGE_COLOURS } from './drawMap';
 
 const SIDE_NAMES = ['east', 'south', 'west', 'north'];
 const MOST_SEARCHED = 2000;
+const SETBACKS: readonly SimEvent['type'][] = ['stun', 'reel', 'shove', 'caught', 'bite'];
 
 function find<Kind extends HTMLElement>(id: string): Kind {
   return document.getElementById(id) as Kind;
@@ -17,6 +18,7 @@ function find<Kind extends HTMLElement>(id: string): Kind {
 
 const canvas = find<HTMLCanvasElement>('map');
 const difficultyField = find<HTMLSelectElement>('difficulty');
+const roundField = find<HTMLInputElement>('round');
 const seedField = find<HTMLInputElement>('seed');
 const timeField = find<HTMLInputElement>('time');
 const speedField = find<HTMLSelectElement>('speed');
@@ -59,9 +61,13 @@ function restartRace(): void {
   setbacks = skills.map(() => 0);
 }
 
+function isSetback(event: SimEvent): event is Extract<SimEvent, { player: number }> {
+  return SETBACKS.includes(event.type);
+}
+
 function advance(): void {
   stepMatch(level, state, seatInputs(level, state, seats, IDLE_INPUT));
-  for (const event of state.events) if (event.type === 'stun' || event.type === 'reel') setbacks[event.player] += 1;
+  for (const event of state.events) if (isSetback(event)) setbacks[event.player] += 1;
 }
 
 function goTo(tick: number): void {
@@ -73,15 +79,16 @@ function goTo(tick: number): void {
 function hazardCounts(hazards: readonly number[]): string {
   const counts = new Map<string, number>();
   for (const index of hazards) {
-    const { variant } = level.hazards[index];
-    counts.set(variant, (counts.get(variant) ?? 0) + 1);
+    const { kind } = level.hazards[index];
+    counts.set(kind, (counts.get(kind) ?? 0) + 1);
   }
-  return Array.from(counts, ([variant, count]) => `${count} ${variant}`).join(', ');
+  return Array.from(counts, ([kind, count]) => `${count} ${kind}`).join(', ');
 }
 
 function showLevel(): void {
   const problems = problemsOf(level);
   find('problems').textContent = problems.length > 0 ? problems.join('; ') : 'Meets every rule';
+  find('cast').textContent = level.cast.join(', ');
   find('levelHash').textContent = fingerprint(level);
   find('routes').replaceChildren(
     ...level.exits.map(({ kind, side, path, hazards, costs }, index) =>
@@ -120,13 +127,14 @@ function show(): void {
   );
 }
 
-function open(difficulty: Difficulty, seed: number): void {
-  level = generateLevel(difficulty, seed);
+function open(difficulty: Difficulty, seed: number, round: number): void {
+  level = generateLevel(difficulty, seed, round);
   skills = [...DIFFICULTIES, difficulty];
   isPlaying = false;
   difficultyField.value = difficulty;
   seedField.value = String(seed);
-  history.replaceState(null, '', `?difficulty=${difficulty}&seed=${seed}`);
+  roundField.value = String(round);
+  history.replaceState(null, '', `?difficulty=${difficulty}&seed=${seed}&round=${round}`);
   restartRace();
   timeField.min = String(state.tick);
   timeField.max = String(MATCH.limitTicks);
@@ -134,16 +142,20 @@ function open(difficulty: Difficulty, seed: number): void {
   show();
 }
 
+function askedRound(): number {
+  return Math.max(0, Math.floor(Number(roundField.value)));
+}
+
 function openFromFields(change = 0): void {
-  open(difficultyField.value as Difficulty, Math.max(1, Math.floor(Number(seedField.value)) + change));
+  open(difficultyField.value as Difficulty, Math.max(1, Math.floor(Number(seedField.value)) + change), askedRound());
 }
 
 function searchBroken(): void {
   const difficulty = difficultyField.value as Difficulty;
   const first = Number(seedField.value) + 1;
   for (let seed = first; seed < first + MOST_SEARCHED; seed++) {
-    if (problemsOf(generateLevel(difficulty, seed)).length === 0) continue;
-    open(difficulty, seed);
+    if (problemsOf(generateLevel(difficulty, seed, askedRound())).length === 0) continue;
+    open(difficulty, seed, askedRound());
     return;
   }
   find('problems').textContent = `No broken maze between ${first} and ${first + MOST_SEARCHED - 1}`;
@@ -174,6 +186,7 @@ find('legend').replaceChildren(
 find('controls').addEventListener('submit', (event) => event.preventDefault());
 difficultyField.addEventListener('change', () => openFromFields());
 seedField.addEventListener('change', () => openFromFields());
+roundField.addEventListener('change', () => openFromFields());
 find('previous').addEventListener('click', () => openFromFields(-1));
 find('next').addEventListener('click', () => openFromFields(1));
 find('broken').addEventListener('click', searchBroken);
@@ -187,5 +200,5 @@ addEventListener('resize', show);
 
 const asked = new URLSearchParams(location.search);
 const askedDifficulty = DIFFICULTIES.find((difficulty) => difficulty === asked.get('difficulty')) ?? 'normal';
-open(askedDifficulty, Number(asked.get('seed')) || 1);
+open(askedDifficulty, Number(asked.get('seed')) || 1, Number(asked.get('round')) || 0);
 requestAnimationFrame(frame);
