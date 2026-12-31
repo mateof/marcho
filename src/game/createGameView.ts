@@ -6,11 +6,12 @@ import type { Speech } from '../render/effects/Bubbles';
 import { firstGuess, QUALITY_PRESETS, QualityGovernor, type QualityLevel } from '../render/quality';
 import { Showroom } from '../render/Showroom';
 import { WorldView } from '../render/WorldView';
+import { levelSteps } from '../sim/maze/generate';
 import { NO_TRICKS } from '../sim/tricks';
 import { MATCH, TICK_RATE } from '../sim/tuning';
 import type { Level, MatchState } from '../sim/types';
 import type { FreeScene, GameView, MatchSetup } from './contract';
-import { levelFor, MatchRun } from './MatchRun';
+import { MatchRun } from './MatchRun';
 
 const SLICE_MS = 10;
 const LONGEST_FRAME = 0.1;
@@ -119,25 +120,27 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
     const checkTurn = (): void => {
       if (mine !== turn || isDisposed) throw new DOMException('Another scene took its place', 'AbortError');
     };
+    const inSlices = async <Step, Result>(steps: Generator<Step, Result>, onSlice: (step: Step) => void): Promise<Result> => {
+      let since = performance.now();
+      let step = steps.next();
+      while (!step.done) {
+        if (performance.now() - since > SLICE_MS) {
+          onSlice(step.value);
+          await nextFrame();
+          if (mine !== turn || isDisposed) steps.return(undefined as never);
+          checkTurn();
+          since = performance.now();
+        }
+        step = steps.next();
+      }
+      return step.value;
+    };
     onProgress(0);
     await nextFrame();
     checkTurn();
     const entrants = setup.seats.map(entrantOf);
-    const level = levelFor(setup);
-    const steps = WorldView.assemble({ level, entrants, atlas, speech: options.speech ?? null, showcaseRadius });
-    let since = performance.now();
-    let step = steps.next();
-    while (!step.done) {
-      if (performance.now() - since > SLICE_MS) {
-        onProgress(step.value);
-        await nextFrame();
-        if (mine !== turn || isDisposed) steps.return(undefined as never);
-        checkTurn();
-        since = performance.now();
-      }
-      step = steps.next();
-    }
-    const world = step.value;
+    const level = await inSlices(levelSteps(setup.difficulty, setup.seed, setup.round, setup.map), () => {});
+    const world = await inSlices(WorldView.assemble({ level, entrants, atlas, speech: options.speech ?? null, showcaseRadius }), onProgress);
     try {
       const { clientWidth, clientHeight } = canvas;
       world.rig.resize(Math.max(1, clientWidth), Math.max(1, clientHeight));

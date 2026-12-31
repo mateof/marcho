@@ -151,6 +151,15 @@ function skin(shape: ShapeBuilder): void {
 
 const peelTip = (shape: ShapeBuilder): unknown => shape.cylinder(0.055, 0.06, 0.08, 5, 0x6b4a1f, { at: [0, 0.44, 0] });
 
+function halfPeeled(shape: ShapeBuilder): void {
+  shape.add(tube([[0.3, -0.54, 0], [0.16, -0.42, 0], [0.01, -0.2, 0], [-0.04, 0.06, 0]], [0.05, 0.13, 0.17, 0.17], 6), PEEL, { glow: 0.1 });
+  shape.add(tube([[-0.04, 0.02, 0], [0, 0.26, 0], [0.12, 0.46, 0], [0.22, 0.56, 0]], [0.12, 0.13, 0.1, 0.01], 6), GARLIC, { glow: 0.2 });
+  shape.add(tube([[-0.12, 0.08, 0.02], [-0.3, 0.12, 0.04], [-0.44, -0.06, 0.04], [-0.46, -0.3, 0.04]], [0.08, 0.1, 0.09, 0.01], 4), 0xf5bd35, { glow: 0.1 });
+  shape.add(tube([[0.06, 0.08, 0.02], [0.26, 0.1, 0.04], [0.42, -0.06, 0.04], [0.46, -0.26, 0.04]], [0.08, 0.1, 0.09, 0.01], 4), 0xf5bd35, { glow: 0.1 });
+}
+
+const bananaTip = (shape: ShapeBuilder): unknown => shape.rod([0.27, -0.52, 0], [0.35, -0.58, 0], 0.055, 5, 0x6b4a1f);
+
 function cloud(shape: ShapeBuilder): void {
   shape.ball(0.34, 0xdfe6f2, { at: [0, 0.1, 0], glow: 0.15 }, 8, 4);
   shape.ball(0.24, 0xc3cde2, { at: [0.36, -0.02, 0], glow: 0.15 }, 6, 4);
@@ -229,7 +238,7 @@ export const ITEM_SHAPES: Record<ItemId, () => BufferGeometry> = {
   allo: () => outlined(garlicString),
   herbas: () => outlined(bottle, sprig),
   pemento: () => outlined(pepper),
-  platano: () => outlined(skin, peelTip),
+  platano: () => outlined(halfPeeled, bananaTip),
   orballo: () => outlined(cloud, (shape) => {
     grumpyFace(shape);
     drops(shape);
@@ -304,6 +313,7 @@ function coil(shape: ShapeBuilder): void {
 }
 
 export const PROP_SHAPES = {
+  peel: () => outlined(skin, peelTip),
   basket: () => drawn(basket),
   cloth: () => drawn(checkedCloth),
   pot: () => drawn((shape) => {

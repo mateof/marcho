@@ -166,7 +166,7 @@ export interface PlacedSlides {
   heights: Int8Array;
 }
 
-export function placeSlides(
+export function* placeSlides(
   grid: Grid,
   { drops, heights }: Relief,
   routes: readonly Route[],
@@ -175,7 +175,7 @@ export function placeSlides(
   { busy, dangers }: { busy: ReadonlySet<number>; dangers: ReadonlySet<number> },
   maze: CostlyMaze,
   random: RandomSource,
-): PlacedSlides | null {
+): Generator<void, PlacedSlides | null> {
   const { size } = grid;
   const ways = routes.map(({ path }) => path);
   const ends = ways.map((path) => path[path.length - 1]);
@@ -195,10 +195,11 @@ export function placeSlides(
   const served = new Set<number>();
   let built = grid;
   let ground = heights;
-  const tryAt = ({ path, route }: Site): void => {
+  const tryAt = function* ({ path, route }: Site): Generator<void, void> {
     if (slides.some((other) => path.some((cell) => other.path.some((taken) => cellsApart(size, cell, taken) < CELLS_BETWEEN_SLIDES)))) return;
     const filled = walledIn(built, path.slice(1, -1));
     if (routeServed(filled, [ways[route]], path) < 0 || !keepsEverybodyFree(built, filled, maze.zone)) return;
+    yield;
     const toExit = stepsTo(filled, ends);
     if (!drops.every((drop) => isWorthTaking(toExit, drop))) return;
     const kind = kinds[slides.length % 2];
@@ -213,7 +214,8 @@ export function placeSlides(
     for (const site of sites) {
       if (slides.length === count) return { slides, grid: built, heights: ground };
       if (isForAnother && served.has(site.route)) continue;
-      tryAt(site);
+      yield* tryAt(site);
+      yield;
     }
   }
   return slides.length === count ? { slides, grid: built, heights: ground } : null;

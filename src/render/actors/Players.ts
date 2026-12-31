@@ -20,10 +20,11 @@ import { type GroundAt, groundOf, lieOf } from '../maze/ground';
 import { showTrinkets } from '../shadelessTrinkets';
 import { Antics } from './Antics';
 import { clipOfPlayer } from './playerClip';
-import { Silhouette } from './Silhouette';
+import { COVERS_ORDER, Silhouette } from './Silhouette';
 import { type Footing, Tokens } from './Tokens';
 
 export const PLAYER_SIZE = 1.5;
+export const TOKEN_SIZE = PLAYER_SIZE * 0.62;
 const TURN_SPEED = 14;
 const GESTURE_SECONDS = 2.6;
 const SUNK = 0.34;
@@ -122,6 +123,7 @@ export class Players {
       holder.scale.setScalar(PLAYER_SIZE);
       holder.rotation.order = 'YXZ';
       model.mesh.receiveShadow = true;
+      if (index > 0) model.mesh.renderOrder = COVERS_ORDER;
       this.group.add(holder);
       const mess = new Mess(model);
       const antics = new Antics(index);
@@ -190,7 +192,7 @@ export class Players {
         isShielded: shieldLeft(players[index]) > 0,
         isVisible: index === 0 || this.vision.sees(x, z, BODY_ROOM),
       })),
-      PLAYER_SIZE * 0.62,
+      TOKEN_SIZE,
     );
   }
 

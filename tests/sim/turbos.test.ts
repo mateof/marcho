@@ -71,6 +71,16 @@ describe('a coffee pot beside the street', () => {
     expect(turbosIn(run(STILL, 1))).toBe(1);
   });
 
+  it('makes nobody wait for the next one of the same street', () => {
+    const { level, player, run, potX } = streetWithTurbo();
+    const next = level.exits[0].path[STEP + 2];
+    level.turbos.push({ cell: next, x: centreX(level.size, next), z: TURBOS.aside });
+    player.x = potX - 2;
+    const events = run(EASTWARDS, 120);
+    expect(events.flatMap((event) => (event.type === 'turbo' ? [event.turbo] : []))).toEqual([0, 1]);
+    expect(player.sips.map(({ turbo }) => turbo)).toEqual([0, 1]);
+  });
+
   it('serves everybody apart, so that whoever comes first takes it from nobody', () => {
     const { level, potX } = streetWithTurbo();
     const state = startAt(level, 3);

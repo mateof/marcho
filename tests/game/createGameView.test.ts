@@ -128,6 +128,21 @@ describe('createGameView', () => {
     expect(started.mock.contexts.every((run) => (run as MatchRun).level.seed === 2)).toBe(true);
   });
 
+  it('lets the page breathe while it looks for a maze, and forgets it if somebody leaves', async () => {
+    let clock = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => (clock += 20));
+    const assemble = vi.spyOn(WorldView, 'assemble');
+    let breaths = 0;
+    const breathing = setInterval(() => {
+      breaths += 1;
+      if (breaths === 5) view.showCharacter('maruxa', PEOPLE.maruxa.outfit, place);
+    }, 0);
+    await expect(view.prepare({ ...setup(1), map: 'redes' }, () => {})).rejects.toMatchObject({ name: 'AbortError' });
+    clearInterval(breathing);
+    expect(breaths).toBeGreaterThanOrEqual(5);
+    expect(assemble).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['the character', () => view.showCharacter('maruxa', PEOPLE.maruxa.outfit, place)],
     ['the menu', () => view.showBackdrop()],

@@ -164,11 +164,11 @@ describe('the shapes of the tricks', () => {
     const [me] = state.players;
     const at = { x: me.x, z: me.z };
     match.draw();
-    expect(kindsIn(match)).toEqual([]);
+    expect(kindsIn(match)).toEqual(['own']);
     for (const item of ITEM_IDS) {
       me.item = item;
       match.draw();
-      expect(kindsIn(match)).toEqual([item]);
+      expect(kindsIn(match)).toEqual([item, 'own']);
     }
     me.item = null;
     const looks = { chestnut: ['chestnut', 'target'], loaf: ['loaf', 'target'], fire: ['dot'], orballo: ['orballo', 'shadow'], tinta: ['tinta'], polbo: ['polbo', 'raxo', 'raxoTip'] } as const;
@@ -178,11 +178,11 @@ describe('the shapes of the tricks', () => {
       expect(kindsIn(match), trick).toEqual(expect.arrayContaining([...look]));
       tricks.threats = [];
       for (let frame = 0; frame < 30; frame++) match.draw();
-      expect(kindsIn(match), trick).toEqual([]);
+      expect(kindsIn(match), trick).toEqual(['own']);
     }
-    for (const trick of ['platano', 'vieira', 'fire'] as const) {
+    for (const [trick, look] of [['platano', 'peel'], ['vieira', 'vieira'], ['fire', 'fire']] as const) {
       match.world.update({ ...match.run.snapshot(), bodies: [{ ...bodyAt(at.x, at.z), trick, vx: 0.1 }] }, 0);
-      expect(new Set(drawnProps(match.world['tricks']).map(({ id }) => id)), trick).toEqual(new Set([trick]));
+      expect(new Set(drawnProps(match.world['tricks']).map(({ id }) => id)), trick).toEqual(new Set([look]));
     }
     const dressed = { flame: ['pot', 'flame', 'flames'], umbrella: ['umbrella'], garlic: ['collar', 'smell'], herbs: ['dot', 'trail'], pepper: ['trail'], gripped: ['coil'] } as const;
     for (const effect of ['flame', 'umbrella', 'garlic', 'herbs', 'pepper', 'gripped'] as const) {
@@ -191,7 +191,7 @@ describe('the shapes of the tricks', () => {
       expect(kindsIn(match), effect).toEqual(expect.arrayContaining([...dressed[effect]]));
       me.effects[effect] = 0;
       for (let frame = 0; frame < 10; frame++) match.draw();
-      expect(kindsIn(match), effect).toEqual([]);
+      expect(kindsIn(match), effect).toEqual(['own']);
     }
     match.world.dispose();
   });
@@ -254,7 +254,7 @@ describe('the tricks on a slope', () => {
       snapshot.state.players[0].item = 'platano';
       draw({ bodies: [bodyAt(3, 0)] });
       const puddle = drawnMarks(stage).findIndex(({ kind }) => kind === 'puddle');
-      return { rim: pointOnMark(stage, puddle, 0.9, 0), upright: partsOf('platano').map(uprightOf) };
+      return { rim: pointOnMark(stage, puddle, 0.9, 0), upright: [...partsOf('platano'), ...partsOf('peel')].map(uprightOf) };
     });
     expect(onTheSlope.rim.y - slope(onTheSlope.rim.x, 0)).toBeCloseTo(0.06);
     const [[held, dropped], [heldOnTheFlat, droppedOnTheFlat]] = [onTheSlope.upright, onTheFlat.upright];

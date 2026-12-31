@@ -5,11 +5,12 @@ import { BODY_BONES, type BodyBone, HAND, type Point } from '../../characters/ri
 import { placeOnSlide } from '../../sim/slides';
 import { centreX, centreZ } from '../../sim/space';
 import { spinLeft } from '../../sim/tricks/shells';
-import { CLOUD, EFFECTS, FIRE, RING, SHELL } from '../../sim/tricks/tables';
+import { CLOUD, EFFECTS, FIRE, SHELL } from '../../sim/tricks/tables';
 import type { Threat, TrickBody, Tricks } from '../../sim/tricks/types';
 import type { Level, PlayerState, SimEvent } from '../../sim/types';
 import { comingShare } from '../actors/Antics';
-import type { Body } from '../actors/Players';
+import { type Body, TOKEN_SIZE } from '../actors/Players';
+import { tokenSize } from '../actors/Tokens';
 import { CAMERA_TILT } from '../CameraRig';
 import { PALETTE, PLAYER_COLOURS } from '../core/palette';
 import type { Triple } from '../core/ShapeBuilder';
@@ -67,6 +68,12 @@ const UP = new Vector3(0, 1, 0);
 const FARTHEST = 9;
 const PLATE_HEIGHT = 1.1;
 const LICKS = 5;
+const TARGET_SIZE = 1.45;
+const BESIDE = 2.2;
+const TOKEN_ROOM = 1.4;
+const OVER_THE_PEELS = 0.5;
+const OVER_THE_CROWD = 2.5;
+const OWN_CLOUD_RISES = 0.9;
 const LICK_LENGTH = 0.66;
 const DODGED_REACH = 0.7;
 const THROW_FROM = 2.1;
@@ -166,11 +173,28 @@ export class TrickStage {
       this.mark({ kind: 'puddle', x, z, size: CLOUD.puddleRadius * 1.15, share: smooth(0, 24, ticksLeft), phase: this.seconds * 0.7 });
     }
     for (const body of bodies) this.lay(body, places, state.players);
+    this.findMe(state.players, tricks, places, bodies);
+    for (const threat of tricks.threats) this.markTheFall(threat);
     for (const id of this.shells.keys()) if (!bodies.some((body) => body.id === id)) this.shells.delete(id);
     this.blowAway();
     if (state.tick >= 0) this.layBaskets(tricks);
     this.props.show();
     this.marks.show();
+  }
+
+  private findMe(players: readonly PlayerState[], { puddles }: Tricks, places: Snapshot['places'], bodies: readonly TrickBody[]): void {
+    const { x, z, footing } = places[OWN];
+    if (players[OWN].mode === 'out') return;
+    const isBeside = (spot: Spot): boolean => Math.hypot(spot.x - x, spot.z - z) < BESIDE;
+    const isCrowded = places.some((place, index) => index !== OWN && players[index].mode !== 'out' && isBeside(place));
+    if (!isCrowded && ![...bodies, ...puddles].some(isBeside)) return;
+    const size = tokenSize(TOKEN_SIZE, footing?.lift ?? 0);
+    this.mark({ kind: 'own', x, z, size: size * TOKEN_ROOM, share: isCrowded ? OVER_THE_CROWD : OVER_THE_PEELS, phase: size, tint: TINTS[OWN] });
+  }
+
+  private markTheFall(threat: Threat): void {
+    const { trick, x, z } = threat;
+    if (trick === 'chestnut' || trick === 'loaf') this.mark({ kind: 'target', x, z, size: TARGET_SIZE, share: comingShare(threat) });
   }
 
   private sees({ x, z }: Spot): boolean {
@@ -225,8 +249,10 @@ export class TrickStage {
     const heading = Math.atan2(facingX, facingZ);
     if (guest.flame > 0.01) this.light(guest.flame, body, place);
     if (effects.umbrella > 0) {
+      const isMine = index === OWN;
+      const wide = isMine ? 0.64 : 0.74;
       const opened = smooth(EFFECTS.umbrella.ticks, EFFECTS.umbrella.ticks - 10, effects.umbrella);
-      guest.umbrella = onBody(body, 'chest', [0.06, 1.42, -0.5], [-0.62, 0, 0], [opened * 0.74, 0.74, opened * 0.74]);
+      guest.umbrella = onBody(body, 'chest', [0.06, isMine ? 1.62 : 1.42, isMine ? -0.62 : -0.5], [-0.62, 0, 0], [opened * wide, wide, opened * wide]);
       this.props.add('umbrella', guest.umbrella);
     }
     if (effects.garlic > 0) {
@@ -358,7 +384,6 @@ export class TrickStage {
     const giver = people[by];
     const from = places[by];
     if (trick === 'chestnut' || trick === 'loaf') {
-      this.mark({ kind: 'target', x, z, size: RING.radius + 0.2, share, tint: TINTS[by % 4] });
       const spot = { x: mix(from.x, x, share), z: mix(from.z, z, share) };
       const [start, end] = [this.groundAt(from.x, from.z) + from.height + THROW_FROM, this.groundAt(x, z) + 0.5];
       this.put(trick, spot, mix(start, end, share) + 4 * share * (1 - share) * THROW_RISE - this.groundAt(spot.x, spot.z), [this.isStill ? 0 : share * 9, 0, 0], 1.15);
@@ -403,7 +428,7 @@ export class TrickStage {
       return;
     }
     const under = places[holder];
-    const over = new Vector3(under.x, this.groundAt(under.x, under.z) + CLOUD_HEIGHT, under.z);
+    const over = new Vector3(under.x, this.groundAt(under.x, under.z) + CLOUD_HEIGHT + (holder === OWN ? OWN_CLOUD_RISES : 0), under.z);
     if (coming) {
       const sent = places[coming.by];
       const away = Math.hypot(sent.x - under.x, sent.z - under.z);
@@ -437,7 +462,7 @@ export class TrickStage {
       const settled = smooth(0, 20, body.ticksLeft);
       this.mark({ kind: 'shadow', x, z, size: 0.75, alpha: 0.7 * settled });
       this.mark({ kind: 'owner', x, z, size: 0.95, share: by % 4, tint: TINTS[by % 4], alpha: settled });
-      this.put('platano', { x, z }, 0.12, [0, body.id * 1.3, 0], 1.2 * settled);
+      this.put('peel', { x, z }, 0.12, [0, body.id * 1.3, 0], 1.2 * settled);
     } else if (trick === 'vieira') this.roll(body, places[by], players[by]);
   }
 
