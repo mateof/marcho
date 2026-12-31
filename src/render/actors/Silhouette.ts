@@ -1,14 +1,15 @@
-import { GreaterDepth, MeshBasicMaterial, SkinnedMesh } from 'three';
+import { GreaterDepth, MeshBasicMaterial, ReplaceStencilOp, SkinnedMesh } from 'three';
 import type { CharacterModel } from '../../characters/CharacterModel';
 import { Owned } from '../core/Owned';
 import { PALETTE, PLAYER_COLOURS } from '../core/palette';
 
 export const COVERS_ORDER = -2;
+export const SILHOUETTE_STENCIL = 1;
 const SILHOUETTE_ORDER = -1;
 const RIM = 0.045;
 
 function flat(color: number, grown: number): MeshBasicMaterial {
-  const material = new MeshBasicMaterial({ color, depthFunc: GreaterDepth, depthWrite: false });
+  const material = new MeshBasicMaterial({ color, depthFunc: GreaterDepth, depthWrite: false, stencilWrite: true, stencilRef: SILHOUETTE_STENCIL, stencilZPass: ReplaceStencilOp });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `transformed += normalize(objectNormal) * ${grown.toFixed(3)};\n#include <project_vertex>`);
   };

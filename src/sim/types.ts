@@ -121,6 +121,7 @@ export interface Fall {
   ticksLeft: number;
   toX: number;
   toZ: number;
+  jumpHeight?: number;
 }
 
 export type PlayerMode = 'running' | 'stunned' | 'reeled' | 'out';

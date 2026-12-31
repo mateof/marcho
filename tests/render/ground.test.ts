@@ -1,11 +1,13 @@
-import { GreaterDepth, MeshBasicMaterial, SkinnedMesh } from 'three';
-import { describe, expect, it } from 'vitest';
+import { GreaterDepth, KeepStencilOp, MeshBasicMaterial, type MeshLambertMaterial, NotEqualStencilFunc, ReplaceStencilOp, SkinnedMesh } from 'three';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MatchRun } from '../../src/game/MatchRun';
 import { placeOf, Players } from '../../src/render/actors/Players';
 import { COVERS_ORDER } from '../../src/render/actors/Silhouette';
 import { drape, MOST_SPANS } from '../../src/render/actors/threadPieces';
 import { Vision } from '../../src/render/core/Vision';
 import { redes } from '../../src/render/maps/redes';
+import { Decals } from '../../src/render/maze/Decals';
+import { Floor } from '../../src/render/maze/Floor';
 import { footingOf } from '../../src/render/maze/footings';
 import { CLIFF, groundOf, lieOf, slopesOf } from '../../src/render/maze/ground';
 import { layTown } from '../../src/render/maze/town';
@@ -15,9 +17,14 @@ import { isSolid } from '../../src/sim/maze/blocks';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { type Side, SIDES, STEP_X, STEP_Z, isOpen, neighbour, sideBetween } from '../../src/sim/maze/grid';
 import { centreX, centreZ } from '../../src/sim/space';
-import { MAZE, RELIEF, STREAM } from '../../src/sim/tuning';
+import { reel } from '../../src/sim/setbacks';
+import { MAZE, PLAYER, RELIEF, STREAM } from '../../src/sim/tuning';
 import { DIFFICULTIES, type Level } from '../../src/sim/types';
 import { hasPassage } from '../../src/sim/walls';
+import { stubCanvas } from '../support/blankCanvas';
+
+beforeEach(stubCanvas);
+afterEach(() => vi.unstubAllGlobals());
 
 const HALF = MAZE.cell / 2;
 const A_HAIR = 0.001;
@@ -134,6 +141,24 @@ describe('what stands on the ground', () => {
   });
 });
 
+describe('the marks on the ground', () => {
+  it('lie on the ground of their own side of every wall and every drop', () => {
+    for (const level of [...levels, generateLevel('easy', 15, 0, 'redes')]) {
+      const groundAt = groundOf(level);
+      const cells = Array.from(level.open.keys()).filter((cell) => !isSolid(level, cell));
+      const marks = cells.flatMap((cell) => [1, 1.62].map((cellsWide) => ({ kind: 'path' as const, x: centreX(level.size, cell), z: centreZ(level.size, cell), width: MAZE.cell * cellsWide, depth: MAZE.cell * cellsWide, color: 0, when: 'overview' as const })));
+      const place = new Decals(marks, groundAt).mesh.geometry.getAttribute('position');
+      for (let first = 0; first < place.count; first += 3) {
+        const [middleX, middleZ] = [0, 2].map((axis) => [0, 1, 2].reduce((sum, corner) => sum + place.getComponent(first + corner, axis), 0) / 3);
+        for (let corner = first; corner < first + 3; corner++) {
+          const towards = (at: number, middle: number): number => at + (middle - at) * 0.0002;
+          expect(Math.abs(place.getY(corner) - groundAt(towards(place.getX(corner), middleX), towards(place.getZ(corner), middleZ)))).toBeLessThan(0.05);
+        }
+      }
+    }
+  });
+});
+
 describe('the slopes', () => {
   it('point uphill, one mark for each', () => {
     for (const level of levels) {
@@ -164,6 +189,26 @@ describe('the silhouette', () => {
     }
     players.dispose();
     expect(freed).toHaveLength(2);
+  });
+});
+
+describe('the high street in front of whoever is at the foot of a drop', () => {
+  it('leaves uncovered the silhouette, which only what covers the body can light', () => {
+    const level = levels[0];
+    const players = new Players([{ role: 'suso' }], new MeshBasicMaterial(), level, new Vision());
+    const layers: MeshBasicMaterial[] = [];
+    players.group.traverse((part) => {
+      if (part instanceof SkinnedMesh && part.material.depthFunc === GreaterDepth) layers.push(part.material);
+    });
+    const floor = new Floor(level, redes.zones);
+    const street = floor.mesh.material as MeshLambertMaterial;
+    expect(layers.map(({ stencilWrite, stencilZPass, stencilRef }) => [stencilWrite, stencilZPass, stencilRef])).toEqual(layers.map(() => [true, ReplaceStencilOp, street.stencilRef]));
+    expect(layers).toHaveLength(2);
+    expect(street).toMatchObject({ stencilWrite: true, stencilFunc: NotEqualStencilFunc, stencilZPass: KeepStencilOp });
+    expect(street.stencilRef).toBeGreaterThan(0);
+    expect(floor.mesh.renderOrder).toBeGreaterThan(COVERS_ORDER + 1);
+    players.dispose();
+    floor.dispose();
   });
 });
 
@@ -224,6 +269,53 @@ describe('a body that falls', () => {
       [last, highest, lowest] = [height, Math.max(highest, height), Math.min(lowest, height)];
     }
     expect(highest - lowest).toBeGreaterThan(1);
+  });
+
+  it('starts down from where the jump had taken it, and lands on the ground', () => {
+    const [level] = levels;
+    const groundAt = groundOf(level);
+    const { from, to } = level.drops[0];
+    const side = sideBetween(level.size, from, to);
+    const run = new MatchRun(level, { map: 'redes', difficulty: level.difficulty, seed: level.seed, round: 0, seats: [...seats] });
+    const [player] = run.state.players;
+    run.state.tick = 1000;
+    const [x, z] = besideEdge(level, from, side, -0.02, 0);
+    Object.assign(player, { x, z, vx: STEP_X[side] * PLAYER.speed, vz: STEP_Z[side] * PLAYER.speed, mode: 'running', thread: [from], airTicks: PLAYER.jumpTicks / 2 });
+    run.input = { x: STEP_X[side] * 127, z: STEP_Z[side] * 127, jump: false, act: false };
+    const heightNow = (): number => groundAt(player.x, player.z) + placeOf(player, 0).height;
+    let last = heightNow();
+    expect(last - groundAt(player.x, player.z)).toBeCloseTo(PLAYER.jumpHeight);
+    for (let tick = 0; tick <= RELIEF.fallTicks; tick++) {
+      run.advance(1 / 60 + 1e-6);
+      expect(Math.abs(heightNow() - last)).toBeLessThan(0.3);
+      last = heightNow();
+    }
+    expect(player.fall).toBeNull();
+    expect(placeOf(player, 0).height).toBe(0);
+  });
+
+  it('is pulled back up a drop by its thread little by little, without sinking into the ground', () => {
+    for (const level of levels) {
+      const groundAt = groundOf(level);
+      for (const { from, to } of level.drops) {
+        const run = new MatchRun(level, { map: 'redes', difficulty: level.difficulty, seed: level.seed, round: 0, seats: [...seats] });
+        const [player] = run.state.players;
+        run.state.tick = 1000;
+        Object.assign(player, { x: centreX(level.size, to), z: centreZ(level.size, to), mode: 'running', knot: from, thread: [from, to] });
+        run.advance(1 / 60 + 1e-6);
+        reel(level, run.state, 0, 'knot', null);
+        let last = groundAt(player.x, player.z);
+        while (player.mode === 'reeled') {
+          run.advance(1 / 60 + 1e-6);
+          const [me] = run.snapshot().places;
+          const height = groundAt(me.x, me.z) + me.height;
+          expect(me.height).toBeGreaterThan(-1e-6);
+          expect(Math.abs(height - last)).toBeLessThan(0.3);
+          last = height;
+        }
+        expect(last).toBeCloseTo(groundAt(player.x, player.z));
+      }
+    }
   });
 
   it('sinks in the stream and comes out onto the bank', () => {

@@ -169,8 +169,9 @@ export class Players {
   }
 }
 
-function fallHeight({ into, ticksLeft }: NonNullable<PlayerState['fall']>): number {
-  if (into === 'drop') return RELIEF.dropLevels * RELIEF.levelHeight * (1 - (1 - ticksLeft / RELIEF.fallTicks) ** 2);
+function fallHeight({ into, ticksLeft, jumpHeight = 0 }: NonNullable<PlayerState['fall']>): number {
+  const left = ticksLeft / RELIEF.fallTicks;
+  if (into === 'drop') return RELIEF.dropLevels * RELIEF.levelHeight * (1 - (1 - left) ** 2) + jumpHeight * left;
   const share = 1 - ticksLeft / STREAM.outTicks;
   if (share < SOAKED.until) return -SOAKED.depth;
   const out = (share - SOAKED.until) / (1 - SOAKED.until);

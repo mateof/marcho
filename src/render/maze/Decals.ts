@@ -19,6 +19,7 @@ export interface Decal {
 }
 
 const HEIGHT = 0.03;
+const JUST_INSIDE = 0.9998;
 const KINKS = [-MAZE.cell / 2, -SLOPE_FROM, SLOPE_FROM, MAZE.cell / 2];
 const CORNERS = [[0, 0], [0, 1], [1, 0], [0, 1], [1, 1], [1, 0]] as const;
 const MOMENTS = { overview: 0, race: 1, always: 2 } as const;
@@ -146,10 +147,13 @@ export class Decals {
       color.set(tint);
       for (let column = 1; column < columns.length; column++) {
         for (let row = 1; row < rows.length; row++) {
+          const placeAt = (across: number, along: number): readonly [number, number] => [x + across * cos + along * sin, z - across * sin + along * cos];
+          const [middleX, middleZ] = placeAt((columns[column - 1] + columns[column]) / 2, (rows[row - 1] + rows[row]) / 2);
           for (const [right, down] of CORNERS) {
             const [across, along] = [columns[column - 1 + right], rows[row - 1 + down]];
-            const [atX, atZ] = [x + across * cos + along * sin, z - across * sin + along * cos];
-            positions.push(atX, groundAt(atX, atZ) + HEIGHT, atZ);
+            const [atX, atZ] = placeAt(across, along);
+            const ground = groundAt(middleX + (atX - middleX) * JUST_INSIDE, middleZ + (atZ - middleZ) * JUST_INSIDE);
+            positions.push(atX, ground + HEIGHT, atZ);
             spots.push(across / width + 0.5, 0.5 - along / depth);
             tints.push(color.r, color.g, color.b);
             kinds.push(DECALS.indexOf(kind), MOMENTS[when]);

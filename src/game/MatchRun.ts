@@ -1,8 +1,9 @@
 import { createBot, type Seat, seatInputs } from '../sim/ai/bots';
 import { createMatch, IDLE_INPUT, skipOverview, stepMatch } from '../sim/match';
 import { generateLevel } from '../sim/maze/generate';
+import { reelSpot } from '../sim/player';
 import { TICK_RATE } from '../sim/tuning';
-import type { ChaserState, Gull, Level, MatchState, Mover, PackMember, PlayerInput, SimEvent } from '../sim/types';
+import type { ChaserState, Gull, Level, MatchState, Mover, PackMember, PlayerInput, PlayerState, SimEvent } from '../sim/types';
 import { type Place, placeOf } from '../render/actors/Players';
 import { CLIFF, type GroundAt, groundOf } from '../render/maze/ground';
 import type { Snapshot } from '../render/WorldView';
@@ -11,6 +12,7 @@ import type { MatchSetup } from './contract';
 const STEP = 1 / TICK_RATE;
 const MOST_STEPS = 6;
 const LONGEST_STEP = 1;
+const LIFT_TICKS = 10;
 
 interface Moment {
   places: Place[];
@@ -24,8 +26,27 @@ type Spot = Pick<PackMember, 'x' | 'z'>;
 
 const between = (from: number, to: number, share: number): number => from + (to - from) * share;
 
-function momentOf({ players, chaser, pack, movers, gulls }: MatchState): Moment {
-  return { places: players.map(placeOf), chaser: { ...chaser }, pack: pack.map((dog) => ({ ...dog })), movers: [...movers], gulls: gulls.map((gull) => ({ ...gull })) };
+function liftOnThread(level: Level, player: PlayerState, groundAt: GroundAt): number {
+  const groundAfter = (ticks: number): number => {
+    const { x, z } = reelSpot(level, player, player.modeTicks - ticks);
+    return groundAt(x, z);
+  };
+  const gone = player.reelTicks - player.modeTicks;
+  const ground = groundAfter(0);
+  let highest = ground;
+  for (let ahead = 1; ahead <= Math.min(LIFT_TICKS, player.modeTicks); ahead++) {
+    const climb = Math.min(LIFT_TICKS, gone + ahead);
+    highest = Math.max(highest, between(groundAfter(ahead - climb), groundAfter(ahead), (climb - ahead) / Math.max(1, climb - 1)));
+  }
+  return highest - ground;
+}
+
+function momentOf(level: Level, { players, chaser, pack, movers, gulls }: MatchState, groundAt: GroundAt): Moment {
+  const places = players.map((player, index) => {
+    const place = placeOf(player, index);
+    return player.mode === 'reeled' && level.drops.length > 0 ? { ...place, height: liftOnThread(level, player, groundAt) } : place;
+  });
+  return { places, chaser: { ...chaser }, pack: pack.map((dog) => ({ ...dog })), movers: [...movers], gulls: gulls.map((gull) => ({ ...gull })) };
 }
 
 function onTheWay<Body extends Spot>(from: Spot | undefined, to: Body, share: number): Body {
@@ -68,7 +89,7 @@ export class MatchRun {
     this.state = createMatch(level, { players: seats.length, round });
     this.seats = seats.map(({ skill }, seat) => (skill === null ? null : createBot(level, skill, seat)));
     this.isShowcase = seats.every(({ skill }) => skill !== null);
-    this.after = momentOf(this.state);
+    this.after = momentOf(level, this.state, this.groundAt);
     this.before = this.after;
   }
 
@@ -84,7 +105,7 @@ export class MatchRun {
       stepMatch(this.level, this.state, seatInputs(this.level, this.state, this.seats, this.input));
       events.push(...this.state.events);
       this.before = this.after;
-      this.after = momentOf(this.state);
+      this.after = momentOf(this.level, this.state, this.groundAt);
     }
     return events;
   }

@@ -8,17 +8,18 @@ function mix(hash: number, value: number): number {
   return mixed ^ (mixed >>> 15);
 }
 
-const EMPTY_IN_PORTO: Record<string, (part: unknown) => boolean> = {
+const LEFT_OUT: Record<string, (part: unknown) => boolean> = {
   map: (part) => part === 'porto',
   heights: (part) => (part as Int8Array).every((height) => height === 0),
   drops: (part) => (part as unknown[]).length === 0,
   streams: (part) => (part as unknown[]).length === 0,
   fall: (part) => part === null,
   dryBank: (part) => part === 0,
+  jumpHeight: () => true,
 };
 
 function partsOf(value: object): unknown[] {
-  return Object.entries(value).flatMap(([field, part]) => (EMPTY_IN_PORTO[field]?.(part) ? [] : [part]));
+  return Object.entries(value).flatMap(([field, part]) => (LEFT_OUT[field]?.(part) ? [] : [part]));
 }
 
 function hashOf(value: unknown, hash: number, words: DataView): number {

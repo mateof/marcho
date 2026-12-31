@@ -178,7 +178,7 @@ export class WorldView {
     this.highest = Math.max(0, ...level.heights) * RELIEF.levelHeight;
     this.walls = this.look.town ? new TownView(layTown(level, this.look.town.coats), this.look.town, groundAt) : new WallView(walls, this.look.zones, groundAt);
     this.relief = ReliefView.for(level, this.walls.footings, toy);
-    this.signpost = new Signpost(walls, toy);
+    this.signpost = new Signpost(level, walls, this.walls.footings, toy);
     this.floor = new Floor(level, zones);
     this.sea = new Sea(half, sea);
     this.gulls = new Gulls(level, toy);

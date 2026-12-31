@@ -1,9 +1,10 @@
-import { BufferGeometry, Float32BufferAttribute, Mesh, MeshLambertMaterial } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Mesh, MeshLambertMaterial, NotEqualStencilFunc } from 'three';
 import { neighbour, SIDES, STEP_X, STEP_Z } from '../../sim/maze/grid';
 import { centreX, centreZ } from '../../sim/space';
 import { MAZE, RELIEF } from '../../sim/tuning';
 import type { Level } from '../../sim/types';
 import { hasPassage } from '../../sim/walls';
+import { SILHOUETTE_STENCIL } from '../actors/Silhouette';
 import { Owned } from '../core/Owned';
 import type { ZoneLooks } from '../maps';
 import { paintFloors } from './floorTextures';
@@ -111,7 +112,7 @@ export class Floor {
     geometry.setAttribute('walls', new Float32BufferAttribute(walls, 4));
     geometry.setAttribute('posts', new Float32BufferAttribute(posts, 1));
     const floors = this.owned.keep(paintFloors(zones));
-    const material = this.owned.keep(new MeshLambertMaterial());
+    const material = this.owned.keep(new MeshLambertMaterial({ stencilWrite: true, stencilFunc: NotEqualStencilFunc, stencilRef: SILHOUETTE_STENCIL }));
     material.onBeforeCompile = (shader) => {
       shader.uniforms.floors = { value: floors };
       shader.uniforms.hilliness = { value: isHilly(level) ? 1 : 0 };
