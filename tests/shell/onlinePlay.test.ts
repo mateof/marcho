@@ -16,6 +16,7 @@ vi.mock('../../src/ui/Portraits', () => ({
   },
 }));
 
+const reload = vi.fn();
 let page: FakePage;
 let clock: FakeClock;
 let server: FakeServer;
@@ -35,10 +36,11 @@ class Device {
   ended = 0;
   failure: string | null = null;
   private frames: ((now: number) => void)[] = [];
-  private readonly history = {
-    state: null as unknown,
-    replaceState(state: unknown): void {
-      this.state = state;
+  private readonly location = {
+    href: 'https://trebello.example.com/game/',
+    reload,
+    replace(href: string): void {
+      this.href = href;
     },
   };
 
@@ -123,7 +125,7 @@ class Device {
       join: () => enter(),
     };
     Object.assign(window, { trebello: this.access === 'none' ? undefined : { realtime } });
-    vi.stubGlobal('history', this.history);
+    vi.stubGlobal('location', this.location);
     vi.stubGlobal('requestAnimationFrame', (run: (now: number) => void) => this.frames.push(run));
   }
 }
@@ -155,7 +157,7 @@ beforeEach(() => {
   clock = new FakeClock();
   server = new FakeServer(clock, 1);
   vi.stubGlobal('cancelAnimationFrame', () => {});
-  vi.stubGlobal('location', { reload: vi.fn() });
+  reload.mockClear();
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
@@ -216,7 +218,7 @@ describe('the way in', () => {
     await pass(0.5);
     expect([guest.text('.room .primary'), guest.room!.mine]).toEqual(['Actualizar', null]);
     guest.press('.room .primary');
-    expect(location.reload).toHaveBeenCalled();
+    expect(reload).toHaveBeenCalled();
   });
 });
 
@@ -272,6 +274,10 @@ describe('the room', () => {
     guest.open();
     await pass(0.5);
     expect(guest.screen).toBe('room');
+    guest.press('.room .sheet-back');
+    guest.open();
+    await pass(0.5);
+    expect(guest.screen).toBe('entry');
   });
 
   it('tells everybody that the room has closed', async () => {
