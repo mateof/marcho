@@ -7,10 +7,9 @@ import { ThumbRunner } from './ThumbRunner';
 
 export type InputDevice = 'keyboard' | 'gamepad' | 'touch';
 
-const PLAYER = 0;
-
 export class InputHub {
   playing = false;
+  own = 0;
   readonly gamepads = new Gamepads();
   readonly runner = new ThumbRunner();
   readonly pulses = new Pulses();
@@ -86,7 +85,7 @@ export class InputHub {
 
   follow(level: Level, state: MatchState): void {
     this.tick = state.tick;
-    this.runner.follow(level, state.players[PLAYER], state.tick);
+    this.runner.follow(level, state.players[this.own], state.tick);
   }
 
   private onKey(event: KeyboardEvent, down: boolean): void {

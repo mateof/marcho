@@ -21,8 +21,8 @@ export class Silhouette {
   private readonly owned = new Owned();
   private readonly layers: SkinnedMesh[];
 
-  constructor({ mesh }: CharacterModel) {
-    this.layers = [flat(PALETTE.ink, RIM), flat(PLAYER_COLOURS[0], 0)].map((material, index) => {
+  constructor({ mesh }: CharacterModel, seat = 0) {
+    this.layers = [flat(PALETTE.ink, RIM), flat(PLAYER_COLOURS[seat % PLAYER_COLOURS.length], 0)].map((material, index) => {
       const layer = new SkinnedMesh(mesh.geometry, this.owned.keep(material));
       layer.bind(mesh.skeleton, mesh.bindMatrix);
       layer.morphTargetInfluences = mesh.morphTargetInfluences;

@@ -15,8 +15,8 @@ export class RideStage {
   private readonly slides: Slides;
   private readonly hasSlides: boolean;
 
-  constructor(level: Level, players: number, material: Material, vision: Vision, particles: Particles, private readonly groundAt: GroundAt) {
-    this.turbos = new Turbos(level, players, material, vision, particles, groundAt);
+  constructor(level: Level, players: number, material: Material, vision: Vision, particles: Particles, private readonly groundAt: GroundAt, own = 0) {
+    this.turbos = new Turbos(level, players, material, vision, particles, groundAt, own);
     this.slides = new Slides(level, players, material, vision, particles, groundAt);
     this.hasSlides = level.slides.length > 0;
     this.group.add(this.turbos.mesh, this.slides.group);

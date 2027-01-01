@@ -23,7 +23,6 @@ export interface Notice {
   settles?: string;
 }
 
-const PLAYER = 0;
 const TRICK_NAMES: Record<TrickId, keyof Messages> = {
   slap: 'slap',
   chestnut: 'chestnut',
@@ -46,6 +45,7 @@ const ARROWS = ['→', '↓', '←', '↑'];
 const secondsLeft = ({ endsAt, tick }: MatchState): number => Math.ceil((endsAt - tick) / TICK_RATE);
 
 export class Commentary {
+  private own = 0;
   private isChased = false;
   private someoneIsOut = false;
 
@@ -54,7 +54,8 @@ export class Commentary {
     private readonly nameOf: (seat: number) => string,
   ) {}
 
-  begin(): void {
+  begin(own = 0): void {
+    this.own = own;
     this.isChased = false;
     this.someoneIsOut = false;
   }
@@ -100,7 +101,7 @@ export class Commentary {
   }
 
   read(event: SimEvent, state: MatchState, level: Level): Notice | null {
-    if ('player' in event && event.player !== PLAYER) return this.readRival(event, state);
+    if ('player' in event && event.player !== this.own) return this.readRival(event, state);
     const { messages } = this;
     const hit = (hazard: number): string | undefined => neighbourText(shownAs(level.map, kindOf(level.hazards[hazard])), this.language)?.hit;
     const chaser = neighbourText(shownAs(level.map, level.chaser), this.language);
@@ -171,7 +172,7 @@ export class Commentary {
       case 'cloudPasses':
         return { text: messages.orballoHit, detail: messages.orballoPass, tone: 'alert' };
       case 'trickWarns':
-        return WARNED[event.trick] ? { text: messages[WARNED[event.trick]!], detail: event.by === PLAYER ? undefined : this.nameOf(event.by), tone: 'alert' } : null;
+        return WARNED[event.trick] ? { text: messages[WARNED[event.trick]!], detail: event.by === this.own ? undefined : this.nameOf(event.by), tone: 'alert' } : null;
       case 'trick':
         return this.readTrick(event);
       case 'trickMisses':
@@ -200,31 +201,32 @@ export class Commentary {
     if (trick === 'slap') return { text: messages.gotSlapped, detail: this.nameOf(by), tone: 'alert' };
     const name = messages[TRICK_NAMES[trick]];
     if (trick === 'orballo') return { text: messages.orballoHit, detail: messages.orballoPass, tone: 'alert' };
-    const blame = by === PLAYER ? name : fill(messages.hitBy, { name: this.nameOf(by), trick: name });
+    const blame = by === this.own ? name : fill(messages.hitBy, { name: this.nameOf(by), trick: name });
     return LANDED[trick] ? { text: messages[LANDED[trick]!], detail: blame, tone: 'alert' } : { text: blame, tone: 'alert' };
   }
 
-  private isCloseShave({ players: [player], gulls: [gull], chaser }: MatchState): boolean {
-    if (player.mode !== 'running' || isHunting(chaser, PLAYER)) return false;
+  private isCloseShave({ players, gulls, chaser }: MatchState): boolean {
+    const [player, gull] = [players[this.own], gulls[this.own]];
+    if (player.mode !== 'running' || isHunting(chaser, this.own)) return false;
     return lengthOf(player.x - gull.x, player.z - gull.z) < GULLS.radius * 2;
   }
 
   private readRival(event: Extract<SimEvent, { player: number }>, state: MatchState): Notice | null {
     if (event.type === 'truceStarts') return { text: this.messages.truce, tone: 'good' };
-    if (event.type === 'cloudPasses' && event.from === PLAYER) return { text: this.messages.gullMissed, detail: this.messages.orballo, tone: 'good', yieldsToAlerts: true };
-    if (event.type === 'trick' && event.by === PLAYER && TOLD_TO_THE_THROWER.includes(event.trick)) {
+    if (event.type === 'cloudPasses' && event.from === this.own) return { text: this.messages.gullMissed, detail: this.messages.orballo, tone: 'good', yieldsToAlerts: true };
+    if (event.type === 'trick' && event.by === this.own && TOLD_TO_THE_THROWER.includes(event.trick)) {
       const name = this.messages[TRICK_NAMES[event.trick]];
       return { text: this.messages.youHit, detail: event.trick === 'tinta' ? name : `${this.nameOf(event.player)} · ${name}`, tone: 'good', yieldsToAlerts: true };
     }
     if (event.type === 'pepperBurns') {
-      const [me, rival] = [state.players[PLAYER], state.players[event.player]];
+      const [me, rival] = [state.players[this.own], state.players[event.player]];
       const isNear = me.mode === 'running' && lengthOf(me.x - rival.x, me.z - rival.z) < FIRE_SEEN;
       return isNear ? { text: this.messages.pementoHot, detail: this.nameOf(event.player), tone: 'alert' } : null;
     }
     if (event.type !== 'finish') return null;
     const isFirst = !this.someoneIsOut;
     this.someoneIsOut = true;
-    if (!isFirst || state.players[PLAYER].mode === 'out') return null;
+    if (!isFirst || state.players[this.own].mode === 'out') return null;
     return { text: fill(this.messages.rivalOut, { name: this.nameOf(event.player), seconds: secondsLeft(state) }), tone: 'alert' };
   }
 

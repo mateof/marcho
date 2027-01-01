@@ -1818,7 +1818,7 @@ kbd svg {
   background: #51398a;
 }
 
-.hud-seat:first-child {
+.hud-seat.own {
   display: none;
 }
 

@@ -29,8 +29,6 @@ const NOTICE_SECONDS = 2.2;
 const GO_TICKS = 50;
 const COUNTS = 3;
 const LAST_SECONDS = 10;
-const PLAYER = 0;
-
 const CARRIED: Record<string, string> = {
   chestnut: '<path d="M4 17q0-9 12-14 12 5 12 14-2 10-12 10T4 17z" fill="#8a4a24"/><path d="M5 20q11-5 22 0-3 8-11 8T5 20z" fill="#d9a35c"/><path d="M11 11q3-4 6-4" stroke="#fff6e3" fill="none"/>',
   loaf: '<path d="M3 21q0-14 13-15 13 1 13 15 0 5-5 5H8q-5 0-5-5z" fill="#d98a3d"/><path d="M10 12l3 6M16 10l3 7M22 12l2 5" stroke="#fff6e3" fill="none"/>',
@@ -120,6 +118,7 @@ export class Hud {
   private readonly biteText = element('b');
   private readonly pips = Array.from({ length: SHOUTS_NEEDED }, () => element('i'));
   private seats: Seat[] = [];
+  private own = 0;
   private language: Language = 'gl';
   private carried: string | null = null;
   private item: ItemId | null = null;
@@ -159,14 +158,15 @@ export class Hud {
     return [this.pause, this.clock, this.seatsRow, this.bite, this.help, ...(this.noticeFor > 0 ? [this.notice] : []), this.prompt, this.bags, this.finished];
   }
 
-  begin(names: readonly string[]): void {
+  begin(names: readonly string[], own = 0): void {
+    this.own = own;
     this.images.length = 0;
     this.seats = names.map((name, seat) => {
       const image = element('img', { alt: '', class: 'portrait' });
       const badge = icon(ICONS.check);
       const ail = element('span', { class: 'hud-ail', hidden: true });
       const label = element('span', { class: 'unseen' });
-      const root = element('li', { class: 'hud-seat' }, image, element('span', { class: 'hud-splat' }, sketch(SPLAT, 32, 30)), ail, seatMark(seat), badge, label);
+      const root = element('li', { class: seat === own ? 'hud-seat own' : 'hud-seat' }, image, element('span', { class: 'hud-splat' }, sketch(SPLAT, 32, 30)), ail, seatMark(seat), badge, label);
       root.style.setProperty('--seat', seatStyle(seat).color);
       this.images.push(image);
       return { root, badge, ail, label, name, state: null, ailment: null };
@@ -261,7 +261,7 @@ export class Hud {
       this.showSeat(seat, seatStateOf(state, seat, stepsLeft[seat]), ailmentOf(player));
       this.seats[seat]?.root.classList.toggle('stained', player.stainTicks > 0);
     });
-    const player = state.players[PLAYER];
+    const player = state.players[this.own];
     this.showBag(carriedBy(player));
     this.showHand(player.item);
     this.showBite(player);
@@ -275,7 +275,7 @@ export class Hud {
     if (left === this.secondsLeft) return;
     const isEnding = left !== null && left <= LAST_SECONDS;
     if (left === LAST_SECONDS && this.secondsLeft !== null) {
-      const region = players[PLAYER].mode === 'out' ? this.polite : this.urgent;
+      const region = players[this.own].mode === 'out' ? this.polite : this.urgent;
       setText(region, fill(MESSAGES[this.language].secondsLeft, { seconds: left }));
     }
     this.secondsLeft = left;
@@ -311,7 +311,7 @@ export class Hud {
     if (name) seat.badge.querySelector('path')?.setAttribute('d', ICONS[name]);
     const messages = MESSAGES[this.language];
     const ails = ailment ? `, ${messages[ailment]}` : '';
-    setText(seat.label, `${index === PLAYER ? messages.you : seat.name}: ${messages[state]}${ails}`);
+    setText(seat.label, `${index === this.own ? messages.you : seat.name}: ${messages[state]}${ails}`);
   }
 
   private showBag(carried: string | null): void {

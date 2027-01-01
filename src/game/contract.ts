@@ -4,6 +4,7 @@ import type { Level, MapId, MatchState, PlayerInput, SimEvent as MatchEvent } fr
 
 export interface MatchSeat {
   character: string;
+  name?: string;
   outfit?: Outfit;
   skill: 'easy' | 'normal' | 'hard' | null;
 }
@@ -16,6 +17,7 @@ export interface MatchSetup {
   courtesyTicks?: number;
   rules: TrickRules;
   seats: readonly MatchSeat[];
+  own?: number;
 }
 
 export type FreeScene = 'backdrop' | 'overview' | 'race';

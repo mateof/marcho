@@ -31,6 +31,7 @@ export class Pickups {
     players: number,
     material: Material,
     private readonly vision: Vision,
+    private readonly own = 0,
   ) {
     this.groundAt = groundOf(level);
     const basket = new ShapeBuilder()
@@ -73,7 +74,7 @@ export class Pickups {
     places.forEach(({ x, z, height }, index) => {
       const item = state.players[index].carries;
       if (item) this.lastCarried[index] = item;
-      const isSeen = index === 0 || this.vision.sees(x, z, BODY_ROOM);
+      const isSeen = index === this.own || this.vision.sees(x, z, BODY_ROOM);
       const at = new Vector3(x + 0.62, this.groundAt(x, z) + height + 2.55 + Math.sin(seconds * 3 + index) * 0.06, z);
       const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), seconds * 1.6);
       const shown = (kind: typeof item): Vector3 => new Vector3().setScalar(isSeen && item === kind ? 1.1 : 0);

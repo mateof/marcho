@@ -43,7 +43,8 @@ export function isHunting({ target, mode }: MatchState['chaser'], seat: number):
   return target === seat && ['warning', 'chasing', 'biting'].includes(mode);
 }
 
-export function isDodgedByBraking({ players: [player], gulls: [gull] }: MatchState): boolean {
+export function isDodgedByBraking({ players, gulls }: MatchState, own = 0): boolean {
+  const [player, gull] = [players[own], gulls[own]];
   const covered = lengthOf(player.vx, player.vz) * BRAKING_TICKS;
   return lengthOf(gull.x - player.x, gull.z - player.z) - covered > GULLS.radius;
 }

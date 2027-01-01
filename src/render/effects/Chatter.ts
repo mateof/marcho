@@ -53,6 +53,7 @@ export class Chatter {
     private readonly vision: Vision,
     private readonly helpers: Helpers,
     speech: Speech | null,
+    private readonly seat = 0,
   ) {
     this.bubbles = new Bubbles(speech, groundOf(level));
   }
@@ -110,7 +111,7 @@ export class Chatter {
     this.last = moment;
     this.seconds = seconds;
     const { tick, players } = moment.state;
-    if (tick >= 0 && players[0].mode !== 'out') {
+    if (tick >= 0 && players[this.seat].mode !== 'out') {
       this.warn(moment.state);
       this.followChelo(moment);
       this.greetColleague(moment);
@@ -166,8 +167,9 @@ export class Chatter {
     if (hazard >= 0) this.hasMetColleague = this.sayAsHazard('colleague', hazard, { isSmallTalk: true });
   }
 
-  private tellStain({ state, places: [me] }: Moment): void {
-    if (this.isStainTold || state.players[0].stainTicks === 0) return;
+  private tellStain({ state, places }: Moment): void {
+    if (this.isStainTold || state.players[this.seat].stainTicks === 0) return;
+    const me = places[this.seat];
     const gapTo = ({ x, z }: At): number => lengthOf(x - me.x, z - me.z);
     const helpers = this.level.helpers.map(({ kind }, helper) => {
       const position = this.helpers.actors[helper]?.holder.position;

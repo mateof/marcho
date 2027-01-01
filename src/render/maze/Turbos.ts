@@ -51,6 +51,7 @@ export class Turbos {
     private readonly vision: Vision,
     private readonly particles: Particles,
     private readonly groundAt: GroundAt,
+    private readonly own = 0,
   ) {
     const { turbos } = level;
     this.mesh = this.owned.keep(new InstancedMesh(this.owned.keep(pot().build({ floor: 0.55, reach: 0.5 })), material, Math.max(1, turbos.length)));
@@ -67,7 +68,7 @@ export class Turbos {
     const matrix = new Matrix4();
     let shown = 0;
     this.level.turbos.forEach(({ x, z }, index) => {
-      const isSpent = state.players[0].sips.some(({ turbo }) => turbo === index);
+      const isSpent = state.players[this.own].sips.some(({ turbo }) => turbo === index);
       this.tips[index] += ((isSpent ? 1 : 0) - this.tips[index]) * Math.min(1, delta * TIP_SPEED);
       if (!this.vision.sees(x, z, BODY_ROOM)) return;
       const y = this.groundAt(x, z);

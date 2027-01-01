@@ -92,6 +92,7 @@ export interface WorldOptions {
   atlas: Texture;
   speech: Speech | null;
   showcaseRadius?: number;
+  own?: number;
 }
 
 function decalsOf(level: Level, plaza: PlazaLook): Decal[] {
@@ -151,11 +152,12 @@ export class WorldView {
   private readonly rides: RideStage;
   private readonly edges: EdgeMarks;
   private readonly vignette = new Vignette();
-  private readonly ink = new InkLayer();
+  private readonly ink: InkLayer;
   private readonly veil: Mesh<PlaneGeometry, ShaderMaterial>;
   private readonly level: Level;
   private readonly look: MapLook;
   private readonly showcaseRadius: number | null;
+  private readonly own: number;
   private seconds = 0;
   private ground = 0;
   private lead = { x: 0, z: 0 };
@@ -167,8 +169,10 @@ export class WorldView {
   private hasFarShadow = false;
   private firstTickSeen: number | null = null;
 
-  private constructor({ level, entrants, atlas, speech, showcaseRadius }: WorldOptions) {
+  private constructor({ level, entrants, atlas, speech, showcaseRadius, own = 0 }: WorldOptions) {
     this.level = level;
+    this.own = own;
+    this.ink = new InkLayer(own);
     this.look = lookOf(level.map);
     const { light, plaza, sea, zones } = this.look;
     this.showcaseRadius = showcaseRadius ?? null;
@@ -195,7 +199,7 @@ export class WorldView {
     this.floor = new Floor(level, zones);
     this.sea = new Sea(half, sea);
     this.gulls = new Gulls(level, toy);
-    this.lambonas = new Lambonas(level, entrants.length, toy, this.vision);
+    this.lambonas = new Lambonas(level, entrants.length, toy, this.vision, own);
     this.exits = new Exits(level);
     const coast = buildCoast(half, level.seed, zones, groundAt).map((stretch) => new Mesh(this.owned.keep(stretch), toy));
     const landmarks = buildLandmarks(level, this.look, groundAt).map((stretch) => new Mesh(this.owned.keep(stretch), toy));
@@ -210,17 +214,17 @@ export class WorldView {
       groundAt,
     );
     this.hazards = new HazardStage(level, this.vision, { cloakroom, toy });
-    this.players = new Players(entrants, cast, level, this.vision);
+    this.players = new Players(entrants, cast, level, this.vision, own);
     this.threads = new Threads(level, entrants.length);
     this.chaser = new Chaser(level, cloakroom, this.vision);
     this.helpers = new Helpers(level, cloakroom, this.vision);
-    this.pickups = new Pickups(level, entrants.length, toy, this.vision);
+    this.pickups = new Pickups(level, entrants.length, toy, this.vision, own);
     this.edges = new EdgeMarks(groundAt);
     this.particles = new Particles(toy);
-    this.rides = new RideStage(level, entrants.length, toy, this.vision, this.particles, groundAt);
-    this.tricks = new TrickStage(level, toy, this.vision, groundAt, this.rides.lieAt);
-    this.chatter = new Chatter(level, entrants[0].role, this.vision, this.helpers, speech);
-    this.ownMark = speech && this.showcaseRadius === null ? new OwnMark(speech('you')) : null;
+    this.rides = new RideStage(level, entrants.length, toy, this.vision, this.particles, groundAt, own);
+    this.tricks = new TrickStage(level, toy, this.vision, groundAt, this.rides.lieAt, own);
+    this.chatter = new Chatter(level, entrants[own].role, this.vision, this.helpers, speech, own);
+    this.ownMark = speech && this.showcaseRadius === null ? new OwnMark(speech('you'), own) : null;
     if (this.ownMark) this.scene.add(this.ownMark.sprite);
     const grips = {
       arm: new ShapeBuilder().box([0.12, 0.12, 1], 0xb06a8f, {}, 0.04).build(),
@@ -284,7 +288,7 @@ export class WorldView {
     else if (event.type === 'splash') this.particles.burst({ ...SPLASH, ...spot(event.player), count: SPLASH.count * SOAKING, rise: 3.6 });
     else if (event.type === 'stun' || event.type === 'shove') {
       this.particles.burst({ ...KNOCK, ...spot(event.player, 1.6) });
-      if (event.player === 0) this.shake = SHAKE_SECONDS;
+      if (event.player === this.own) this.shake = SHAKE_SECONDS;
     } else if (event.type === 'reel') this.particles.burst({ ...WOOL, ...spot(event.player, 1), count: 12 });
     else if (event.type === 'splat') this.particles.burst({ ...CREAM, ...spot(event.player, 2) });
     else if (event.type === 'gullMisses') this.particles.burst({ ...CREAM, ...this.above(gulls[event.player], 0.2) });
@@ -307,15 +311,15 @@ export class WorldView {
     const { state, tick, places, chaser, pack, movers, gulls } = snapshot;
     const journey = journeyAt(tick, this.isReduced);
     const isOverview = journey.descent <= 0;
-    const me = places[0];
-    const wanted = groundInRace(this.level, state.players[0].lookoutTicks > 0);
+    const me = places[this.own];
+    const wanted = groundInRace(this.level, state.players[this.own].lookoutTicks > 0);
     this.ground = this.ground === 0 ? wanted : this.ground + (wanted - this.ground) * Math.min(1, delta * (this.isReduced ? 60 : 4));
     this.aim(snapshot, journey, delta);
     this.vision.look(this.rig.camera);
-    this.hazards.isInked = isInked(state, 0);
+    this.hazards.isInked = isInked(state, this.own);
     const bodies: Standing[] = [
       ...this.leaps,
-      ...places.filter(({ x, z }, index) => index === 0 || this.vision.sees(x, z)),
+      ...places.filter(({ x, z }, index) => index === this.own || this.vision.sees(x, z)),
       ...(this.vision.sees(chaser.x, chaser.z) ? [{ x: chaser.x, z: chaser.z, reach: 0.6 }] : []),
       ...this.hazards.update(state, movers, this.seconds, delta, Math.min(1, Math.max(0, (journey.descent - STILL_FAR) / (GROWN_BY - STILL_FAR)))),
       ...this.helpers.update(state, this.seconds, delta),
@@ -380,7 +384,8 @@ export class WorldView {
   }
 
   private aim({ state, places }: Snapshot, journey: ReturnType<typeof journeyAt>, delta: number): void {
-    const { facingX, facingZ, mode, slide } = state.players[0];
+    const { facingX, facingZ, mode, slide } = state.players[this.own];
+    const me = places[this.own];
     const pull = mode === 'running' && state.tick >= 0 && !this.isReduced ? (slide ? LEAD_ON_A_SLIDE : LEAD) : 0;
     const ease = Math.min(1, delta * 2.6);
     this.lead.x += (facingX * pull - this.lead.x) * ease;
@@ -389,9 +394,9 @@ export class WorldView {
     const sway = this.isReduced ? 0 : (this.shake / SHAKE_SECONDS) * 0.22 * Math.sin(this.shake * 70);
     const { rig, showcaseRadius } = this;
     const [width, height] = rig.size;
-    const ground = this.groundAt(places[0].x, places[0].z);
+    const ground = this.groundAt(me.x, me.z);
     this.eyeHeight = this.eyeHeight === null ? ground : this.eyeHeight + (ground - this.eyeHeight) * (1 - Math.exp(-delta / CAMERA_LAG));
-    const at = { x: places[0].x + this.lead.x + sway, z: places[0].z + this.lead.z, tilt: CAMERA_TILT, height: this.eyeHeight };
+    const at = { x: me.x + this.lead.x + sway, z: me.z + this.lead.z, tilt: CAMERA_TILT, height: this.eyeHeight };
     if (showcaseRadius !== null) rig.show({ ...at, distance: frameCircle(showcaseRadius, rig.aspect) }, rig.freeCentre, 1);
     else {
       const below = { ...at, distance: frameGround(this.ground, { width, height }) };
@@ -428,18 +433,20 @@ export class WorldView {
     this.hasFarShadow = isFar;
   }
 
-  private marks({ state, chaser, movers, gulls, bodies, places: [me, ...rivals] }: Snapshot): EdgeMark[] {
+  private marks({ state, chaser, movers, gulls, bodies, places }: Snapshot): EdgeMark[] {
+    const { own } = this;
+    const me = places[own];
     const marks: EdgeMark[] = [];
-    if (state.chaser.target === 0 && (state.chaser.mode === 'warning' || state.chaser.mode === 'chasing')) marks.push({ x: chaser.x, z: chaser.z, kind: 'chaser' });
+    if (state.chaser.target === own && (state.chaser.mode === 'warning' || state.chaser.mode === 'chasing')) marks.push({ x: chaser.x, z: chaser.z, kind: 'chaser' });
     for (const mover of movers) {
       const { x, z, hazard } = mover;
       const isTraveller = this.level.hazards[hazard].track.length > 0;
       if (isTraveller && isOnTheRoad(mover, poseOfHazard(this.level, state, hazard)) && lengthOf(x - me.x, z - me.z) <= MOVER_HEARD) marks.push({ x, z, kind: 'mover' });
     }
-    const lambona = gulls[0].phase === 'following' ? this.lambonas.whereOwnIs() : null;
+    const lambona = gulls[own].phase === 'following' ? this.lambonas.whereOwnIs() : null;
     if (lambona) marks.push({ x: lambona.x, z: lambona.z, kind: 'gull' });
-    for (const shell of bodies) if (shell.trick === 'vieira' && isComingAt(this.level, shell, me) && !isStillHarmlessTo(shell, 0)) marks.push({ x: shell.x, z: shell.z, kind: 'shell' });
-    for (const { trick, by, victim } of state.tricks?.threats ?? []) if (trick === 'orballo' && victim === 0) marks.push({ x: rivals[by - 1].x, z: rivals[by - 1].z, kind: 'cloud' });
+    for (const shell of bodies) if (shell.trick === 'vieira' && isComingAt(this.level, shell, me) && !isStillHarmlessTo(shell, own)) marks.push({ x: shell.x, z: shell.z, kind: 'shell' });
+    for (const { trick, by, victim } of state.tricks?.threats ?? []) if (trick === 'orballo' && victim === own) marks.push({ x: places[by].x, z: places[by].z, kind: 'cloud' });
     if (state.tick >= BEACONS_LIT_AT) marks.push(...this.level.exits.map((exit): EdgeMark => ({ ...exitPlace(this.level, exit, 0), kind: 'exit' })));
     return marks.filter(({ x, z }) => !this.vision.sees(x, z));
   }

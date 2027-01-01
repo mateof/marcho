@@ -140,7 +140,7 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
     checkTurn();
     const entrants = setup.seats.map(entrantOf);
     const level = await inSlices(levelSteps(setup.difficulty, setup.seed, setup.round, setup.map), () => {});
-    const world = await inSlices(WorldView.assemble({ level, entrants, atlas, speech: options.speech ?? null, showcaseRadius }), onProgress);
+    const world = await inSlices(WorldView.assemble({ level, entrants, atlas, speech: options.speech ?? null, showcaseRadius, own: setup.own }), onProgress);
     try {
       const { clientWidth, clientHeight } = canvas;
       world.rig.resize(Math.max(1, clientWidth), Math.max(1, clientHeight));

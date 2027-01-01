@@ -22,11 +22,11 @@ export interface Outcome {
   level: Level;
   state: MatchState;
   names: readonly string[];
+  own: number;
   isRecord: boolean;
   isKnownMaze: boolean;
 }
 
-const PLAYER = 0;
 const DRAWING_SECONDS = 4;
 const MAP_PIXELS = 720;
 const WAYS = { long: 'longWay', middle: 'middleWay', short: 'shortWay' } as const satisfies Record<RouteKind, string>;
@@ -115,17 +115,17 @@ export class ResultsScreen {
 
   private draw(share: number): void {
     if (!this.outcome) return;
-    const { level, state } = this.outcome;
-    drawMazeMap(this.map, level, MAP_PIXELS, state.players.map(({ thread }) => thread), share);
+    const { level, state, own } = this.outcome;
+    drawMazeMap(this.map, level, MAP_PIXELS, state.players.map(({ thread }) => thread), share, own);
   }
 
   private refresh(): void {
     if (!this.outcome) return;
     const messages = MESSAGES[this.language];
-    const { standings, level, state, names, isRecord, isKnownMaze } = this.outcome;
-    const own = standings.find(({ player }) => player === PLAYER);
-    const isOut = own?.finishedAt !== null && own !== undefined;
-    const isFirst = isOut && own.place === 1;
+    const { standings, level, state, names, own, isRecord, isKnownMaze } = this.outcome;
+    const mine = standings.find(({ player }) => player === own);
+    const isOut = mine?.finishedAt !== null && mine !== undefined;
+    const isFirst = isOut && mine.place === 1;
     setText(this.title, isFirst ? messages.firstOut : isOut ? messages.outToo : messages.stillInside);
     this.root.dataset.outcome = isFirst ? 'first' : isOut ? 'out' : 'inside';
     setText(this.quip, isFirst ? messages.quicoToldYou : messages.herminiaLeft);
@@ -134,11 +134,11 @@ export class ResultsScreen {
     this.rows.replaceChildren(
       ...standings.map(({ player, place, exit, finishedAt }) => {
         const way = exit === null ? null : level.exits[exit];
-        const name = element('th', { scope: 'row' }, seatMark(player), element('span', {}, player === PLAYER ? `${names[player]} (${messages.you.toLowerCase()})` : names[player]));
+        const name = element('th', { scope: 'row' }, seatMark(player), element('span', {}, player === own ? `${names[player]} (${messages.you.toLowerCase()})` : names[player]));
         const time = finishedAt === null ? (state.over ? messages.inside : messages.running) : formatTime(finishedAt / TICK_RATE);
         return element(
           'tr',
-          { class: player === PLAYER ? 'own' : undefined },
+          { class: player === own ? 'own' : undefined },
           element('td', { class: 'place' }, finishedAt === null ? '·' : String(place)),
           name,
           element('td', { class: 'time' }, time),

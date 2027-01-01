@@ -18,8 +18,8 @@ export class OwnMark {
   private readonly owned = new Owned();
   private readonly wide: number;
 
-  constructor(text: string) {
-    const map = this.owned.keep(drawBubble(text, `#${PLAYER_COLOURS[0].toString(16).padStart(6, '0')}`));
+  constructor(text: string, seat = 0) {
+    const map = this.owned.keep(drawBubble(text, `#${PLAYER_COLOURS[seat % PLAYER_COLOURS.length].toString(16).padStart(6, '0')}`));
     const { width, height } = map.image as HTMLCanvasElement;
     this.wide = width / height;
     this.sprite = new Sprite(this.owned.keep(new SpriteMaterial({ map, depthTest: false, transparent: true })));

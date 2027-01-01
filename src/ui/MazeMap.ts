@@ -214,7 +214,7 @@ function strokeThread(pen: Pen, level: Level, seat: number, count: number, threa
   pen.setLineDash([]);
 }
 
-export function drawMazeMap(canvas: HTMLCanvasElement, level: Level, pixels: number, threads: readonly (readonly number[])[] = [], share = 1): void {
+export function drawMazeMap(canvas: HTMLCanvasElement, level: Level, pixels: number, threads: readonly (readonly number[])[] = [], share = 1, own = 0): void {
   if (canvas.width !== pixels) canvas.width = canvas.height = pixels;
   const pen = canvas.getContext('2d');
   if (!pen) return;
@@ -234,5 +234,6 @@ export function drawMazeMap(canvas: HTMLCanvasElement, level: Level, pixels: num
   drawDrops(pen, level);
   drawSlides(pen, level);
   drawExits(pen, level);
-  for (let seat = threads.length - 1; seat >= 0; seat--) strokeThread(pen, level, seat, threads.length, threads[seat], share);
+  const others = threads.map((_, seat) => seat).filter((seat) => seat !== own);
+  for (const seat of [...others.reverse(), own]) if (threads[seat]) strokeThread(pen, level, seat, threads.length, threads[seat], share);
 }

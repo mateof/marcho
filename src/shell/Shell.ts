@@ -50,7 +50,6 @@ import { Soundscape } from './Soundscape';
 
 type ScreenId = 'home' | 'character' | 'race' | 'guide' | 'settings' | 'gamepad' | 'loading' | 'pause' | 'results' | 'lost';
 
-const PLAYER = 0;
 const SHORTEST_LOADING = 1600;
 const RESULTS_DELAY = 1.8;
 const RESULTS_GUARD = 0.6;
@@ -203,12 +202,16 @@ export class Shell {
     return this.store.profile.outfits[this.person];
   }
 
+  private get own(): number {
+    return this.setup?.own ?? 0;
+  }
+
   private get isRacing(): boolean {
     return this.stack.current === null && this.setup !== null;
   }
 
   private get isOut(): boolean {
-    return this.last?.state.players[PLAYER].mode === 'out';
+    return this.last?.state.players[this.own].mode === 'out';
   }
 
   private get isCalm(): boolean {
@@ -408,8 +411,8 @@ export class Shell {
     this.last = null;
     this.stepsToExit = null;
     this.results.close();
-    this.names = setup.seats.map(({ character }) => PEOPLE[character as PersonId].name);
-    this.hud.begin(this.names);
+    this.names = setup.seats.map(({ character, name }) => name ?? PEOPLE[character as PersonId].name);
+    this.hud.begin(this.names, this.own);
     setup.seats.forEach(({ character, outfit }, seat) => this.portraits.show(this.hud.images[seat], { id: character, outfit, framing: 'face' }));
     const fair = this.fairOf(setup);
     this.pauseScreen.offer(fair);
@@ -440,8 +443,9 @@ export class Shell {
 
   private begin(): void {
     this.portraits.rest();
-    this.commentary.begin();
-    this.sound.begin();
+    this.commentary.begin(this.own);
+    this.sound.begin(this.own);
+    this.hub.own = this.own;
     this.hub.release();
     this.overFor = 0;
     this.hasMoved = false;
@@ -494,11 +498,11 @@ export class Shell {
 
   private speakerOf({ standings }: Outcome): string {
     const [first] = standings;
-    return first.player === PLAYER && first.finishedAt !== null ? 'quico' : 'herminia';
+    return first.player === this.own && first.finishedAt !== null ? 'quico' : 'herminia';
   }
 
   private outcomeOf(state: MatchState, level: Level): Outcome {
-    return { standings: standingsOf(level, state), level, state, names: this.names, isRecord: this.isRecord, isKnownMaze: this.isKnownMaze };
+    return { standings: standingsOf(level, state), level, state, names: this.names, own: this.own, isRecord: this.isRecord, isKnownMaze: this.isKnownMaze };
   }
 
   private run(now: number): void {
@@ -525,7 +529,7 @@ export class Shell {
   private follow(state: MatchState, level: Level): void {
     this.last = { state, level };
     if (!this.isRacing) return;
-    const player = state.players[PLAYER];
+    const player = state.players[this.own];
     const phase = phaseOf(state);
     const isPlaying = player.mode !== 'out' && phase !== 'over';
     this.hub.playing = isPlaying;
@@ -562,7 +566,7 @@ export class Shell {
 
   private watchRivals(state: MatchState, level: Level, stepsLeft: readonly number[]): void {
     state.players.forEach(({ mode }, seat) => {
-      if (seat === PLAYER || mode === 'out' || stepsLeft[seat] > NEAR_EXIT_CELLS || this.rivalNear.has(seat)) return;
+      if (seat === this.own || mode === 'out' || stepsLeft[seat] > NEAR_EXIT_CELLS || this.rivalNear.has(seat)) return;
       if (this.rivalNear.size === 0) this.hud.say(this.commentary.rivalNear(level));
       this.rivalNear.add(seat);
       this.sound.ring(level);
@@ -571,7 +575,7 @@ export class Shell {
 
   private teach(state: MatchState, level: Level): void {
     if (!this.hud.isQuiet) return;
-    const player = state.players[PLAYER];
+    const player = state.players[this.own];
     const near = hazardsAround(level, state, player, HINT_REACH)
       .filter(({ isAbout }) => isAbout)
       .sort((a, b) => a.distance - b.distance)
@@ -589,8 +593,8 @@ export class Shell {
   private teachTricks(state: MatchState, level: Level, meaning: UseMeaning): void {
     if (state.tricks === null || !this.hud.isQuiet) return;
     if (meaning === 'slap' && this.store.noteHint('slap')) this.hud.say(this.commentary.itemHelp('slap'));
-    const player = state.players[PLAYER];
-    const passesOne = state.tricks.baskets.some((basket) => !basket.openedBy.includes(PLAYER) && isOverBasket(level, player, basket));
+    const player = state.players[this.own];
+    const passesOne = state.tricks.baskets.some((basket) => !basket.openedBy.includes(this.own) && isOverBasket(level, player, basket));
     if (player.item !== null && passesOne && this.store.noteHint('handsFull')) this.hud.say(this.commentary.handsFull());
   }
 
@@ -610,20 +614,20 @@ export class Shell {
     this.last = { state, level };
     for (const event of events) {
       if (this.isRacing) this.sound.hear(event, level);
-      if (event.type === 'finish' && event.player === PLAYER) this.noteTime(state);
-      const notice = this.isRacing && event.type === 'basket' && event.player === PLAYER && this.store.noteHint(event.item) ? this.commentary.itemHelp(event.item) : this.commentary.read(event, state, level);
+      if (event.type === 'finish' && event.player === this.own) this.noteTime(state);
+      const notice = this.isRacing && event.type === 'basket' && event.player === this.own && this.store.noteHint(event.item) ? this.commentary.itemHelp(event.item) : this.commentary.read(event, state, level);
       if (notice && this.isRacing) this.hud.say(notice);
-      if (event.type === 'slideStarts' && event.player === PLAYER && this.isRacing && SLIDE_HINTS.some((hint) => this.store.noteHint(hint))) this.hud.say(this.commentary.slideHelp(event.slide, level));
-      if (event.type === 'gullFixes' && event.player === PLAYER && this.isRacing && isDodgedByBraking(state) && this.store.noteHint(GULL_HINT)) this.hud.say(this.commentary.gullWarning());
+      if (event.type === 'slideStarts' && event.player === this.own && this.isRacing && SLIDE_HINTS.some((hint) => this.store.noteHint(hint))) this.hud.say(this.commentary.slideHelp(event.slide, level));
+      if (event.type === 'gullFixes' && event.player === this.own && this.isRacing && isDodgedByBraking(state, this.own) && this.store.noteHint(GULL_HINT)) this.hud.say(this.commentary.gullWarning());
       const blow = BLOWS[event.type];
-      if (blow && 'player' in event && event.player === PLAYER) this.shake(blow);
+      if (blow && 'player' in event && event.player === this.own) this.shake(blow);
     }
     const isShown = this.stack.current === 'results';
     if (isShown && events.some(({ type }) => type === 'finish' || type === 'over')) this.results.update(this.outcomeOf(state, level));
   }
 
   private noteTime(state: MatchState): void {
-    const { finishedAt } = state.players[PLAYER];
+    const { finishedAt } = state.players[this.own];
     if (finishedAt === null || !this.setup || this.isKnownMaze) return;
     this.isRecord = this.store.addTime(this.setup.difficulty, finishedAt / TICK_RATE, this.setup.map, this.setup.rules.slaps || this.setup.rules.items);
   }

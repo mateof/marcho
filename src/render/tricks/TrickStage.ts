@@ -43,7 +43,6 @@ interface Flown {
   side: number;
 }
 
-const OWN = 0;
 const HAND_HEIGHT = 2.75;
 const HAND_ASIDE = 0.68;
 const ITEM_SIZE = 1.05;
@@ -134,6 +133,7 @@ export class TrickStage {
     private readonly vision: Vision,
     private readonly groundAt: GroundAt,
     private readonly lieAt: LieAt = (x, z) => lieOf(groundAt, x, z),
+    private readonly own = 0,
   ) {
     this.group.name = 'tricks';
     this.props = new Props(material);
@@ -145,7 +145,7 @@ export class TrickStage {
   }
 
   react(event: SimEvent, _snapshot: Snapshot): void {
-    if (event.type === 'basket' && event.player === OWN) this.openings.set(event.basket, 0);
+    if (event.type === 'basket' && event.player === this.own) this.openings.set(event.basket, 0);
     if (event.type === 'trick' && event.trick === 'polbo') this.guestOf(event.player).gripper = event.by;
     if (event.type !== 'umbrellaFlips') return;
     const { umbrella } = this.guestOf(event.player);
@@ -183,13 +183,13 @@ export class TrickStage {
   }
 
   private findMe(players: readonly PlayerState[], { puddles }: Tricks, places: Snapshot['places'], bodies: readonly TrickBody[]): void {
-    const { x, z, footing } = places[OWN];
-    if (players[OWN].mode === 'out') return;
+    const { x, z, footing } = places[this.own];
+    if (players[this.own].mode === 'out') return;
     const isBeside = (spot: Spot): boolean => Math.hypot(spot.x - x, spot.z - z) < BESIDE;
-    const isCrowded = places.some((place, index) => index !== OWN && players[index].mode !== 'out' && isBeside(place));
+    const isCrowded = places.some((place, index) => index !== this.own && players[index].mode !== 'out' && isBeside(place));
     if (!isCrowded && ![...bodies, ...puddles].some(isBeside)) return;
     const size = tokenSize(TOKEN_SIZE, footing?.lift ?? 0);
-    this.mark({ kind: 'own', x, z, size: size * TOKEN_ROOM, share: isCrowded ? OVER_THE_CROWD : OVER_THE_PEELS, phase: size, tint: TINTS[OWN] });
+    this.mark({ kind: 'own', x, z, size: size * TOKEN_ROOM, share: isCrowded ? OVER_THE_CROWD : OVER_THE_PEELS, phase: size, seat: this.own % 4, tint: TINTS[this.own % 4] });
   }
 
   private markTheFall(threat: Threat): void {
@@ -226,7 +226,7 @@ export class TrickStage {
       const raised = this.lieAt(spot.x, spot.z).y - this.groundAt(spot.x, spot.z);
       const opening = this.openings.get(index);
       if (opening !== undefined) this.openings.set(index, opening + this.delta);
-      const share = openedBy.includes(OWN) ? Math.min(1, (opening ?? OPENING_SECONDS) / OPENING_SECONDS) : 0;
+      const share = openedBy.includes(this.own) ? Math.min(1, (opening ?? OPENING_SECONDS) / OPENING_SECONDS) : 0;
       const hop = this.isStill ? 0 : Math.sin(share * Math.PI);
       const size = 1.15 - share * 0.2;
       this.mark({ kind: 'shadow', ...spot, size: 0.95, alpha: 0.8 });
@@ -249,7 +249,7 @@ export class TrickStage {
     const heading = Math.atan2(facingX, facingZ);
     if (guest.flame > 0.01) this.light(guest.flame, body, place);
     if (effects.umbrella > 0) {
-      const isMine = index === OWN;
+      const isMine = index === this.own;
       const wide = isMine ? 0.64 : 0.74;
       const opened = smooth(EFFECTS.umbrella.ticks, EFFECTS.umbrella.ticks - 10, effects.umbrella);
       guest.umbrella = onBody(body, 'chest', [0.06, isMine ? 1.62 : 1.42, isMine ? -0.62 : -0.5], [-0.62, 0, 0], [opened * wide, wide, opened * wide]);
@@ -428,7 +428,7 @@ export class TrickStage {
       return;
     }
     const under = places[holder];
-    const over = new Vector3(under.x, this.groundAt(under.x, under.z) + CLOUD_HEIGHT + (holder === OWN ? OWN_CLOUD_RISES : 0), under.z);
+    const over = new Vector3(under.x, this.groundAt(under.x, under.z) + CLOUD_HEIGHT + (holder === this.own ? OWN_CLOUD_RISES : 0), under.z);
     if (coming) {
       const sent = places[coming.by];
       const away = Math.hypot(sent.x - under.x, sent.z - under.z);

@@ -86,7 +86,10 @@ export class Tokens {
   private readonly lies: InstancedBufferAttribute;
   private readonly looks: InstancedBufferAttribute;
 
-  constructor(players: number) {
+  constructor(
+    private readonly players: number,
+    private readonly own = 0,
+  ) {
     const plane = new PlaneGeometry(1, 1);
     const geometry = this.owned.keep(new InstancedBufferGeometry());
     geometry.setIndex(plane.index);
@@ -96,7 +99,7 @@ export class Tokens {
     this.looks = new InstancedBufferAttribute(new Float32Array(players * 2), 2);
     this.lies = new InstancedBufferAttribute(new Float32Array(players * 3), 3);
     const tints = new Float32Array(players * 3);
-    for (let player = 0; player < players; player++) new Color(PLAYER_COLOURS[player % 4]).toArray(tints, (players - 1 - player) * 3);
+    for (let player = 0; player < players; player++) new Color(PLAYER_COLOURS[player % 4]).toArray(tints, this.slotOf(player) * 3);
     geometry.setAttribute('place', this.places);
     geometry.setAttribute('look', this.looks);
     geometry.setAttribute('lie', this.lies);
@@ -108,9 +111,14 @@ export class Tokens {
     this.mesh.renderOrder = 3;
   }
 
+  private slotOf(player: number): number {
+    const fromTheTop = player === this.own ? 0 : player < this.own ? player + 1 : player;
+    return this.players - 1 - fromTheTop;
+  }
+
   update(tokens: readonly Token[], size: number): void {
     tokens.forEach(({ x, z, height, lie, lift, isShielded, isVisible }, player) => {
-      const index = tokens.length - 1 - player;
+      const index = this.slotOf(player);
       this.places.setXYZW(index, x, z, isVisible ? tokenSize(size, lift) : 0, height);
       this.lies.setXYZ(index, lie.y, lie.alongX, lie.alongZ);
       this.looks.setXY(index, player % 4, isShielded ? 1 : 0);
