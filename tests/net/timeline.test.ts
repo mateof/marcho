@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Course } from '../../src/game/Course';
 import { Hands, MACHINE_AFTER, STILL_AFTER } from '../../src/net/Hands';
-import { writeInput } from '../../src/net/inputs';
+import { QUIT, writeInput } from '../../src/net/inputs';
 import { RaceClock } from '../../src/net/RaceClock';
 import type { TicksNotice } from '../../src/net/room';
 import { Timeline } from '../../src/net/Timeline';
@@ -38,8 +38,15 @@ describe('the record of a race', () => {
     expect([timeline.at(1), timeline.at(9), timeline.malformed]).toEqual([[], [], 1]);
   });
 
-  it('counts as away from the start whoever had already left', () => {
-    expect(newTimeline([0]).at(0)).toEqual([{ seat: 1, isOnline: false }]);
+  it('leaves to the machine from the start whoever had already left', () => {
+    expect(newTimeline([0]).at(0)).toEqual([{ seat: 1, hasQuit: true }]);
+  });
+
+  it('notes on its step who quits, and who had given up before the start', () => {
+    const timeline = new Timeline(race, { setup: race, tickMs: 1000 / 60, seats: [0, 1] }, [0]);
+    timeline.add(ticks(0, 5, { in: [[1, 3, QUIT]] }));
+    expect([timeline.at(0), timeline.at(3), timeline.malformed]).toEqual([[{ seat: 0, hasQuit: true }], [{ seat: 1, hasQuit: true }], 0]);
+    expect([0, 1, 2].map((seat) => timeline.hasQuit(seat))).toEqual([true, true, false]);
   });
 });
 
@@ -59,6 +66,15 @@ describe('the hands of each seat', () => {
     expect([9, 10 + STILL_AFTER, 9 + MACHINE_AFTER, 10 + MACHINE_AFTER].map((tick) => hands.driverOf(0, tick))).toEqual(['person', 'nobody', 'nobody', 'machine']);
     expect(hands.step(600, [{ seat: 0, isOnline: true }, { seat: 0, input: jump }])).toEqual([jump]);
     expect(hands.driverOf(0, 600)).toBe('person');
+  });
+
+  it('pass to the machine on the very step of quitting, and for good', () => {
+    const hands = Hands.of(1);
+    hands.step(0, [{ seat: 0, input: east }]);
+    expect(hands.step(1, [{ seat: 0, input: east }, { seat: 0, hasQuit: true }])).toEqual([IDLE_INPUT]);
+    hands.step(2, [{ seat: 0, isOnline: false }]);
+    expect(hands.step(3, [{ seat: 0, isOnline: true }, { seat: 0, input: jump }])).toEqual([IDLE_INPUT]);
+    expect([0, 1, 3].map((tick) => hands.copy().driverOf(0, tick))).toEqual(['machine', 'machine', 'machine']);
   });
 
   it('copies do not touch the original', () => {
@@ -96,7 +112,7 @@ describe('the clock of a race', () => {
 });
 
 describe('a record that comes cut in different pieces', () => {
-  const inputs: TicksNotice['in'] = [[0, 30, writeInput(east)], [1, 45, writeInput({ ...IDLE_INPUT, z: 127 })], [0, 90, writeInput({ ...IDLE_INPUT, z: -127 })], [1, 90, writeInput(east)], [1, 620, writeInput(east)], [0, 700, writeInput(jump)]];
+  const inputs: TicksNotice['in'] = [[0, 30, writeInput(east)], [1, 45, writeInput({ ...IDLE_INPUT, z: 127 })], [0, 90, writeInput({ ...IDLE_INPUT, z: -127 })], [1, 90, writeInput(east)], [1, 620, writeInput(east)], [0, 700, writeInput(jump)], [1, 710, QUIT]];
   const net: TicksNotice['net'] = [[1, 90, 'off'], [1, 620, 'on'], [0, 640, 'off'], [0, 640, 'on']];
   const LONG = 800;
   const level = generateLevel(race.difficulty, race.seed, race.round, race.map);

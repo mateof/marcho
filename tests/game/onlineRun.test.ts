@@ -141,6 +141,23 @@ describe('a race online', () => {
     allTheSame(table);
   });
 
+  it('hands the seat of who quits to the machine on the same step for everybody, and for good', () => {
+    table.passUntil(() => isRacing(table));
+    const quitter = table.clients[1];
+    expect(quitter.link.quitRace()).toBe(true);
+    table.pass(0.5);
+    expect(table.clients.map(({ link }) => link.drivers[1])).toEqual(['machine', 'machine', 'machine']);
+    expect(quitter.link.quitRace()).toBe(false);
+    quitter.room.cut();
+    table.pass(3);
+    quitter.room.reconnect();
+    table.pass(1);
+    expect(table.clients.map(({ link }) => link.drivers[1])).toEqual(['machine', 'machine', 'machine']);
+    table.finish();
+    allTheSame(table);
+    expect(table.clients.map(({ link }) => link.hasDiverged)).toEqual([false, false, false]);
+  });
+
   it('goes on when whoever leads leaves, and somebody else takes over', () => {
     table.passUntil(() => isRacing(table));
     const [host, ...others] = table.clients;

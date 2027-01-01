@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { PEOPLE } from '../../src/characters/people';
 import { readCheck, readResult } from '../../src/net/reports';
-import { type Mine, type OnlineOptions, readMine, readOptions, readRace, readShared } from '../../src/net/shared';
+import { type Mine, type OnlineOptions, readGone, readMine, readOptions, readRace, readShared } from '../../src/net/shared';
 import { readName } from '../../src/storage/names';
 import { VERSION } from '../../src/net/version';
 import { raceOf } from '../support/fakeRoom';
 
-const mine: Mine = { character: 'suso', outfit: PEOPLE.suso.outfit, name: 'Uxía', isReady: true, loaded: 7 };
+const mine: Mine = { character: 'suso', outfit: PEOPLE.suso.outfit, name: 'Uxía', isReady: true, loaded: 7, left: 5 };
 const options: OnlineOptions = { map: 'random', difficulty: 'hard', lastCall: '60', slaps: true, items: false, machines: '2' };
 const race = raceOf({ map: 'corme', difficulty: 'normal', seed: 12 }, 3, 1);
 const overTheWire = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
@@ -51,9 +51,19 @@ describe('what a room shares', () => {
     ['the same person twice', { seats: [race.seats[0], race.seats[0]] }],
     ['a seat for a person and a machine', { seats: [{ ...race.seats[0], skill: 'easy' }] }],
     ['a seat for nobody', { seats: [{ ...race.seats[0], room: null }] }],
+    ['a person without a name of the room', { seats: [{ ...race.seats[0], person: null }] }],
+    ['a machine with the name of a person', { seats: [{ ...race.seats[3], person: 'p4' }] }],
+    ['an endless name of the room', { seats: [{ ...race.seats[0], person: 'p'.repeat(65) }] }],
     ['a stranger', { seats: [{ ...race.seats[0], character: 'constructor' }] }],
   ])('refuses a race with %s', (_, change) => {
     expect(readRace({ ...race, ...change })).toBeNull();
+  });
+});
+
+describe('who was gone at the start', () => {
+  it('only names seats of the race', () => {
+    expect(readGone({ ...race, gone: [2, 0, 9, -1, '1', null] }, race)).toEqual([0, 2]);
+    expect([undefined, 'all', {}, 1].map((gone) => readGone({ ...race, gone }, race))).toEqual([[], [], [], []]);
   });
 });
 

@@ -1,9 +1,9 @@
 import type { PlayerInput } from '../sim/types';
-import { readInput } from './inputs';
+import { QUIT, readInput } from './inputs';
 import type { StartNotice, TicksNotice } from './room';
 import type { OnlineRace } from './shared';
 
-export type Change = { seat: number; input: PlayerInput } | { seat: number; isOnline: boolean };
+export type Change = { seat: number; input: PlayerInput } | { seat: number; isOnline: boolean } | { seat: number; hasQuit: true };
 
 const NOTHING: readonly Change[] = [];
 
@@ -12,15 +12,17 @@ export class Timeline {
   malformed = 0;
   readonly tickMs: number;
   private readonly changes = new Map<number, Change[]>();
+  private readonly quitters = new Set<number>();
   private readonly seatOf: ReadonlyMap<number, number>;
 
   constructor(
     readonly race: OnlineRace,
     { tickMs, seats }: StartNotice,
+    gone: readonly number[] = [],
   ) {
     this.tickMs = tickMs;
     this.seatOf = new Map(race.seats.flatMap(({ room }, seat) => (room === null ? [] : [[room, seat] as const])));
-    for (const [room, seat] of this.seatOf) if (!seats.includes(room)) this.note(0, { seat, isOnline: false });
+    for (const [room, seat] of this.seatOf) if (!seats.includes(room) || gone.includes(seat)) this.noteQuit(0, seat);
   }
 
   add({ from, count, in: inputs, net }: TicksNotice): boolean {
@@ -30,6 +32,10 @@ export class Timeline {
     for (const [room, tick, data] of inputs) {
       const seat = this.seatOf.get(room);
       if (seat === undefined || !isNew(tick)) continue;
+      if (data === QUIT) {
+        this.noteQuit(tick, seat);
+        continue;
+      }
       const input = readInput(data);
       if (input) this.note(tick, { seat, input });
       else this.malformed += 1;
@@ -44,6 +50,15 @@ export class Timeline {
 
   at(tick: number): readonly Change[] {
     return this.changes.get(tick) ?? NOTHING;
+  }
+
+  hasQuit(seat: number): boolean {
+    return this.quitters.has(seat);
+  }
+
+  private noteQuit(tick: number, seat: number): void {
+    this.quitters.add(seat);
+    this.note(tick, { seat, hasQuit: true });
   }
 
   private note(tick: number, change: Change): void {

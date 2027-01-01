@@ -23,7 +23,7 @@ export function raceOf(level: Pick<OnlineRace, 'map' | 'difficulty' | 'seed'>, p
   const seats = Array.from({ length: people + machines }, (_, seat) => {
     const character = PERSON_IDS[seat];
     const isPerson = seat < people;
-    return { character, outfit: PEOPLE[character].outfit, skill: isPerson ? null : level.difficulty, room: isPerson ? seat : null, ...(isPerson ? { name: `P${seat}` } : {}) };
+    return { character, outfit: PEOPLE[character].outfit, skill: isPerson ? null : level.difficulty, room: isPerson ? seat : null, person: isPerson ? `p${seat + 1}` : null, ...(isPerson ? { name: `P${seat}` } : {}) };
   });
   return { ...level, round: 0, courtesyTicks: 1800, rules: { slaps: true, items: true }, seats };
 }
@@ -220,8 +220,9 @@ export class FakeServer {
   }
 
   join(weather: Weather): FakeRoom {
-    const seat = this.rooms.length;
-    const room = new FakeRoom(this, `p${seat + 1}`, seat, weather, { seed: this.seed * 101 + seat });
+    const held = this.rooms.filter(({ isGone }) => this.race !== null || !isGone).map(({ seat }) => seat);
+    const seat = [0, 1, 2, 3].find((free) => !held.includes(free)) ?? held.length;
+    const room = new FakeRoom(this, `p${this.rooms.length + 1}`, seat, weather, { seed: this.seed * 101 + seat });
     this.rooms.push(room);
     const ping = (): void => {
       room.ping();

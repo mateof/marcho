@@ -1,13 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MESSAGES } from '../../src/i18n/messages';
 import type { Realtime } from '../../src/net/room';
+import { HIGHEST_ROUND, type OnlineRace, type Shared } from '../../src/net/shared';
 import { type OnlineAccess, onlineAccess } from '../../src/net/trebello';
 import { VERSION } from '../../src/net/version';
 import { Shell } from '../../src/shell/Shell';
 import { ProfileStore } from '../../src/storage/profile';
 import { installFakeAudio } from '../support/fakeAudio';
 import { FakeElement, type FakePage, installFakePage, send } from '../support/fakeDom';
-import { CALM, FakeClock, type FakeRoom, FakeServer } from '../support/fakeRoom';
+import { CALM, FakeClock, type FakeRoom, FakeServer, raceOf, type Weather } from '../support/fakeRoom';
 import { FakeView } from '../support/fakeView';
+import { RunView } from '../support/runView';
 
 vi.mock('../../src/ui/Portraits', () => ({
   Portraits: class {
@@ -20,6 +23,7 @@ const reload = vi.fn();
 let page: FakePage;
 let clock: FakeClock;
 let server: FakeServer;
+let weather: Weather;
 
 async function pass(seconds: number): Promise<void> {
   for (let step = 0; step < seconds * 20; step++) {
@@ -28,8 +32,8 @@ async function pass(seconds: number): Promise<void> {
   }
 }
 
-class Device {
-  readonly view = new FakeView();
+class Device<View extends FakeView = FakeView> {
+  readonly window = Object.assign(new EventTarget(), page.window);
   readonly store = new ProfileStore('gl', null);
   overlay = new FakeElement('div');
   room: FakeRoom | null = null;
@@ -44,7 +48,10 @@ class Device {
     },
   };
 
-  constructor(private readonly access: OnlineAccess) {
+  constructor(
+    private readonly access: OnlineAccess,
+    readonly view: View = new FakeView() as View,
+  ) {
     this.open();
   }
 
@@ -78,6 +85,11 @@ class Device {
     found.click();
   }
 
+  escape(): void {
+    this.use();
+    send(this.window, 'keydown', { code: 'Escape', key: 'Escape' });
+  }
+
   choose(text: string): void {
     this.use();
     const found = this.find('button').find(({ textContent }) => textContent === text);
@@ -106,7 +118,7 @@ class Device {
       if (this.failure) return Promise.reject(Object.assign(new Error('No way in'), { code: this.failure }));
       if (this.access === 'owner' && !this.room && !shared) return Promise.reject(Object.assign(new Error('No room'), { code: 'no_room' }));
       if (shared) server.shared = shared;
-      const room = this.room && !this.room.isGone ? this.room : server.join(CALM);
+      const room = this.room && !this.room.isGone ? this.room : server.join(weather);
       this.room = room;
       const end = room.end.bind(room);
       room.end = () => {
@@ -114,7 +126,7 @@ class Device {
         end();
       };
       server.tell();
-      clock.pass(100);
+      clock.pass(weather.roundTrip + 50);
       return Promise.resolve(room);
     };
     const realtime: Partial<Realtime> = {
@@ -124,25 +136,38 @@ class Device {
       create: ({ shared }) => enter(shared),
       join: () => enter(),
     };
+    vi.stubGlobal('window', this.window);
     Object.assign(window, { trebello: this.access === 'none' ? undefined : { realtime } });
     vi.stubGlobal('location', this.location);
     vi.stubGlobal('requestAnimationFrame', (run: (now: number) => void) => this.frames.push(run));
   }
 }
 
-async function openRoom(guests = 1): Promise<Device[]> {
-  const owner = new Device('owner');
+async function openRoom<View extends FakeView = FakeView>(guests = 1, newView: () => View = () => new FakeView() as View): Promise<Device<View>[]> {
+  const owner = new Device('owner', newView());
   owner.press('.home .secondary');
   owner.press('.entry .primary');
   await pass(0.5);
-  const friends: Device[] = [];
+  const friends: Device<View>[] = [];
   for (let guest = 0; guest < guests; guest++) {
-    const friend = new Device('guest');
+    const friend = new Device('guest', newView());
     friend.press('.entry .primary');
     await pass(0.5);
     friends.push(friend);
   }
   return [owner, ...friends];
+}
+
+async function openRoomLedByRogue(): Promise<{ devices: Device[]; rogue: FakeRoom }> {
+  const [owner] = await openRoom(0);
+  const rogue = server.join(CALM);
+  const friend = new Device('guest');
+  friend.press('.entry .primary');
+  await pass(0.5);
+  server.host = rogue.me;
+  server.tell();
+  await pass(5);
+  return { devices: [owner, friend], rogue };
 }
 
 async function startRace(devices: readonly Device[]): Promise<void> {
@@ -156,6 +181,7 @@ beforeEach(() => {
   installFakeAudio();
   clock = new FakeClock();
   server = new FakeServer(clock, 1);
+  weather = CALM;
   vi.stubGlobal('cancelAnimationFrame', () => {});
   reload.mockClear();
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -325,11 +351,14 @@ describe('the race', () => {
     expect(server.race).not.toBeNull();
   });
 
-  it('does not open the menu when the window loses the focus', async () => {
+  it('does not open the menu when the window loses the focus, and goes on when it comes back', async () => {
     const devices = await openRoom();
     await startRace(devices);
-    send(page.window, 'blur');
+    for (const device of devices) send(device.window, 'blur');
     expect(devices.map(({ screen }) => screen)).toEqual(['playing', 'playing']);
+    expect(devices.map(({ view }) => view.paused)).toEqual([true, true]);
+    for (const device of devices) send(device.window, 'focus');
+    expect(devices.map(({ view }) => view.paused)).toEqual([false, false]);
   });
 
   it('follows the others after getting out', async () => {
@@ -429,5 +458,285 @@ describe('the race', () => {
     await pass(6);
     expect(devices[0].screen).toBe('room');
     expect(devices[0].text('.room-status')).toContain('Falta xente');
+  });
+});
+
+describe('a race that cannot be understood', () => {
+  const OTHER = { map: 'futuro' };
+
+  it('does not block the room: whoever leads next ends it and starts another', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { devices, rogue } = await openRoomLedByRogue();
+    const [owner] = devices;
+    rogue.start({ tickMs: 1000 / 60, setup: OTHER });
+    await pass(1);
+    expect(error).toHaveBeenCalled();
+    rogue.leave();
+    await pass(5);
+    expect([server.host, server.race, owner.ended]).toEqual(['p1', null, 1]);
+    await startRace(devices);
+    expect(devices.map(({ screen }) => screen)).toEqual(['playing', 'playing']);
+  });
+
+  it('asks to reload whoever cannot understand it, and stops asking when it ends', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { devices, rogue } = await openRoomLedByRogue();
+    rogue.start({ tickMs: 1000 / 60, setup: OTHER });
+    await pass(1);
+    const seen = (): string[][] => devices.map((device) => [device.screen, device.text('.room .primary'), device.text('.room-status')]);
+    expect(seen()).toEqual(Array(2).fill(['room', 'Actualizar', 'Tedes versións distintas do xogo']));
+    rogue.end();
+    await pass(0.5);
+    expect(seen().map(([, main]) => main)).toEqual(['Estou listo', 'Estou listo']);
+  });
+
+  it('takes to the room whoever was racing when it replaces their race', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const devices = await openRoom();
+    await startRace(devices);
+    devices[0].room!.start({ tickMs: 1000 / 60, setup: null });
+    await pass(1);
+    expect(devices.map(({ screen }) => screen)).toEqual(['room', 'room']);
+    await pass(5);
+    expect(server.race).toBeNull();
+    expect(devices[0].find('.room .primary')[0].getAttribute('aria-disabled')).toBe('false');
+  });
+});
+
+describe('what whoever leads may send', () => {
+  const sharedRace = (): OnlineRace => (server.shared as Shared).race!;
+
+  it.each<[string, (shared: Shared) => unknown]>([
+    ['nothing', () => null],
+    ['options that do not exist', (shared) => ({ ...shared, options: { ...shared.options, map: 'futuro' } })],
+    ['a race of ten', (shared) => ({ ...shared, race: { ...raceOf({ map: 'porto', difficulty: 'easy', seed: 3 }, 2), seats: Array(10).fill({}) } })],
+    ['a race with seats that nobody has', (shared) => ({ ...shared, race: { ...raceOf({ map: 'porto', difficulty: 'easy', seed: 3 }, 4), seats: raceOf({ map: 'porto', difficulty: 'easy', seed: 3 }, 4).seats.slice(2) } })],
+  ])('leaves everybody in the room with %s', async (_, change) => {
+    const [owner, guest] = await openRoom();
+    server.share(owner.room!, change(server.shared as Shared));
+    await pass(1);
+    expect(guest.screen).toBe('room');
+  });
+
+  it('loads the race that really starts when it is not the one that was announced', async () => {
+    const devices = await openRoom(1, () => new RunView());
+    const [owner, guest] = devices;
+    guest.view.neverLoads = true;
+    owner.press('.room .primary');
+    await pass(2);
+    guest.view.neverLoads = false;
+    const announced = sharedRace();
+    const real = { ...raceOf({ map: 'redes', difficulty: 'easy', seed: announced.seed }, 2, 2), gone: 'nobody' };
+    owner.room!.start({ tickMs: 1000 / 60, setup: real });
+    await live(devices, 5);
+    expect(devices.map(({ screen }) => screen)).toEqual(['playing', 'playing']);
+    expect(devices.map(({ race }) => [race.map, race.seats.length])).toEqual([['redes', 4], ['redes', 4]]);
+    expect(devices.map(({ view }) => view.run!.state.players.length)).toEqual([4, 4]);
+  });
+
+  it('starts again after the highest round', async () => {
+    const { devices, rogue } = await openRoomLedByRogue();
+    const race = { ...raceOf({ map: 'porto', difficulty: 'easy', seed: 5 }, 3), round: HIGHEST_ROUND };
+    rogue.setShared({ ...(server.shared as Shared), race });
+    await pass(1);
+    rogue.start({ tickMs: 1000 / 60, setup: race });
+    await pass(1);
+    expect(devices.map(({ screen, race: { round } }) => [screen, round])).toEqual(Array(2).fill(['playing', HIGHEST_ROUND]));
+    for (const device of devices) {
+      device.press('.hud-pause');
+      device.choose('Deixar a carreira');
+    }
+    rogue.leave();
+    await pass(8);
+    await startRace(devices);
+    expect(devices.map(({ screen, race: { round } }) => [screen, round])).toEqual(Array(2).fill(['playing', 0]));
+  });
+});
+
+async function live(devices: readonly Device<RunView>[], seconds: number, isDone: () => boolean = () => false): Promise<number> {
+  for (let step = 0; step < seconds * 20; step++) {
+    if (isDone()) return step / 20;
+    await pass(0.05);
+    for (const device of devices) {
+      for (let count = 0; count < 3; count++) {
+        device.view.tick(1 / 60);
+        device.frame(1 / 60);
+      }
+    }
+  }
+  return seconds;
+}
+
+describe('a race played for real', () => {
+  const isPlaying = ({ screen }: Device<RunView>): boolean => screen === 'playing';
+  const quits = (): number[] => server.race!.inputs.filter(([, , data]) => data === 'quit').map(([seat]) => seat);
+
+  async function startAll(guests: number): Promise<Device<RunView>[]> {
+    const devices = await openRoom(guests, () => new RunView());
+    devices[0].press('.room .primary');
+    await live(devices, 10, () => devices.every(isPlaying));
+    await live(devices, 2);
+    return devices;
+  }
+
+  it('goes from the room to the results, the same for everybody, and to a second one', async () => {
+    const devices = await startAll(2);
+    for (const turn of [1, 2]) {
+      await live(devices, 400, () => devices.every(({ screen }) => screen === 'results'));
+      expect(devices.map(({ screen }) => screen)).toEqual(['results', 'results', 'results']);
+      const [first, ...others] = devices.map(({ view }) => JSON.stringify(view.run!.state.players));
+      expect(others).toEqual([first, first]);
+      expect(devices.map(({ race }) => race.link!.hasDiverged)).toEqual([false, false, false]);
+      if (turn === 2) break;
+      for (const device of devices) device.press('.results .primary');
+      await live(devices, 2);
+      devices[0].press('.room .primary');
+      await live(devices, 10, () => devices.every(isPlaying));
+      expect(devices.map(isPlaying)).toEqual([true, true, true]);
+    }
+  });
+
+  it('does not wait for who gives up while it loads, and the machine has their seat from the first step', async () => {
+    const devices = await openRoom(2, () => new RunView());
+    const [owner, other, quitter] = devices;
+    quitter.view.neverLoads = true;
+    owner.press('.room .primary');
+    await live(devices, 3);
+    expect(devices.map(({ screen }) => screen)).toEqual(['loading', 'loading', 'loading']);
+    quitter.escape();
+    expect(await live(devices, 20, () => isPlaying(owner) && isPlaying(other))).toBeLessThan(2);
+    expect(quitter.screen).toBe('room');
+    await live(devices, 0.5);
+    expect([owner, other].map(({ race }) => race.link!.drivers[2])).toEqual(['machine', 'machine']);
+    expect(owner.race.link!.timelineOf(owner.race.seed)!.at(0)).toEqual([{ seat: 2, hasQuit: true }]);
+  });
+
+  it('starts without the slowest after twenty seconds, who can still come in', async () => {
+    const devices = await openRoom(2, () => new RunView());
+    const [owner, other, slow] = devices;
+    let arrive = (): void => {};
+    const prepare = slow.view.prepare.bind(slow.view);
+    slow.view.prepare = async (setup) => {
+      await prepare(setup);
+      await new Promise<void>((resolve) => (arrive = resolve));
+    };
+    owner.press('.room .primary');
+    const waited = await live(devices, 40, () => isPlaying(owner) && isPlaying(other));
+    expect(waited).toBeGreaterThan(19);
+    expect(waited).toBeLessThan(23);
+    expect(slow.screen).toBe('loading');
+    arrive();
+    await live(devices, 2);
+    expect(slow.screen).toBe('playing');
+    expect(owner.race.link!.drivers[2]).toBe('person');
+  });
+
+  it('starts although whoever leads leaves the room while it loads', async () => {
+    const devices = await openRoom(2, () => new RunView());
+    const [owner, second, third] = devices;
+    const prepare = third.view.prepare.bind(third.view);
+    let arrive = (): void => {};
+    third.view.prepare = async (setup) => {
+      await prepare(setup);
+      await new Promise<void>((resolve) => (arrive = resolve));
+    };
+    owner.press('.room .primary');
+    await live(devices, 3);
+    owner.room!.leave();
+    await live(devices, 1);
+    expect([server.host, second.screen, third.screen]).toEqual(['p2', 'loading', 'loading']);
+    arrive();
+    expect(await live(devices, 20, () => isPlaying(second) && isPlaying(third))).toBeLessThan(5);
+    await live([second, third], 0.5);
+    expect([second, third].map(({ race }) => race.link!.drivers)).toEqual([['machine', 'person', 'person'], ['machine', 'person', 'person']]);
+  });
+
+  it('gives the seat of who leaves the race to the machine on the same step for everybody', async () => {
+    const devices = await startAll(2);
+    const [owner, quitter, other] = devices;
+    quitter.press('.hud-pause');
+    quitter.choose('Deixar a carreira');
+    await live(devices, 0.5);
+    expect(quits()).toEqual([1]);
+    expect([owner, other].map(({ race }) => race.link!.drivers[1])).toEqual(['machine', 'machine']);
+    await live(devices, 400, () => owner.screen === 'results' && other.screen === 'results');
+    expect(JSON.stringify(owner.view.run!.state.players)).toBe(JSON.stringify(other.view.run!.state.players));
+    expect(quits()).toEqual([1]);
+  });
+
+  it('tells that somebody has left when the line comes back, if it was cut', async () => {
+    const devices = await startAll(2);
+    const [owner, quitter] = devices;
+    quitter.room!.cut();
+    await live(devices, 2.5);
+    quitter.press('.hud-pause');
+    quitter.choose('Deixar a carreira');
+    await live(devices, 1);
+    expect(quits()).toEqual([]);
+    quitter.room!.reconnect();
+    await live(devices, 2);
+    expect(quits()).toEqual([1]);
+    expect(owner.race.link!.drivers[1]).toBe('machine');
+  });
+
+  it('does not take back to the race who left it and loads the page again', async () => {
+    const devices = await startAll(2);
+    const [owner, quitter] = devices;
+    quitter.press('.hud-pause');
+    quitter.choose('Deixar a carreira');
+    await live(devices, 1);
+    quitter.open();
+    await vi.advanceTimersByTimeAsync(1);
+    server.reload(quitter.room!);
+    await live(devices, 3);
+    expect([quitter.screen, quitter.text('.room-status')]).toEqual(['room', 'Aínda están correndo']);
+    expect(owner.race.link!.drivers[1]).toBe('machine');
+  });
+
+  it('does not dress whoever takes a free seat as the one who had it', async () => {
+    const devices = await openRoom(2, () => new RunView());
+    const [owner, other, leaver] = devices;
+    other.view.neverLoads = true;
+    leaver.view.neverLoads = true;
+    owner.press('.room .primary');
+    await live(devices, 2);
+    leaver.room!.leave();
+    await live(devices, 0.5);
+    const late = new Device('guest', new RunView());
+    late.press('.entry .primary');
+    await live([owner, other, late], 2);
+    expect([late.room!.seat, late.screen]).toEqual([2, 'room']);
+    await live([owner, other, late], 25, () => isPlaying(owner));
+    await live([owner, other, late], 1);
+    expect([late.screen, late.text('.room-status')]).toEqual(['room', 'Xa están correndo. Entras na seguinte']);
+    expect(owner.race.link!.drivers[2]).toBe('machine');
+  });
+
+  it.each([50, 300, 600])('starts the race called right after giving up another, with %i ms there and back', async (roundTrip) => {
+    weather = { roundTrip, jitter: 0 };
+    const devices = await openRoom(1, () => new RunView());
+    await live(devices, 2);
+    const [owner] = devices;
+    owner.press('.room .primary');
+    await live(devices, 10, () => owner.screen === 'loading');
+    const given = (server.shared as Shared).race!.seed;
+    owner.escape();
+    await live(devices, 0.1);
+    owner.press('.room .primary');
+    await live(devices, 15, () => devices.every(isPlaying));
+    expect(devices.map(({ screen }) => screen)).toEqual(['playing', 'playing']);
+    expect(devices[0].race.seed).not.toBe(given);
+    expect(devices[1].race.seed).toBe(devices[0].race.seed);
+  });
+});
+
+describe('the language of the room', () => {
+  it('reaches the button of the own row', async () => {
+    const [owner] = await openRoom();
+    const label = (): string | null => owner.find('.room-row.own .room-button')[0].getAttribute('aria-label');
+    const before = label();
+    owner.store.profile.settings.language = 'en';
+    await pass(1.5);
+    expect([before, label()]).toEqual([MESSAGES.gl.characterAndOutfit, MESSAGES.en.characterAndOutfit]);
   });
 });

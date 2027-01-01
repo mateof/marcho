@@ -132,7 +132,7 @@ export class OnlineRun {
       if ('input' in change) {
         const found = this.sent.findIndex((sent) => sent.tick <= tick && isSameInput(sent.input, change.input));
         this.sent.splice(0, found + 1);
-      } else if (change.isOnline) {
+      } else if ('isOnline' in change && change.isOnline) {
         this.sent = [];
         this.lastSent = null;
       }

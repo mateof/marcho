@@ -39,6 +39,7 @@ Up to four people can race together, each on their own device. It works through 
 4. When everybody is ready, the one who leads the room starts the race. Empty places can go to the machine.
 
 - The menu does not stop the race: the character stands still meanwhile.
+- Whoever leaves the race, also while it loads, does not come back to it: the machine drives their character from that very step, and nobody waits for them.
 - When a connection drops, the character waits; after eight seconds the machine drives it until its owner is back.
 - If the one who leads the room leaves, the one who has been there longest takes over. Only the owner of the Trebello can invite and remove people.
 - Whoever arrives with the race under way comes into the next one.
@@ -415,7 +416,7 @@ The rooms belong to Trebello: `src/net/trebello.ts` looks for `window.trebello.r
 
 Every device plays the whole race. The room only puts the inputs in order, step by step, and tells on which step somebody lost the connection. `Timeline` keeps that record and `Course` plays it: the same record gives the same race everywhere, rivals included. `OnlineRun`, which takes the place of `MatchRun` when the setup has a `link`, draws a `Forecast` instead: a copy of the last confirmed step in which the own inputs count at once and everybody else goes on as they were. Each time the record grows the forecast is made again, and `Easing` hides the difference.
 
-The own sounds are heard when they are foreseen and the rest when they are confirmed; `Heard` keeps any from being heard twice. After half a second without connection a seat stands still, and after eight seconds a machine takes it until its person comes back. Every 600 steps whoever leads sends the fingerprint of the race: a device that differs plays the record again once and, if it still differs, warns and takes the result of whoever leads.
+The own sounds are heard when they are foreseen and the rest when they are confirmed; `Heard` keeps any from being heard twice. After half a second without connection a seat stands still, and after eight seconds a machine takes it until its person comes back. Whoever leaves the race has no cut to be noticed by, so their device writes `quit` in the record as one more input, which means nothing to Trebello, and the machine takes the seat from that step on every device and for good. Whoever had already left at the start comes in `gone`, with the race. Every 600 steps whoever leads sends the fingerprint of the race: a device that differs plays the record again once and, if it still differs, warns and takes the result of whoever leads.
 
 `tests/support/fakeRoom.ts` is a room with a clock of its own and a network as bad as wanted, always the same for the same seed.
 

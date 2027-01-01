@@ -13,7 +13,8 @@ export const MACHINE_CHOICES = ['0', '1', '2'] as const;
 export type MachineChoice = (typeof MACHINE_CHOICES)[number];
 
 const HIGHEST_SEED = 2 ** 31;
-const HIGHEST_ROUND = 1_000_000;
+const LONGEST_ID = 64;
+export const HIGHEST_ROUND = 1_000_000;
 
 export interface Mine {
   character: PersonId;
@@ -21,6 +22,7 @@ export interface Mine {
   name: string;
   isReady: boolean;
   loaded: number | null;
+  left: number | null;
 }
 
 export interface OnlineOptions {
@@ -37,6 +39,7 @@ export interface OnlineSeat extends MatchSeat {
   outfit: Outfit;
   name?: string;
   room: number | null;
+  person: string | null;
 }
 
 export interface OnlineRace extends Omit<MatchSetup, 'seats' | 'own' | 'link'> {
@@ -64,11 +67,11 @@ function wholeUpTo(value: unknown, most: number): number | null {
 }
 
 export function readMine(value: unknown): Mine | null {
-  const { character, outfit, name, isReady, loaded } = fieldsOf(value);
+  const { character, outfit, name, isReady, loaded, left } = fieldsOf(value);
   const known = readName(name);
   if (known === null || !oneOf(character, PERSON_IDS)) return null;
   const person = parsePerson(character);
-  return { character: person, outfit: parseOutfit(outfit, person), name: known, isReady: isReady === true, loaded: wholeUpTo(loaded, HIGHEST_SEED) };
+  return { character: person, outfit: parseOutfit(outfit, person), name: known, isReady: isReady === true, loaded: wholeUpTo(loaded, HIGHEST_SEED), left: wholeUpTo(left, HIGHEST_SEED) };
 }
 
 export function readOptions(value: unknown): OnlineOptions | null {
@@ -79,13 +82,14 @@ export function readOptions(value: unknown): OnlineOptions | null {
 }
 
 function readSeat(value: unknown): OnlineSeat | null {
-  const { character, outfit, name, skill, room } = fieldsOf(value);
-  const person = oneOf(character, PERSON_IDS);
+  const { character, outfit, name, skill, room, person } = fieldsOf(value);
+  const dressed = oneOf(character, PERSON_IDS);
+  const id = typeof person === 'string' && person.length <= LONGEST_ID ? person : null;
   const seat = wholeUpTo(room, MOST_PEOPLE - 1);
   const machine = oneOf(skill, DIFFICULTIES);
-  if (!person || (seat === null) === (machine === null)) return null;
+  if (!dressed || (seat === null) === (machine === null) || (seat === null) !== (id === null)) return null;
   const known = readName(name);
-  return { character: person, outfit: parseOutfit(outfit, person), ...(known === null ? {} : { name: known }), skill: machine, room: seat };
+  return { character: dressed, outfit: parseOutfit(outfit, dressed), ...(known === null ? {} : { name: known }), skill: machine, room: seat, person: id };
 }
 
 export function readRace(value: unknown): OnlineRace | null {
@@ -99,6 +103,11 @@ export function readRace(value: unknown): OnlineRace | null {
   if (read.length < seats.length || new Set(rooms).size < rooms.length) return null;
   const { slaps, items } = fieldsOf(rules);
   return { map: place, difficulty: level, seed: maze, round: turn, courtesyTicks: wait, rules: { slaps: slaps === true, items: items === true }, seats: read };
+}
+
+export function readGone(value: unknown, { seats }: OnlineRace): number[] {
+  const { gone } = fieldsOf(value);
+  return Array.isArray(gone) ? [...seats.keys()].filter((seat) => gone.includes(seat)) : [];
 }
 
 export function readShared(value: unknown): Shared | null {

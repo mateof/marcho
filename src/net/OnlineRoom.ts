@@ -1,11 +1,11 @@
 import type { PlayerInput } from '../sim/types';
 import { MATCH, TICK_RATE } from '../sim/tuning';
-import { writeInput } from './inputs';
+import { QUIT, writeInput } from './inputs';
 import type { Driver } from './Hands';
 import { RaceClock } from './RaceClock';
 import { type Check, type RaceResult, readCheck, readResult } from './reports';
 import type { LinkState, MessageNotice, Person, Room, StartNotice, TicksNotice } from './room';
-import { type OnlineRace, readMine, readRace, readShared, type Mine, type Shared } from './shared';
+import { type OnlineRace, readGone, readMine, readRace, readShared, type Mine, type Shared } from './shared';
 import { Timeline } from './Timeline';
 
 export type RaceStatus = 'waiting' | 'racing' | 'reconnecting' | 'catchingUp' | 'stopped' | 'over';
@@ -40,6 +40,7 @@ export class OnlineRoom {
   result: RaceResult | null = null;
   private timeline: Timeline | null = null;
   private isUnderWay = false;
+  private hasUnreadableRace = false;
   private clock: RaceClock | null = null;
   private readonly listeners = new Map<keyof OnlineEvents, Set<(news: never) => void>>();
   private readonly leaveRoom: (() => void)[];
@@ -64,6 +65,10 @@ export class OnlineRoom {
 
   get race(): OnlineRace | null {
     return this.room.racing && this.isUnderWay ? (this.timeline?.race ?? null) : null;
+  }
+
+  get isUnreadable(): boolean {
+    return this.room.racing && this.hasUnreadableRace;
   }
 
   get isOwner(): boolean {
@@ -91,8 +96,12 @@ export class OnlineRoom {
 
   ownSeatIn({ seats }: OnlineRace): number | null {
     const mine = this.room.people.find(({ id }) => id === this.room.me);
-    const seat = mine ? seats.findIndex(({ room }) => room === mine.seat) : -1;
+    const seat = mine ? seats.findIndex(({ room, person }) => room === mine.seat && person === mine.id) : -1;
     return seat < 0 ? null : seat;
+  }
+
+  matesIn({ seats }: OnlineRace): Mate[] {
+    return this.mates.filter(({ id, seat }) => seats.some(({ room, person }) => room === seat && person === id));
   }
 
   setMine(mine: Mine): void {
@@ -104,7 +113,17 @@ export class OnlineRoom {
   }
 
   startRace(race: OnlineRace): void {
-    this.room.start({ tickMs: 1000 / TICK_RATE, setup: race });
+    const staying = this.matesIn(race).filter(({ mine }) => mine?.left !== race.seed);
+    const gone = race.seats.flatMap(({ person }, seat) => (person === null || staying.some(({ id }) => id === person) ? [] : [seat]));
+    this.room.start({ tickMs: 1000 / TICK_RATE, setup: { ...race, gone } });
+  }
+
+  quitRace(): boolean {
+    const { race, timeline } = this;
+    const seat = race && this.ownSeatIn(race);
+    if (seat === null || !timeline || timeline.hasQuit(seat)) return false;
+    this.room.input(Math.max(0, Math.floor(this.tickToPlay())), QUIT);
+    return true;
   }
 
   say(data: unknown, to?: string): void {
@@ -158,18 +177,21 @@ export class OnlineRoom {
   }
 
   private noteRoom(): void {
-    if (!this.room.racing) this.isUnderWay = false;
+    if (!this.room.racing) this.isUnderWay = this.hasUnreadableRace = false;
     this.tell('room', undefined);
   }
 
   private begin(notice: StartNotice): void {
     const race = readRace(notice.setup);
+    this.hasUnreadableRace = race === null;
     if (!race) {
       console.error('The race that the room has started cannot be read');
       this.timeline = null;
+      this.isUnderWay = false;
+      this.tell('room', undefined);
       return;
     }
-    this.timeline = new Timeline(race, notice);
+    this.timeline = new Timeline(race, notice, readGone(notice.setup, race));
     this.isUnderWay = true;
     this.clock = new RaceClock(notice.tickMs, this.now);
     this.checks.clear();

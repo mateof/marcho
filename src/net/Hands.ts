@@ -12,13 +12,14 @@ export type Driver = 'person' | 'nobody' | 'machine';
 interface Hand {
   held: PlayerInput;
   offSince: number | null;
+  hasQuit: boolean;
 }
 
 export class Hands {
   private constructor(private readonly hands: Hand[]) {}
 
   static of(seats: number): Hands {
-    return new Hands(Array.from({ length: seats }, () => ({ held: IDLE_INPUT, offSince: null })));
+    return new Hands(Array.from({ length: seats }, () => ({ held: IDLE_INPUT, offSince: null, hasQuit: false })));
   }
 
   copy(): Hands {
@@ -26,7 +27,8 @@ export class Hands {
   }
 
   driverOf(seat: number, tick: number): Driver {
-    const { offSince } = this.hands[seat];
+    const { offSince, hasQuit } = this.hands[seat];
+    if (hasQuit) return 'machine';
     if (offSince === null || tick - offSince < STILL_AFTER) return 'person';
     return tick - offSince < MACHINE_AFTER ? 'nobody' : 'machine';
   }
@@ -35,6 +37,7 @@ export class Hands {
     const given = this.hands.map((): PlayerInput[] => []);
     for (const change of changes) {
       if ('input' in change) given[change.seat].push(change.input);
+      else if ('hasQuit' in change) this.hands[change.seat].hasQuit = true;
       else this.hands[change.seat].offSince = change.isOnline ? null : (this.hands[change.seat].offSince ?? tick);
     }
     return this.hands.map((hand, seat) => {

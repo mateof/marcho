@@ -2,6 +2,8 @@ import { IDLE_INPUT } from '../sim/match';
 import { INPUT_RANGE } from '../sim/tuning';
 import type { PlayerInput } from '../sim/types';
 
+export const QUIT = 'quit';
+
 const WRITTEN = /^[0-9a-f]{4}[0-7]$/;
 
 const pair = (lean: number): string => (lean + INPUT_RANGE).toString(16).padStart(2, '0');

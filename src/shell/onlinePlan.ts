@@ -1,6 +1,6 @@
 import { PEOPLE, type PersonId, PERSON_IDS } from '../characters/people';
 import type { Mate } from '../net/OnlineRoom';
-import { MOST_PEOPLE, type OnlineOptions, type OnlineRace, type OnlineSeat } from '../net/shared';
+import { HIGHEST_ROUND, MOST_PEOPLE, type OnlineOptions, type OnlineRace, type OnlineSeat } from '../net/shared';
 import { nextRandom } from '../sim/random';
 import { TICK_RATE } from '../sim/tuning';
 import type { MapId } from '../sim/types';
@@ -40,17 +40,21 @@ export function namesOf(mates: readonly Mate[]): ReadonlyMap<string, string> {
   return names;
 }
 
+export function roundAfter(round: number): number {
+  return round < HIGHEST_ROUND ? round + 1 : 0;
+}
+
 export function planRace(mates: readonly Mate[], options: OnlineOptions, seed: number, round: number, previous: MapId | null): OnlineRace {
   const racers = racersOf(mates);
   const names = namesOf(mates);
-  const people = racers.map(({ id, seat, mine }): OnlineSeat => ({ character: mine!.character, outfit: mine!.outfit, name: names.get(id), skill: null, room: seat }));
+  const people = racers.map(({ id, seat, mine }): OnlineSeat => ({ character: mine!.character, outfit: mine!.outfit, name: names.get(id), skill: null, room: seat, person: id }));
   const taken = new Set<PersonId>(people.map(({ character }) => character));
   const source = { seed };
   const machines = PERSON_IDS.filter((id) => !taken.has(id))
     .map((id) => ({ id, order: nextRandom(source) }))
     .sort((one, other) => one.order - other.order)
     .slice(0, machinesFor(options, people.length))
-    .map(({ id }): OnlineSeat => ({ character: id, outfit: PEOPLE[id].outfit, skill: options.difficulty, room: null }));
+    .map(({ id }): OnlineSeat => ({ character: id, outfit: PEOPLE[id].outfit, skill: options.difficulty, room: null, person: null }));
   return {
     map: pickMap(options.map, previous),
     difficulty: options.difficulty,

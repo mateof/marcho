@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { PEOPLE } from '../../src/characters/people';
 import { MESSAGES } from '../../src/i18n/messages';
 import type { Mate } from '../../src/net/OnlineRoom';
-import type { OnlineOptions } from '../../src/net/shared';
-import { machinesFor, namesOf, planRace } from '../../src/shell/onlinePlan';
+import { HIGHEST_ROUND, type OnlineOptions, readRace } from '../../src/net/shared';
+import { machinesFor, namesOf, planRace, roundAfter } from '../../src/shell/onlinePlan';
 import { endingText, phraseIn, problemText } from '../../src/shell/onlineTexts';
 
 const options: OnlineOptions = { map: 'redes', difficulty: 'hard', lastCall: '60', slaps: true, items: false, machines: '2' };
 
 function mate(seat: number, name = 'Maruxa', rest: Partial<Mate> = {}): Mate {
-  const mine = { character: 'maruxa', outfit: PEOPLE.maruxa.outfit, name, isReady: false, loaded: null } as const;
+  const mine = { character: 'maruxa', outfit: PEOPLE.maruxa.outfit, name, isReady: false, loaded: null, left: null } as const;
   return { id: `p${seat}`, seat, role: seat === 0 ? 'owner' : 'guest', online: true, isMe: false, isHost: seat === 0, mine, ...rest };
 }
 
@@ -25,6 +25,11 @@ describe('the race of a room', () => {
     expect(race.seats.map(({ skill }) => skill)).toEqual([null, null, 'hard', 'hard']);
     expect(new Set(race.seats.slice(1).map(({ character }) => character)).size).toBe(3);
     expect(race).toMatchObject({ map: 'redes', seed: 7, round: 3, courtesyTicks: 3600, rules: { slaps: true, items: false } });
+  });
+
+  it('counts the rounds from zero again after the highest one', () => {
+    expect([0, HIGHEST_ROUND - 1, HIGHEST_ROUND].map(roundAfter)).toEqual([1, HIGHEST_ROUND, 0]);
+    expect(readRace(planRace([mate(0), mate(1)], options, 7, roundAfter(HIGHEST_ROUND), null))?.round).toBe(0);
   });
 
   it('gives the place of a machine to whoever comes in', () => {

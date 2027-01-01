@@ -115,10 +115,12 @@ export class FakeElement extends EventTarget {
     const plain = selector.replace(/:not\(.+?\)/g, '');
     const tag = /^\w+/.exec(plain)?.[0];
     const names = [...plain.matchAll(/\.([\w-]+)/g)].map(([, name]) => name);
+    const ids = [...plain.matchAll(/#([\w-]+)/g)].map(([, id]) => id);
     const pairs = [...plain.matchAll(/\[([\w-]+)(?:="(.*?)")?\]/g)];
     return (
       (!tag || tag === this.tag) &&
       names.every((name) => this.classes.has(name)) &&
+      ids.every((id) => this.attributes.get('id') === id) &&
       pairs.every(([, name, value]) => (name === 'hidden' ? this.hidden : value === undefined ? this.attributes.has(name) : this.attributes.get(name) === value))
     );
   }
@@ -194,6 +196,10 @@ export class FakeDocument extends EventTarget {
   title = '';
   readonly documentElement = new FakeElement('html');
   readonly body = new FakeElement('body');
+
+  querySelector(selector: string): FakeElement | null {
+    return this.body.querySelector(selector);
+  }
 
   querySelectorAll(selector: string): FakeElement[] {
     return this.body.querySelectorAll(selector);
