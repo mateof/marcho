@@ -33,7 +33,7 @@ North is always up. Any other gamepad can be set up button by button. The menus 
 
 Up to four people can race together, each on their own device. It works through Trebello, not through this page: on GitHub Pages there are no rooms and the button does not appear.
 
-1. Install the game in the Arcade of a Trebello that has rooms for games, and let it use them when it asks for the `realtime` permission.
+1. Install the game in the Arcade of a Trebello that has rooms for games, and let it use them when it asks for the `realtime` permission. A Trebello from before the rooms does not open this version of the game.
 2. Choose **Xogar con amigos** and **Crear sala**.
 3. Share the link, such as `https://trebello.example.com/...`, or show its QR code. Whoever opens it gets a name and a character and enters with one tap, without an account.
 4. When everybody is ready, the one who leads the room starts the race. Empty places can go to the machine.
