@@ -48,8 +48,8 @@ describe('messages', () => {
 });
 
 describe('neighbour texts', () => {
-  it('tell the twenty-five neighbours apart', () => {
-    expect(NEIGHBOUR_IDS).toHaveLength(25);
+  it('tell the twenty-nine neighbours apart', () => {
+    expect(NEIGHBOUR_IDS).toHaveLength(29);
   });
 
   it.each(LANGUAGES)('explain in %s who each one is and how to get past', (language) => {

@@ -6,6 +6,7 @@ import type { DecalKind } from '../maze/Decals';
 import type { Chance, Pen } from '../maze/floorTextures';
 import type { TownLook } from '../maze/TownView';
 import type { KindLook } from '../roles';
+import { castros } from './castros';
 import { coruna } from './coruna';
 import { porto } from './porto';
 import { redes } from './redes';
@@ -92,6 +93,7 @@ const LOOKS: Partial<Record<MapId, MapLook>> = {
   porto,
   coruna,
   redes,
+  castros,
 };
 
 export function lookOf(map: MapId): MapLook {

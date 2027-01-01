@@ -50,10 +50,12 @@ const CROPS: Partial<Record<RoleId, Crop>> = {
   necoras: { share: 0.8, down: 0.4 },
   lector: { share: 0.52, across: 0.68, down: 0.26 },
   navallas: { share: 0.7, down: 0.32 },
+  ferreiro: { share: 0.56, across: 0.6 },
+  guerreiro: { share: 0.56, across: 0.4 },
 };
-const POSES: Partial<Record<RoleId, readonly [clip: string, seconds: number]>> = { refacho: ['run', 0.1], quico: ['sure', 0.8], herminia: ['idle', 1], polbo: ['watching', 0.5], navallas: ['out', 0.5], charcos: ['burst', 0.12] };
+const POSES: Partial<Record<RoleId, readonly [clip: string, seconds: number]>> = { refacho: ['run', 0.1], quico: ['sure', 0.8], herminia: ['idle', 1], polbo: ['watching', 0.5], navallas: ['out', 0.5], charcos: ['burst', 0.12], moa: ['run', 0.1], arqueologa: ['watching', 0], guerreiro: ['run', 0.42] };
 
-const STAND_INS: Partial<Record<RoleId, RoleId>> = { vento: 'refacho' };
+const STAND_INS: Partial<Record<RoleId, RoleId>> = { vento: 'refacho', muino: 'moa' };
 
 function roleOf({ id, look }: Sitter): RoleId | null {
   const role = ROLE_IDS.find((known) => known === id);

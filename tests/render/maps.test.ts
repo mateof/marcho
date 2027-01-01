@@ -2,6 +2,7 @@ import { readdirSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { lookOf } from '../../src/render/maps';
 import { PLAYABLE_MAPS, rulesOf, UPCOMING_MAPS } from '../../src/sim/maps';
+import { CROWN_ZONE } from '../../src/sim/maps/castros';
 import { TOWER_ZONE } from '../../src/sim/maps/coruna';
 import { MAP_IDS } from '../../src/sim/types';
 import { MAP_CHOICES } from '../../src/storage/profile';
@@ -9,8 +10,8 @@ import { MAP_CHOICES } from '../../src/storage/profile';
 const DRAWN_MAPS = [...PLAYABLE_MAPS, ...UPCOMING_MAPS];
 const FOLDER = new URL('../../src/render/maps/', import.meta.url);
 
-it('ships Porto Marchar, Redes and A Coruña', () => {
-  expect(PLAYABLE_MAPS).toEqual(expect.arrayContaining(['porto', 'redes', 'coruna']));
+it('ships Porto Marchar, Redes, A Coruña and Castros', () => {
+  expect(PLAYABLE_MAPS).toEqual(expect.arrayContaining(['porto', 'redes', 'coruna', 'castros']));
   expect(MAP_CHOICES).toEqual(['random', ...PLAYABLE_MAPS]);
 });
 
@@ -37,4 +38,10 @@ it('raises the hill of A Coruña in the zone of its tower', () => {
   expect(rulesOf('coruna').relief?.zone).toBe(TOWER_ZONE);
   expect(lookOf('coruna').zones.map(({ place }) => place)).toEqual(['marina', 'cidadevella', 'torre', 'paseo']);
   expect(lookOf('coruna').zones[TOWER_ZONE].place).toBe('torre');
+});
+
+it('raises the hill of Castros under its crown', () => {
+  expect(rulesOf('castros').relief?.zone).toBe(CROWN_ZONE);
+  expect(lookOf('castros').zones.map(({ place }) => place)).toEqual(['croa', 'muralla', 'cabanas', 'con']);
+  expect(lookOf('castros').zones[CROWN_ZONE].place).toBe('croa');
 });

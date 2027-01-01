@@ -38,6 +38,7 @@ const TRICK_NAMES: Record<TrickId, keyof Messages> = {
 const USED: Partial<Record<ItemId, keyof Messages>> = { queimada: 'queimadaOn', allo: 'alloOn', herbas: 'herbasOn' };
 const WARNED: Partial<Record<TrickId, keyof Messages>> = { vieira: 'vieiraWarns', tinta: 'tintaWarns', polbo: 'polboWarns', orballo: 'orballo', chestnut: 'chestnutWarns', loaf: 'loafWarns' };
 const LANDED: Partial<Record<TrickId, keyof Messages>> = { chestnut: 'scalded', loaf: 'scalded', fire: 'scalded', platano: 'platanoHit', polbo: 'polboHit' };
+const BEATEN: Partial<Record<string, keyof Messages>> = { evaristo: 'evaristoBeaten', guerreiro: 'warriorBeaten' };
 const TOLD_TO_THE_THROWER: readonly TrickId[] = ['vieira', 'tinta', 'polbo', 'chestnut', 'loaf'];
 const FIRE_SEEN = 6;
 const GROUND_HINTS: Record<GroundAhead, keyof Messages> = { drop: 'dropAhead', uphill: 'uphillAhead', leap: 'streamAhead' };
@@ -126,7 +127,7 @@ export class Commentary {
       }
       case 'chaserDefeated':
         this.isChased = false;
-        return { text: shownAs(level.map, level.chaser) === 'evaristo' ? messages.evaristoBeaten : messages.chaserBeaten, tone: 'good' };
+        return { text: messages[BEATEN[shownAs(level.map, level.chaser)] ?? 'chaserBeaten'], tone: 'good' };
       case 'bite':
         return { text: chaser?.hit ?? messages.chaserBehind, tone: 'alert' };
       case 'shout':
