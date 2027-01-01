@@ -1,5 +1,6 @@
 import type { ShapeBuilder } from '../../core/ShapeBuilder';
 import { CLOTHES, MATERIALS } from '../../kit/materials';
+import { shore } from '../../kit/shores';
 import { haystack } from '../porto/landmarks/corredoira';
 import { bunting } from '../porto/landmarks/praza';
 import type { Landmark, ZoneLook, ZoneLooks } from '../index';
@@ -19,7 +20,7 @@ const cores: ZoneLook = {
   place: 'cores',
   tones: { wall: 0xa0462a },
   floor: { joints: 0xf8ebd3, paint: pressedSand },
-  shore: [[0, 0, 0xe6d2ac], [1.4, 0, 0xeddab6], [5, 0, 0xead6b0], [9.2, 0, 0xdcc6a0], [9.5, 0.02, MATERIALS.stone], [9.7, -2, 0x6d6478]],
+  shore: shore('shortQuay', [0xe6d2ac, 0xeddab6, 0xead6b0, 0xdcc6a0, MATERIALS.stone, 0x6d6478]),
   isWild: false,
   isWet: false,
   landmarks: [
@@ -36,7 +37,7 @@ const beiramar: ZoneLook = {
   place: 'beiramar',
   tones: { wall: 0x744d49 },
   floor: { joints: 0xb9cfcb, paint: wetSlabs },
-  shore: [[0, 0, 0xc6d8d4], [1.4, 0, 0xd2e2de], [4.6, -0.05, 0xe6dcc0], [8, -0.4, 0xdccda6], [10.6, -0.85, 0xb7a988], [13.5, -2, 0x4f8f90]],
+  shore: shore('shortBeach', [0xc6d8d4, 0xd2e2de, 0xe6dcc0, 0xdccda6, 0xb7a988, 0x4f8f90]),
   isWild: true,
   isWet: true,
   landmarks: [
@@ -54,7 +55,7 @@ const praza: ZoneLook = {
   place: 'praza',
   tones: { wall: 0x8f4a3a },
   floor: { joints: 0xdcc8c4, paint: squareTiles },
-  shore: [[0, 0, 0xe0cdc8], [1.4, 0, 0xecdad4], [5, 0, 0xe8d5cf], [9.2, 0, 0xdbc6c0], [9.5, 0.02, MATERIALS.stone], [9.7, -2, 0x6d6478]],
+  shore: shore('shortQuay', [0xe0cdc8, 0xecdad4, 0xe8d5cf, 0xdbc6c0, MATERIALS.stone, 0x6d6478]),
   isWild: false,
   isWet: false,
   landmarks: [
@@ -71,7 +72,7 @@ const hortas: ZoneLook = {
   place: 'hortas',
   tones: { wall: 0x6b6034 },
   floor: { joints: 0xe6e6bc, paint: troddenGrass },
-  shore: [[0, 0, 0xcfd096], [1.4, 0, 0xb0c07c], [5, 0.05, 0x98b06c], [9, -0.1, 0x86a062], [10.6, -0.7, 0x8a7f66], [12.5, -2, 0x4f6a62]],
+  shore: shore('meadow', [0xcfd096, 0xb0c07c, 0x98b06c, 0x86a062, 0x8a7f66, 0x4f6a62]),
   isWild: true,
   isWet: false,
   landmarks: [

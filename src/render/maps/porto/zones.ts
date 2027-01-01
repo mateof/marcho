@@ -1,4 +1,5 @@
 import type { Landmark, WalledZone, WalledZones } from '../index';
+import { shore } from '../../kit/shores';
 import { cobbles, earth, sand, slabs } from './floors';
 import { cow, haystack, horreo, oak } from './landmarks/corredoira';
 import { bollards, crane, lighthouse, nets } from './landmarks/peirao';
@@ -22,7 +23,7 @@ const corredoira: WalledZone = {
   tones: { wall: 0x56684a },
   walls: { near: { run: corredoiraRun, post: corredoiraPost }, far: distant.corredoira },
   floor: { joints: 0xd9c79a, paint: earth },
-  shore: [[0, 0, 0xcdb988], [1.4, 0, 0x9aa86a], [5, 0.05, 0x8a9e5c], [9, -0.1, 0x7a8f55], [10.6, -0.7, 0x77705a], [12.5, -2, 0x4f5a5a]],
+  shore: shore('meadow', [0xcdb988, 0x9aa86a, 0x8a9e5c, 0x7a8f55, 0x77705a, 0x4f5a5a]),
   isWild: true,
   isWet: false,
   landmarks: [
@@ -41,7 +42,7 @@ const praia: WalledZone = {
   tones: { wall: 0x0e5c6b },
   walls: { near: { run: praiaRun, post: praiaPost }, far: distant.praia },
   floor: { joints: 0xe0b27a, paint: sand },
-  shore: [[0, 0, 0xe0b27a], [1.4, 0, 0xe4b983], [5, -0.05, 0xeac592], [9, -0.4, 0xe3bb87], [11.6, -0.85, 0xc39d72], [14.5, -2, 0x3f8f96]],
+  shore: shore('beach', [0xe0b27a, 0xe4b983, 0xeac592, 0xe3bb87, 0xc39d72, 0x3f8f96]),
   isWild: true,
   isWet: false,
   landmarks: [shade(0xff6b3d), rocks(1.35), beached(0.35, 0x2f8f9a), shade(0x3f7fd0), rocks(1), shade(0xe0467a), beached(-0.5, 0xe07b39)],
@@ -52,7 +53,7 @@ const peirao: WalledZone = {
   tones: { wall: 0x2f6f8f },
   walls: { near: { run: peiraoRun, post: peiraoPost }, far: distant.peirao },
   floor: { joints: 0xb7ccd0, paint: slabs },
-  shore: [[0, 0, 0xc9dbdb], [1.4, 0, 0xd3e2e1], [5, 0, 0xc6d8d8], [9.4, 0, 0xb4c9cd], [9.6, 0.02, 0x8397a5], [9.7, -2, 0x43586b]],
+  shore: shore('quay', [0xc9dbdb, 0xd3e2e1, 0xc6d8d8, 0xb4c9cd, 0x8397a5, 0x43586b]),
   isWild: false,
   isWet: true,
   landmarks: [
@@ -70,7 +71,7 @@ const praza: WalledZone = {
   tones: { wall: 0x8a3f5c },
   walls: { near: { run: prazaRun, post: prazaPost }, far: distant.praza },
   floor: { joints: 0xd2bba2, paint: cobbles },
-  shore: [[0, 0, 0xdcc7b0], [1.4, 0, 0xe8d6c0], [5, 0, 0xe3cfb8], [9.4, 0, 0xd8c1aa], [9.6, 0.02, 0xb58a83], [9.7, -2, 0x5b4460]],
+  shore: shore('quay', [0xdcc7b0, 0xe8d6c0, 0xe3cfb8, 0xd8c1aa, 0xb58a83, 0x5b4460]),
   isWild: false,
   isWet: false,
   landmarks: [
