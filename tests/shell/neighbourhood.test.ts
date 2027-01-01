@@ -156,6 +156,8 @@ describe('the guide', () => {
     for (const id of ['marea', 'charcos', 'pintor', 'evaristo'] as const) expect(homesAmongTheFirst(id), id).toEqual(['redes']);
     for (const id of ['xabaril', 'percebes', 'berberechos', 'moncho'] as const) expect(homesAmongTheFirst(id), id).toEqual(['porto']);
     expect(homesAmongTheFirst('centola')).toEqual(['porto', 'redes']);
+    for (const id of ['percebes', 'polbo'] as const) expect(homesOf(id), id).not.toContain('coruna');
+    for (const id of ['xabaril', 'moncho'] as const) expect(homesOf(id), id).toContain('coruna');
     for (const id of ['vento', 'farol'] as const) expect(homesOf(id), id).toEqual(['coruna']);
     for (const id of NEIGHBOUR_IDS) expect(homesOf(id).length, id).toBeGreaterThan(0);
   });
@@ -224,6 +226,6 @@ describe('Commentary', () => {
 });
 
 it('says in which places there are slopes, only where the rules ask for them', () => {
-  expect(mapsWithSlopes()).toContain('redes');
+  expect(mapsWithSlopes()).toEqual(expect.arrayContaining(['coruna', 'redes']));
   expect(mapsWithSlopes()).not.toContain('porto');
 });

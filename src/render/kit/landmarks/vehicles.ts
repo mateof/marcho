@@ -17,5 +17,5 @@ export function oldCoach(shape: ShapeBuilder): void {
     for (const x of [-1.5, 1.75]) wheel(shape, x, side * 0.78, 0.42, 0.24, MATERIALS.lime);
     shape.ball(0.17, MATERIALS.lamp, { at: [2.78, 1.05, side * 0.55], glow: 0.4 }, 7, 5);
   }
-  for (const [x, z, color, tall] of [[-1.3, 0.1, 0xb5623c, 0.42], [-0.3, -0.2, 0xe9b04a, 0.34], [0.5, 0.2, MATERIALS.wood, 0.5]] as const) shape.box([0.8, tall, 0.8], color, { at: [x, 2.26 + tall / 2, z] }, 0.06);
+  for (const [x, z, color, tall] of [[-1.3, 0.1, MATERIALS.clay, 0.42], [-0.3, -0.2, MATERIALS.brass, 0.34], [0.5, 0.2, MATERIALS.wood, 0.5]] as const) shape.box([0.8, tall, 0.8], color, { at: [x, 2.26 + tall / 2, z] }, 0.06);
 }

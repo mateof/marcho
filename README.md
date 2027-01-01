@@ -94,7 +94,7 @@ What several maps or characters share is written once, so one change reaches all
 
 Save the look with `npm run art save before.json` first. `npm run art compare before.json` then names every piece that the change has reached.
 
-A piece enters `kit` when a second map needs it. Porto Marchar and Redes still have their own glass, stone, doors and tiles, side by side in `materials.ts`. A Coruña uses the ones of Redes, and adds granite, ironwork and gorse.
+A piece goes into `kit` when other maps can use it; what only makes sense in one place stays in the folder of its map. Porto Marchar and Redes still have their own glass, stone, doors and tiles, side by side in `materials.ts`. A Coruña uses the ones of Redes, and adds granite, ironwork and gorse. The colours that only A Coruña repeats are in its `tones.ts`.
 
 ### Maps that are on their way
 
@@ -102,7 +102,7 @@ A piece enters `kit` when a second map needs it. Porto Marchar and Redes still h
 
 A map with a `town` in its look has houses instead of walls. `layTown` turns the walls and the solid cells of the maze into buildings, always from the seed, and `TownView` draws the nearest ones in detail for as long as the triangles last. `groundOf(level)`, in `src/render/maze/ground.ts`, is the only place that says how high the ground is: everything that is drawn on it, from the houses to the shadows, asks there. `Place.height` is the height above that ground, so a jump is the same on a slope.
 
-The `styles` of a town are its houses, one `HouseStyle` for each of its four zones. Redes repeats the same one; A Coruña has glass galleries in A Mariña, stone houses in A Cidade Vella, dry walls and grassy banks in A Torre and parapets with terraces in O Paseo. Two styles may share a model, and every model that differs is one more draw call, so share the ones that look alike.
+The `styles` of a town are its houses, one `HouseStyle` for each of its four zones. Redes repeats the same one; A Coruña has glass galleries in A Mariña, stone houses in A Cidade Vella, dry walls and grassy banks in A Torre and parapets with terraces in O Paseo. A model may have `others`, which take turns with it by the seed: that is why no two terraces in a row of O Paseo need look the same. Two styles may share a model, and every model that differs is one more draw call, so share the ones that look alike.
 
 `ReliefView` draws what the relief adds: the lip and the wall of each drop, with its nets at the foot, and the water, the banks and the crossing of each stream. It does not exist on a level map. A drop is open on one side only, so `isWalled(level, cell, side)`, in `src/render/maze/wallLayout.ts`, is what says whether to draw a wall, and never `passages` alone.
 

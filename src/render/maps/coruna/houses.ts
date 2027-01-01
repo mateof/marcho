@@ -7,6 +7,7 @@ import { crate } from '../../kit/solids';
 import { distantBank, distantDryWall, distantParapet, dryWall, grassyBank, parapet } from '../../kit/walls';
 import type { HouseModel, HouseStyle } from '../../maze/TownView';
 import { distantTerrace, terraces } from './terrace';
+import { TONES } from './tones';
 
 type Size = HouseModel['size'];
 
@@ -18,7 +19,6 @@ const BARE: Pane = [[0, MATERIALS.glass, 0.02, 0.1]];
 const TALL_SLOPE = { front: 2.9, crest: 0.8 };
 const TALL_BACK = BLOCK.back;
 const STONE_SLOPE = { front: 2.75, crest: 0.7 };
-const PALE_STONE = 0xe9e0cf;
 
 interface Pitch {
   eaves: readonly [number, number];
@@ -120,13 +120,13 @@ const stoneRow = (bays: number) => (size: Size): PaintedShape =>
     const room = size.width - 0.3;
     for (let bay = 0; bay < bays; bay++) {
       const x = ((bay + 0.5) / bays - 0.5) * room;
-      if (bay % 2 === 0) opening(fixed, { x, y: 0.38, width: 0.42, height: 0.6, z }, MATERIALS.wood, PALE_STONE);
-      else opening(fixed, { x, y: 0.46, width: 0.36, height: 0.38, z }, MATERIALS.glass, PALE_STONE);
-      opening(fixed, { x, y: 0.88, width: 0.36, height: 0.3, z }, MATERIALS.glass, PALE_STONE);
+      if (bay % 2 === 0) opening(fixed, { x, y: 0.38, width: 0.42, height: 0.6, z }, MATERIALS.wood, TONES.paleStone);
+      else opening(fixed, { x, y: 0.46, width: 0.36, height: 0.38, z }, MATERIALS.glass, TONES.paleStone);
+      opening(fixed, { x, y: 0.88, width: 0.36, height: 0.3, z }, MATERIALS.glass, TONES.paleStone);
     }
     if (bays > 2) balcony(fixed, { x: 0, y: 0.69, width: size.width * 0.46, z, out: 0.15 }, MATERIALS.ironwork);
     else flowers(fixed, [room / 4, 0.7, z + 0.07], MATERIALS.petal);
-  }, PALE_STONE);
+  }, TONES.paleStone);
 
 const stoneBlock = (bays: number) => (size: Size): PaintedShape =>
   blockHouse(size, STONE_SLOPE, ({ fixed }, z) => {
@@ -134,15 +134,15 @@ const stoneBlock = (bays: number) => (size: Size): PaintedShape =>
     for (let bay = 0; bay < bays; bay++) {
       const x = ((bay + 0.5) / bays - 0.5) * width * 0.86;
       const upper: Hole = { x, y: 2.3, width: 0.42, height: 0.5, z };
-      if (bay % 2 === 0) opening(fixed, { x, y: 0.55, width: 0.56, height: 0.86, z }, MATERIALS.wood, PALE_STONE);
-      else opening(fixed, { x, y: 0.62, width: 0.46, height: 0.5, z }, MATERIALS.glass, PALE_STONE);
-      opening(fixed, { x, y: 1.5, width: 0.46, height: 0.72, z }, MATERIALS.glass, PALE_STONE);
-      opening(fixed, upper, MATERIALS.glass, PALE_STONE);
+      if (bay % 2 === 0) opening(fixed, { x, y: 0.55, width: 0.56, height: 0.86, z }, MATERIALS.wood, TONES.paleStone);
+      else opening(fixed, { x, y: 0.62, width: 0.46, height: 0.5, z }, MATERIALS.glass, TONES.paleStone);
+      opening(fixed, { x, y: 1.5, width: 0.46, height: 0.72, z }, MATERIALS.glass, TONES.paleStone);
+      opening(fixed, upper, MATERIALS.glass, TONES.paleStone);
       if (bay % 3 === 1) flowers(fixed, [x, 1.28, z + 0.28], MATERIALS.petal);
     }
     balcony(fixed, { x: 0, y: 1.1, width: width * 0.7, z, out: 0.24 }, MATERIALS.ironwork);
-    fixed.panel(width * 0.9, 0.09, PALE_STONE, { at: [0, 1.96, z + 0.03] });
-  }, PALE_STONE);
+    fixed.panel(width * 0.9, 0.09, TONES.paleStone, { at: [0, 1.96, z + 0.03] });
+  }, TONES.paleStone);
 
 const stoneDistance = (size: Size): PaintedShape =>
   plainRow(size, ({ fixed }, half) => {

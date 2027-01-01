@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { type BufferGeometry, DataTexture, DirectionalLight } from 'three';
+import { type BufferGeometry, DataTexture, DirectionalLight, InstancedMesh, type Material } from 'three';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { CHASER_CALLS, KIND_WARNINGS } from '../../src/audio/kindSounds';
 import { clipsOf } from '../../src/characters/cast';
@@ -11,7 +11,8 @@ import { ShapeBuilder } from '../../src/render/core/ShapeBuilder';
 import { lookOf } from '../../src/render/maps';
 import { groundOf } from '../../src/render/maze/ground';
 import { buildLandmarks } from '../../src/render/maze/landmarks';
-import { PLAIN_SHAPES, variantsOf } from '../../src/render/maze/TownView';
+import { layTown } from '../../src/render/maze/town';
+import { PLAIN_SHAPES, TownView, variantsOf } from '../../src/render/maze/TownView';
 import { KIND_LOOKS } from '../../src/render/roles';
 import { WorldView } from '../../src/render/WorldView';
 import { PLAYABLE_MAPS, UPCOMING_MAPS } from '../../src/sim/maps';
@@ -109,4 +110,17 @@ it.each(DRAWN_MAPS)('lays every shore of %s outwards and ends it under the sea',
     expect(outs, place).toEqual([...new Set(outs)].sort((one, other) => one - other));
     expect(shore[shore.length - 1][1], place).toBeLessThan(-1);
   }
+});
+
+it.each(DRAWN_MAPS.filter((map) => lookOf(map).town))('gives back every house of %s when the town is taken down', (map) => {
+  const town = lookOf(map).town!;
+  const level = generateLevel('normal', 5, 0, map);
+  const view = new TownView(layTown(level, town.coats), town, groundOf(level));
+  const meshes = view.group.children.filter((child) => child instanceof InstancedMesh);
+  const resources = new Set(meshes.flatMap((mesh) => [mesh, mesh.geometry, mesh.material as Material]));
+  expect(meshes.length).toBeGreaterThan(new Set(town.styles).size * 5);
+  const freed = new Set<unknown>();
+  for (const item of resources) (item as BufferGeometry).addEventListener('dispose', () => freed.add(item));
+  view.dispose();
+  expect([...resources].filter((item) => !freed.has(item)).map(({ type }) => type)).toEqual([]);
 });

@@ -2,7 +2,7 @@ import { PaintedShape } from '../../core/PaintedShape';
 import { COAT, SHADE } from '../../kit/facade';
 import { MATERIALS } from '../../kit/materials';
 import { crate, type Point, side, strip } from '../../kit/solids';
-import { railing } from '../../kit/walls';
+import { GRANITE_SHADE, railing } from '../../kit/walls';
 import type { HouseModel } from '../../maze/TownView';
 
 type Size = HouseModel['size'];
@@ -46,11 +46,11 @@ const terrace = (furnish: Furnish) => (size: Size): PaintedShape => {
   const { width, depth, height } = size;
   const half = depth / 2;
   const outline = outlineOf(half);
-  coat.add(strip(outline.slice(0, 2), -width / 2, width / 2), 0xd8d8de, COAT);
+  coat.add(strip(outline.slice(0, 2), -width / 2, width / 2), GRANITE_SHADE, COAT);
   coat.add(strip(outline.slice(1, 5), -width / 2, width / 2), SHADE, COAT);
   for (const at of [-1, 1]) {
-    coat.add(side([[half, 0], [half, DECK], [DECK_BACK, DECK], [DECK_BACK, 0]], (at * width) / 2), 0xd8d8de, COAT);
-    coat.add(side([[DECK_BACK, 0], [DECK_BACK, STEP], [-half, STEP], [-half, 0]], (at * width) / 2), 0xd8d8de, COAT);
+    coat.add(side([[half, 0], [half, DECK], [DECK_BACK, DECK], [DECK_BACK, 0]], (at * width) / 2), GRANITE_SHADE, COAT);
+    coat.add(side([[DECK_BACK, 0], [DECK_BACK, STEP], [-half, STEP], [-half, 0]], (at * width) / 2), GRANITE_SHADE, COAT);
   }
   crate(coat, [width + 0.06, 0.14, 0.22], SHADE, [0, DECK - 0.07, half - 0.06], COAT.glow);
   for (const y of [0.62, 1.24, 1.82]) fixed.panel(width, 0.035, MATERIALS.plinth, { at: [0, y, half + 0.01] });
@@ -66,7 +66,7 @@ export function distantTerrace({ width, depth }: Size): PaintedShape {
   const half = depth / 2;
   const outline = outlineOf(half);
   shape.coat.add(strip(outline.slice(0, 5), -width / 2, width / 2), 0xe4e4e8, COAT);
-  for (const at of [-1, 1]) shape.coat.add(side([[half, 0], [half, DECK], [DECK_BACK, DECK], [DECK_BACK, STEP], [-half, STEP], [-half, 0]], (at * width) / 2), 0xd8d8de, COAT);
+  for (const at of [-1, 1]) shape.coat.add(side([[half, 0], [half, DECK], [DECK_BACK, DECK], [DECK_BACK, STEP], [-half, STEP], [-half, 0]], (at * width) / 2), GRANITE_SHADE, COAT);
   crate(shape.roof, [width, 0.1, 0.1], SHADE, [0, DECK + RAIL, half - 0.1]);
   for (const x of [-0.33, 0, 0.33]) shape.roof.panel(0.1, RAIL, SHADE, { at: [x * width, DECK + RAIL / 2, half - 0.1] });
   return shape;

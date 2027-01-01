@@ -20,7 +20,7 @@ function windRose(shape: ShapeBuilder, x: number, z: number): void {
   shape.cylinder(0.2, 0.2, 0.07, 10, TRIM, { at: [x, 0.14, z] });
 }
 
-export function roundedHill(shape: ShapeBuilder): void {
+function roundedHill(shape: ShapeBuilder): void {
   shape.dome(3, 0x9fb069, { at: [0, -0.3, 0], scale: [1.15, 0.42, 0.85] }, 14, 3);
 }
 

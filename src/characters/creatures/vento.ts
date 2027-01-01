@@ -5,7 +5,6 @@ import { TONES } from '../tones';
 
 const IRON = new Color(0x3d5a66);
 const EDGE = new Color(0x6f95a0);
-const GLASS = 0xffe39a;
 const LEAN = 0.16;
 const LAMP_AT: Point = [0, 1.02, LEAN];
 
@@ -36,7 +35,7 @@ const post = (sculpt: Sculpt): void => {
 
 const lantern = (sculpt: Sculpt): void => {
   const [x, y, z] = LAMP_AT;
-  sculpt.loft({ sides: 6, bone: 'lamp', color: GLASS, glow: 0.45, shade: 0.3, stations: [{ at: [x, y + 0.03, z], x: 0.1, z: 0.1 }, { at: [x, y + 0.27, z], x: 0.17, z: 0.17 }] });
+  sculpt.loft({ sides: 6, bone: 'lamp', color: TONES.lamplight, glow: 0.45, shade: 0.3, stations: [{ at: [x, y + 0.03, z], x: 0.1, z: 0.1 }, { at: [x, y + 0.27, z], x: 0.17, z: 0.17 }] });
   sculpt.loft({ sides: 6, bone: 'lamp', color: IRON.getHex(), stations: [{ at: [x, y - 0.02, z], x: 0, z: 0 }, { at: [x, y - 0.02, z], x: 0.12, z: 0.12 }, { at: [x, y + 0.04, z], x: 0.12, z: 0.12 }] });
   sculpt.loft({ sides: 6, bone: 'lamp', color: ({ v }) => IRON.clone().lerp(EDGE, v * 0.7), stations: [{ at: [x, y + 0.26, z], x: 0.22, z: 0.22 }, { at: [x, y + 0.3, z], x: 0.21, z: 0.21 }, { at: [x, y + 0.42, z], x: 0.06, z: 0.06 }, { at: [x, y + 0.48, z], x: 0, z: 0 }] });
 };

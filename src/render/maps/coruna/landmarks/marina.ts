@@ -1,5 +1,6 @@
 import type { ShapeBuilder } from '../../../core/ShapeBuilder';
 import { MATERIALS } from '../../../kit/materials';
+import { TONES } from '../tones';
 import { flag } from './breeze';
 
 interface GlassFront {
@@ -17,7 +18,6 @@ const SHINE = 0.45;
 export function glassFront(shape: ShapeBuilder, x: number, { width, floors, panes, coat }: GlassFront): void {
   const height = ARCADE + floors * FLOOR;
   const front = DEPTH / 2;
-  const zinc = 0x607188;
   shape.box([width, height, DEPTH], coat, { at: [x, height / 2, 0], glow: 0.14 }, 0.04);
   shape.box([width + 0.06, 0.26, DEPTH + 0.1], MATERIALS.stoneOfLandmarks, { at: [x, 0.13, 0] }, 0.03);
   const doors = Math.max(2, Math.round(width / 1.1));
@@ -37,7 +37,7 @@ export function glassFront(shape: ShapeBuilder, x: number, { width, floors, pane
     }
   }
   shape.box([width + 0.2, 0.12, DEPTH + 0.5], MATERIALS.lime, { at: [x, height + 0.04, 0.1] }, 0.03);
-  shape.roof([DEPTH + 0.3, 0.6, width], zinc, { at: [x, height + 0.08, 0], turn: [0, Math.PI / 2, 0] });
+  shape.roof([DEPTH + 0.3, 0.6, width], TONES.zinc, { at: [x, height + 0.08, 0], turn: [0, Math.PI / 2, 0] });
   for (const at of [-0.28, 0.28]) {
     shape.box([0.46, 0.5, 0.5], MATERIALS.lime, { at: [x + at * width, height + 0.3, 0.72] }, 0.03);
     shape.panel(0.28, 0.32, MATERIALS.glass, { at: [x + at * width, height + 0.32, 0.98], glow: SHINE });

@@ -44,7 +44,7 @@ const beiramar: ZoneLook = {
   isWet: true,
   landmarks: [
     landmark(5.6, 5, boathouse),
-    landmark(6.2, 5.6, (shape) => netRacks(shape, [MATERIALS.tannedNet, MATERIALS.net, 0xb5623c])),
+    landmark(6.2, 5.6, (shape) => netRacks(shape, [MATERIALS.tannedNet, MATERIALS.net, MATERIALS.clay])),
     beached(0x3f7fd0, 0.4),
     landmark(3.4, 4.6, pots),
     beached(0xf0b53a, -0.5),

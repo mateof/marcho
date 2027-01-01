@@ -10,6 +10,7 @@ type Axis = 'x' | 'z';
 const COURSES = [0xffffff, 0xd6d6d6, 0xbcbcbc, 0xe8e8e8] as const;
 const TURF = [0xffffff, 0xd9e6c4, 0xf2f6d8] as const;
 const BACK_OF_THE_BANK = 1.32;
+export const GRANITE_SHADE = 0xd8d8de;
 const PARAPET = 0.92;
 const COPING = 0.14;
 const RAILS = [0.58, 1] as const;
@@ -102,7 +103,7 @@ export function parapet(size: Size, along: Axis): PaintedShape {
   const shape = new PaintedShape();
   const { coat, fixed } = shape;
   const { width, depth, height } = size;
-  crate(coat, [width, PARAPET, depth], 0xd8d8de, [0, PARAPET / 2, 0], COAT.glow);
+  crate(coat, [width, PARAPET, depth], GRANITE_SHADE, [0, PARAPET / 2, 0], COAT.glow);
   crate(coat, placed(along, [lengthOf(size, along), COPING, (along === 'x' ? depth : width) + 0.1]), SHADE, [0, PARAPET + COPING / 2, 0], COAT.glow);
   const blocks = along === 'x' ? Math.round(width / 0.7) : 1;
   for (let joint = 1; joint < blocks; joint++) fixed.panel(0.035, PARAPET, MATERIALS.plinth, { at: [(joint / blocks - 0.5) * width, PARAPET / 2, depth / 2 + 0.01] });

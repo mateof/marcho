@@ -130,3 +130,25 @@ it.each([['redes', 'xabaril', 'suitcase'], ['redes', 'cans', 'paw'], ['porto', '
   expect(kinds.filter((kind) => kind === 'paw' || kind === 'suitcase')).toEqual([mark]);
   world.dispose();
 });
+
+it.each([['coruna', 'beam', 0.5, 2], ['porto', 'arm', 0, 0.5]] as const)('holds on in %s to whoever it catches with its %s', (map, _, least, most) => {
+  const { world, run, watch } = stageOf(map, 'polbo', 'gaze');
+  const shown = (): Set<Mesh> => {
+    const meshes = new Set<Mesh>();
+    world.scene.traverseVisible((child) => {
+      if (child instanceof Mesh) meshes.add(child);
+    });
+    return meshes;
+  };
+  const before = shown();
+  const [player] = run.state.players;
+  Object.assign(player, { x: player.x + 1, heldBy: 0 });
+  watch();
+  const ropes = [...shown()].filter((mesh) => !before.has(mesh));
+  expect(ropes).toHaveLength(1);
+  ropes[0].geometry.computeBoundingBox();
+  const { min, max } = ropes[0].geometry.boundingBox!;
+  expect(max.x - min.x).toBeGreaterThan(least);
+  expect(max.x - min.x).toBeLessThan(most);
+  world.dispose();
+});

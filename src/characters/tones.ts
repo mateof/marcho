@@ -6,5 +6,6 @@ export const TONES = {
   wood: 0x8a5a33,
   leather: 0x3a2430,
   brass: 0xe9c46a,
+  lamplight: 0xffe39a,
   outline: 0x2a1830,
 } as const;

@@ -294,7 +294,7 @@ const ondaRun: Clip = { seconds: 0.7, loops: true, at: (now) => roll(now, 0.7, 0
 
 export const ondaClips = { idle: ondaIdle, warning: ondaWarning, run: ondaRun } satisfies Record<string, Clip>;
 
-export const VENTO_WARNS = 1.2;
+const VENTO_WARNS = 1.2;
 
 const flapping = (now: number, seconds: number, lift: number, lively: number): Pose => {
   const phase = (now / seconds) * TAU;
@@ -340,7 +340,7 @@ const refachoRun: Clip = { seconds: 0.8, loops: true, at: (now) => gust(now, 0.8
 
 export const refachoClips = { idle: refachoIdle, warning: refachoWarning, run: refachoRun } satisfies Record<string, Clip>;
 
-export const FAROL_OPENS = 0.3;
+const FAROL_OPENS = 0.3;
 
 const farolIdle: Clip = {
   seconds: 2.4,
