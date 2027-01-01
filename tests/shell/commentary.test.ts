@@ -88,6 +88,14 @@ describe('what the race says about each neighbour', () => {
     expect(texts).toEqual([toMinstrels, toDogs]);
   });
 
+  it.each([['gl', 'Soltáronte!', 'Soltoute!'], ['es', '¡Te han soltado!', '¡Te ha soltado!'], ['en', 'They let go!', 'It let go!']] as const)('speaks in %s of several minstrels and of one dog when they let go', (language, minstrels, dog) => {
+    const texts = (['santiago', 'porto'] as const).map((map) => {
+      const level = { ...levelWith(map, 'chelo'), chaser: 'cans' as const };
+      return new Commentary(language, () => 'Suso').read({ type: 'letGo', player: 0 }, createMatch(level, { players: 1 }), level)?.text;
+    });
+    expect(texts).toEqual([minstrels, dog]);
+  });
+
   it.each([['gl', 'Quedou en ovella!'], ['es', '¡Se ha quedado en oveja!'], ['en', 'Clipped down to a sheep!']] as const)('tells in %s what becomes of the hedgeosaur of Vigo', (language, beaten) => {
     const level = { ...levelWith('vigo', 'percebes'), chaser: 'xabaril' as const };
     expect(new Commentary(language, () => 'Suso').read({ type: 'chaserDefeated', player: 0 }, createMatch(level, { players: 1 }), level)?.text).toBe(beaten);
