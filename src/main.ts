@@ -4,6 +4,7 @@ import { speechOf } from './i18n/bubbles';
 import { MESSAGES } from './i18n/messages';
 import { preferredLanguage } from './i18n/languages';
 import { loadFont } from './lettering/loadFont';
+import { onlineAccess } from './net/trebello';
 import { Shell } from './shell/Shell';
 import { ProfileStore } from './storage/profile';
 import { button, element } from './ui/dom';
@@ -32,7 +33,7 @@ async function boot(): Promise<void> {
   }
   try {
     const view = createGameView(canvas, { speech: (id, place) => speechOf(id, place, store.profile.settings.language) });
-    new Shell(view, canvas, overlay, store).start();
+    new Shell(view, canvas, overlay, store, onlineAccess()).start();
   } catch (error) {
     console.error('The game could not start', error);
     showFailure(overlay, loadFailed, tryAgain);

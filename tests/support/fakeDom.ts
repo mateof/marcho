@@ -166,7 +166,9 @@ export class FakeElement extends EventTarget {
   scrollIntoView(): void {}
 }
 
-class FakeInput extends FakeElement {}
+class FakeInput extends FakeElement {
+  select(): void {}
+}
 
 class FakeParser {
   parseFromString(): { documentElement: FakeElement } {
@@ -219,7 +221,7 @@ export interface FakePage {
 export function installFakePage(): FakePage {
   const page: FakePage = { window: new EventTarget(), document: new FakeDocument(), gamepads: [] };
   const matchMedia = (): EventTarget => Object.assign(new EventTarget(), { matches: false });
-  Object.assign(page.window, { innerWidth: 800, innerHeight: 600, devicePixelRatio: 1, matchMedia, setTimeout, clearTimeout });
+  Object.assign(page.window, { innerWidth: 800, innerHeight: 600, devicePixelRatio: 1, matchMedia, setTimeout, clearTimeout, setInterval, clearInterval });
   vi.stubGlobal('window', page.window);
   vi.stubGlobal('document', page.document);
   vi.stubGlobal('navigator', { getGamepads: () => page.gamepads, hardwareConcurrency: 8 });
