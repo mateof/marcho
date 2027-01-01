@@ -2995,11 +2995,9 @@ kbd svg {
   margin: 0;
 }
 
-.room-row b,
-.room-row small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.room-row b {
+  line-height: 1.1;
+  overflow-wrap: anywhere;
 }
 
 .room-row small:empty,
@@ -3237,6 +3235,51 @@ kbd svg {
   }
 }
 
+@container overlay (width < 900px) {
+  .room-invite .secondary svg {
+    display: none;
+  }
+}
+
+@container overlay (width < 900px) {
+  .room-row .card-text {
+    display: contents;
+  }
+
+  .room-row {
+    grid-template-rows: auto auto;
+    gap: 2px 8px;
+  }
+
+  .room-row > :is(.seat-mark, .room-picture, .room-button) {
+    grid-row: 1 / span 2;
+  }
+
+  .room-row b {
+    grid-area: 1 / 3 / 2 / 5;
+    align-self: end;
+  }
+
+  .room-row small {
+    grid-area: 2 / 3;
+    align-self: start;
+  }
+
+  .room-state {
+    grid-area: 2 / 4;
+    align-self: start;
+  }
+
+  .room-button {
+    grid-column: 5;
+  }
+
+  .room-row:is([data-kind='free'], [data-kind='machine']) b {
+    grid-area: 1 / 2 / span 2;
+    align-self: center;
+  }
+}
+
 @container overlay (orientation: landscape) {
   .room .sheet-body {
     grid-template-rows: minmax(0, 1fr);
@@ -3276,7 +3319,23 @@ kbd svg {
   }
 }
 
+@container overlay (orientation: landscape) and (height < 600px) {
+  .room .sheet-foot .primary {
+    padding-block: 0;
+    font-size: 1.05rem;
+  }
+}
+
 @container overlay (orientation: landscape) and (height >= 600px) {
+  .room-race .race-options {
+    align-self: stretch;
+    min-height: 0;
+  }
+
+  .room-race .sheet-body {
+    grid-template-rows: 315px minmax(0, 1fr);
+  }
+
   .entry-who {
     align-self: safe center;
   }
