@@ -119,3 +119,41 @@ export function distantParapet({ width, depth, height }: Size): PaintedShape {
   crate(shape.roof, [width > depth ? width : 0.1, height - top - 0.1, width > depth ? 0.1 : depth], SHADE, [0, (height + top + 0.1) / 2, 0]);
   return shape;
 }
+
+const LEAVES = [0xffffff, 0xc9d6c4, 0xe2ecdc, 0xb4c4b0] as const;
+const LEAF = 0.34;
+
+export function foliage({ roof }: PaintedShape, [width, height, depth]: Corner, [x, y, z]: Corner): void {
+  crate(roof, [width, height, depth], LEAVES[2], [x, y, z]);
+  const [columns, rows] = [Math.max(2, Math.round(width / LEAF)), Math.max(1, Math.round(height / LEAF))];
+  const [wide, tall] = [width / columns, height / rows];
+  for (let index = 0; index < columns * rows; index += 2) {
+    const [column, row] = [index % columns, Math.floor(index / columns)];
+    roof.panel(wide * 0.92, tall * 0.86, LEAVES[(index * 3 + row) % LEAVES.length], { at: [x + ((column + 0.5) / columns - 0.5) * width, y + ((row + 0.5) / rows - 0.5) * height, z + depth / 2 + 0.03], turn: [-0.14, 0, (index % 3) * 0.1 - 0.1] });
+  }
+}
+
+export function hedge(size: Size, along: Axis, kerb = 0.4): PaintedShape {
+  const shape = new PaintedShape();
+  const { width, depth, height } = size;
+  const [length, across] = [lengthOf(size, along), along === 'x' ? depth : width];
+  crate(shape.coat, [width, kerb, depth], 0x8e8e96, [0, kerb / 2, 0], COAT.glow);
+  stones(shape, width, kerb, depth / 2 + 0.012, 1, along === 'x' ? Math.round(width / 0.46) : 2);
+  const top = height - 0.12;
+  const [body, above] = [placed(along, [length, top - kerb, across + 0.04]), placed(along, [0, kerb + (top - kerb) / 2, 0])];
+  foliage(shape, body, above);
+  const clumps = Math.round(length / 0.38);
+  for (let clump = 0; clump < clumps; clump++) {
+    const at = ((clump + 0.5) / clumps - 0.5) * length;
+    crate(shape.roof, placed(along, [length / clumps - 0.05, 0.12, across * 0.74]), LEAVES[clump % 2 ? 0 : 2], placed(along, [at, top + 0.06 - (clump % 2) * 0.03, 0]));
+  }
+  return shape;
+}
+
+export function distantHedge({ width, depth, height }: Size): PaintedShape {
+  const shape = new PaintedShape();
+  const kerb = 0.4;
+  crate(shape.coat, [width, kerb, depth], 0xb4b4b4, [0, kerb / 2, 0], COAT.glow);
+  crate(shape.roof, [width, height - kerb, depth], LEAVES[2], [0, (height + kerb) / 2, 0]);
+  return shape;
+}

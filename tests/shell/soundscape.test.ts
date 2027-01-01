@@ -104,7 +104,7 @@ describe('Soundscape', () => {
     expect(length).toBeCloseTo(landsAfter(level) / TICK_RATE);
   });
 
-  it.each([['redes', 'evaristo'], ['castros', 'guerreiro'], ['porto', 'xabaril']] as const)('calls the chaser of %s with the voice of %s', (map, voice) => {
+  it.each([['redes', 'evaristo'], ['castros', 'guerreiro'], ['vigo', 'sebesaurio'], ['santiago', 'xabaril'], ['porto', 'xabaril']] as const)('calls the chaser of %s with the voice of %s', (map, voice) => {
     vi.mocked(call).mockClear();
     sound.hear({ type: 'chaserWakes', player: 0 }, { ...base, map, chaser: 'xabaril' });
     expect(vi.mocked(call).mock.calls.map(([who]) => who)).toEqual([voice]);

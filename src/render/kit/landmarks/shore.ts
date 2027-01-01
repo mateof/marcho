@@ -45,3 +45,15 @@ export function dorna(shape: ShapeBuilder, x: number, y: number, z: number, turn
   shape.panel(2.1, 2.3, 0xc8553d, { at: put(-0.35, 2.2, 0.06), turn: [0, turn, 0.12] });
   shape.panel(2.1, 2.3, 0xc8553d, { at: put(-0.35, 2.2, -0.06), turn: [0, turn + Math.PI, -0.12] });
 }
+
+export function crane(shape: ShapeBuilder, x: number, z: number, side: number): void {
+  const yellow = 0xf0b53a;
+  shape.box([1.7, 0.7, 1.7], 0x3a5470, { at: [x, 0.35, z] }, 0.1);
+  shape.box([0.5, 4, 0.5], yellow, { at: [x, 2.6, z] }, 0.05);
+  for (let rung = 0; rung < 5; rung++) shape.box([0.54, 0.12, 0.54], 0x5b4a3c, { at: [x, 1.2 + rung * 0.75, z] }, 0.02);
+  shape.box([1, 0.95, 0.95], 0xe07b39, { at: [x + side * 0.1, 4.6, z] }, 0.1);
+  shape.rod([x, 5, z], [x + side * 3.6, 5.7, z], 0.13, 5, yellow);
+  shape.rod([x, 5.8, z], [x + side * 3.6, 5.7, z], 0.05, 4, 0x5b4a3c);
+  shape.rod([x + side * 3.4, 5.6, z], [x + side * 3.4, 3.3, z], 0.035, 4, 0x2d2440);
+  shape.box([1.1, 0.6, 0.8], 0x2f6f8f, { at: [x + side * 3.4, 3, z] });
+}

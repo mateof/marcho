@@ -4,7 +4,7 @@ import type { ShapeBuilder } from '../core/ShapeBuilder';
 export type Point = readonly [z: number, y: number];
 export type Corner = readonly [x: number, y: number, z: number];
 
-function faces(quads: readonly (readonly [Corner, Corner, Corner, Corner])[]): BufferGeometry {
+export function faces(quads: readonly (readonly [Corner, Corner, Corner, Corner])[]): BufferGeometry {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(quads.flatMap(([a, b, c, d]) => [a, b, c, a, c, d].flat()), 3));
   geometry.computeVertexNormals();

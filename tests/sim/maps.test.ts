@@ -3,7 +3,7 @@ import { castFor } from '../../src/sim/cast';
 import { fingerprint } from '../../src/sim/fingerprint';
 import { PLAYABLE_MAPS, rulesOf } from '../../src/sim/maps';
 import { generateLevel } from '../../src/sim/maze/generate';
-import { MAP_IDS } from '../../src/sim/types';
+import { MAP_IDS, type MapId } from '../../src/sim/types';
 import { problemsOf } from '../../tools/balance/levels';
 
 vi.mock('../../src/sim/maps', async (original) => {
@@ -36,5 +36,5 @@ it('offers the maps in the order of the list and refuses one without rules', () 
   expect(PLAYABLE_MAPS).toEqual(expect.arrayContaining(['porto', 'redes']));
   expect(PLAYABLE_MAPS).toEqual(MAP_IDS.filter((id) => PLAYABLE_MAPS.includes(id)));
   expect(MAP_IDS).toHaveLength(7);
-  expect(() => rulesOf('vigo')).toThrow('vigo');
+  expect(() => rulesOf('nowhere' as MapId)).toThrow('nowhere');
 });

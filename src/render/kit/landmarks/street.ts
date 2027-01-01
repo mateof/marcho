@@ -27,3 +27,20 @@ export function laundry(shape: ShapeBuilder, [fromX, fromZ]: readonly [number, n
     shape.box([wide, 0.62 + (index % 2) * 0.2, 0.04], color, { at: [x, y - 0.36 - (index % 2) * 0.1, z] }, 0.01);
   });
 }
+
+interface FairyLights {
+  count: number;
+  size: number;
+  sag?: number;
+  colours?: readonly number[];
+}
+
+const TOWARDS_THE_CAMERA = -0.9;
+
+export function fairyLights(shape: ShapeBuilder, [fromX, fromY, fromZ]: Triple, [toX, toY, toZ]: Triple, { count, size, sag = 0, colours = [MATERIALS.lamp] }: FairyLights): void {
+  for (let bulb = 0; bulb < count; bulb++) {
+    const share = (bulb + 0.5) / count;
+    const at: Triple = [fromX + (toX - fromX) * share, fromY + (toY - fromY) * share - Math.sin(share * Math.PI) * sag, fromZ + (toZ - fromZ) * share];
+    shape.panel(size, size, colours[bulb % colours.length], { at, turn: [TOWARDS_THE_CAMERA, 0, Math.PI / 4], glow: 0.9 });
+  }
+}

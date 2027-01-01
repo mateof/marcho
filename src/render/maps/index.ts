@@ -1,16 +1,18 @@
 import type { BufferGeometry } from 'three';
-import type { Place } from '../../i18n/bubbles';
+import type { BubbleId, Place } from '../../i18n/bubbles';
 import type { ChaserKind, HazardKind, MapId } from '../../sim/types';
 import type { ShapeBuilder } from '../core/ShapeBuilder';
 import type { DecalKind } from '../maze/Decals';
 import type { Chance, Pen } from '../maze/floorTextures';
 import type { TownLook } from '../maze/TownView';
 import type { KindLook } from '../roles';
-import { corme } from './corme';
 import { castros } from './castros';
+import { corme } from './corme';
 import { coruna } from './coruna';
 import { porto } from './porto';
 import { redes } from './redes';
+import { santiago } from './santiago';
+import { vigo } from './vigo';
 
 export interface WallShapes {
   run(variant: number): BufferGeometry;
@@ -65,7 +67,7 @@ export interface PlazaLook {
 
 export type Spot = (across: number, out: number) => readonly [x: number, z: number];
 
-export type Guise = Partial<KindLook> & Pick<KindLook, 'role'>;
+export type Guise = Partial<KindLook> & Pick<KindLook, 'role'> & { shout?: BubbleId };
 
 interface ShownLook {
   guises: Partial<Record<HazardKind | ChaserKind, Guise>>;
@@ -73,6 +75,7 @@ interface ShownLook {
   miniature: string;
   light: LightLook;
   sea: SeaLook;
+  rain?: number;
   plaza: PlazaLook;
   farewell(shape: ShapeBuilder, spot: Spot, isEastWest: boolean, zone: number): void;
   buildBoat(shape: ShapeBuilder, x: number, z: number, index: number, side: number): void;
@@ -93,9 +96,11 @@ export type MapLook = WalledLook | TownMapLook;
 const LOOKS: Partial<Record<MapId, MapLook>> = {
   porto,
   coruna,
+  vigo,
+  castros,
   corme,
   redes,
-  castros,
+  santiago,
 };
 
 export function lookOf(map: MapId): MapLook {
@@ -108,5 +113,7 @@ export function guiseOf(map: MapId, kind: string): Guise | undefined {
   const { guises } = lookOf(map);
   return Object.hasOwn(guises, kind) ? guises[kind as HazardKind | ChaserKind] : undefined;
 }
+
+export const shoutFor = (map: MapId, chaser: ChaserKind): BubbleId => guiseOf(map, chaser)?.shout ?? 'passDog';
 
 export const shownAs = (map: MapId, kind: string): string => guiseOf(map, kind)?.role ?? kind;
