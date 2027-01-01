@@ -6,6 +6,7 @@ import { levelFor, MatchRun } from '../../src/game/MatchRun';
 import { poseOfHazard } from '../../src/render/hazards/clock';
 import { WorldView } from '../../src/render/WorldView';
 import { KIND_VARIANTS } from '../../src/sim/cast';
+import { isDog } from '../../src/sim/dogs';
 import type { HazardStage } from '../../src/sim/hazards';
 import { centreX, centreZ } from '../../src/sim/space';
 import type { Hazard, HazardKind } from '../../src/sim/types';
@@ -77,7 +78,7 @@ export async function showStill(canvas: HTMLCanvasElement, options: StillOptions
   for (let frame = 0; frame < 40; frame++) world.update(run.snapshot(), 0.03);
   for (const event of run.state.events) world.react(event);
   if (near === 'helper2') world.react({ type: 'advice', player: 0, advice: 0 });
-  if (near === 'chaser') world.react({ type: 'shout', player: 0, count: 1 });
+  if (near === 'chaser' && isDog(level)) world.react({ type: 'shout', player: 0, count: 1 });
   for (let frame = 0; frame < 8; frame++) world.update(run.snapshot(), 0.03);
   await renderer.compileAsync(world.scene, world.rig.camera);
   renderer.render(world.scene, world.rig.camera);
