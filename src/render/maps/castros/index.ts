@@ -1,6 +1,6 @@
 import { rowingBoat } from '../../kit/landmarks/shore';
+import { waveTroupe } from '../../kit/troupes';
 import { SEA_LEVEL } from '../../maze/coast';
-import type { Troupe } from '../../roles';
 import type { TownMapLook } from '../index';
 import { styles } from './houses';
 import { farewell } from './landmarks';
@@ -9,10 +9,7 @@ import postcard from './postcard.webp';
 import { TONES } from './tones';
 import { zones } from './zones';
 
-const GRAIN_SACKS: Troupe = {
-  count: 4,
-  spots: [[-3.75, -1.02, 0.3], [-3.75, 1.02, -0.3], [3.75, -1.02, -0.2], [3.75, 1.02, 0.4]],
-};
+const GRAIN_SACKS = waveTroupe([0.3, -0.3, -0.2, 0.4]);
 
 const COATS = [
   [0x9a929f, 0x857d8c, 0xaaa0a4, 0x8c8792, 0xb3a9a0, 0x7d7888],

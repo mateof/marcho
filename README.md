@@ -90,6 +90,7 @@ What several maps or characters share is written once, so one change reaches all
 | A rock, on the beach, on the cape or in a wall | `src/render/kit/rocks.ts` |
 | The puddles, grass, waves and slabs of a floor | `src/render/kit/floors.ts`. Their colours are in the `floors.ts` of each map |
 | The outline of a shore | `src/render/kit/shores.ts` |
+| The boats around a map, or whoever stands at both ends of the stretch of a wave | `src/render/kit/fleet.ts` and `troupes.ts` |
 | A landmark that appears in more than one place, such as the granary, the boats, the crane, the fairy lights or the palm tree | `src/render/kit/landmarks/`. The rest are in the `landmarks/` of their map |
 | A tone that several characters wear | `src/characters/tones.ts` |
 | The open top of an umbrella | `canopy`, in `src/characters/canopy.ts` |
@@ -161,7 +162,7 @@ Call `stepMatch` 60 times per second (`TICK_RATE`). The drawing reads `level` an
 
 **What is around the maze.** A look has either `sea`, with its boats, or `land`, for a place away from the coast: `src/render/maze/Land.ts` lays fields up to the horizon, with oak groves and low round hills that fade into the mist, in one draw call and always from the seed. Its shores use the `field` profile, which stays level. Only Santiago has `land`.
 
-**Relief.** The rules of a map may ask for `relief` (`GENTLE_RELIEF`, `HILLY_RELIEF` or `STEEP_RELIEF`) and `streams` (`BROOK`), and raise their hills from one zone with `zone`. Redes, A Coruña, Corme and Santiago use `GENTLE_RELIEF`, the last three from A Torre, O Cabo and A Alameda; Castros uses `HILLY_RELIEF` from A Croa, and Vigo `STEEP_RELIEF` from O Monte. Porto Marchar has neither relief nor streams, so its `heights` are all 0 and its lists are empty.
+**Relief.** The rules of a map may ask for `relief` (`GENTLE_RELIEF`, `HILLY_RELIEF` or `STEEP_RELIEF`) and `streams` (`BROOK`), and raise their hills from one zone with `zone`. Redes, A Coruña, Corme and Santiago use `GENTLE_RELIEF`, the last three with `top: 4` and from A Torre, O Cabo and A Alameda; Castros uses `HILLY_RELIEF` from A Croa, and Vigo `STEEP_RELIEF` from O Monte. Porto Marchar has neither relief nor streams, so its `heights` are all 0 and its lists are empty.
 
 `level.heights[cell]` is a whole number of levels of `RELIEF.levelHeight` metres, 0 at the plaza and negative below it. Two cells side by side, with or without a wall between them, differ in one level at most, except at a drop. Between two open cells one level is a slope and does not change the pace. The plaza, the territory, the last three cells of each route, the cells of every standing hazard and those of every stream are flat; the `track` of a convoy may climb.
 
