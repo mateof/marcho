@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { Course } from '../../src/game/Course';
 import { Hands, MACHINE_AFTER, STILL_AFTER } from '../../src/net/Hands';
 import { writeInput } from '../../src/net/inputs';
 import { RaceClock } from '../../src/net/RaceClock';
 import type { TicksNotice } from '../../src/net/room';
 import { Timeline } from '../../src/net/Timeline';
 import { IDLE_INPUT } from '../../src/sim/match';
+import { generateLevel } from '../../src/sim/maze/generate';
 import type { PlayerInput } from '../../src/sim/types';
 import { raceOf } from '../support/fakeRoom';
 
@@ -90,5 +92,35 @@ describe('the clock of a race', () => {
     expect(clock.isQuiet).toBe(false);
     now = 601;
     expect(clock.isQuiet).toBe(true);
+  });
+});
+
+describe('a record that comes cut in different pieces', () => {
+  const inputs: TicksNotice['in'] = [[0, 30, writeInput(east)], [1, 45, writeInput({ ...IDLE_INPUT, z: 127 })], [0, 90, writeInput({ ...IDLE_INPUT, z: -127 })], [1, 90, writeInput(east)], [1, 620, writeInput(east)], [0, 700, writeInput(jump)]];
+  const net: TicksNotice['net'] = [[1, 90, 'off'], [1, 620, 'on'], [0, 640, 'off'], [0, 640, 'on']];
+  const LONG = 800;
+  const level = generateLevel(race.difficulty, race.seed, race.round, race.map);
+
+  function playedIn(pieces: readonly number[]): { changes: unknown[]; state: unknown } {
+    const timeline = newTimeline();
+    const course = new Course(level, race, timeline);
+    for (let from = 0, turn = 0; from < LONG; turn++) {
+      const count = Math.min(pieces[turn % pieces.length], LONG - from);
+      const isHere = ([, tick]: readonly [number, number, string]): boolean => tick >= from && tick < from + count;
+      timeline.add(ticks(from, count, { in: inputs.filter(isHere), net: net.filter(isHere) }));
+      from += count;
+      while (course.count < timeline.length) course.step();
+    }
+    return { changes: Array.from({ length: LONG }, (_, tick) => timeline.at(tick)), state: structuredClone(course.state) };
+  }
+
+  it.each([[[1]], [[3]], [[7, 1, 50]], [[91]], [[90, 531]]])('ends the same with pieces of %j steps as all at once', (pieces) => {
+    expect(playedIn(pieces)).toEqual(playedIn([LONG]));
+  });
+
+  it('hears first what was pressed and then who has left, in each step', () => {
+    const timeline = newTimeline();
+    timeline.add(ticks(0, 100, { net: [[1, 90, 'off']], in: [[1, 90, writeInput(east)]] }));
+    expect(timeline.at(90)).toEqual([{ seat: 1, input: east }, { seat: 1, isOnline: false }]);
   });
 });

@@ -27,16 +27,16 @@ export class Timeline {
     const until = from + count;
     if (from > this.length || until <= this.length) return false;
     const isNew = (tick: number): boolean => tick >= this.length && tick < until;
-    for (const [room, tick, state] of net) {
-      const seat = this.seatOf.get(room);
-      if (seat !== undefined && isNew(tick)) this.note(tick, { seat, isOnline: state === 'on' });
-    }
     for (const [room, tick, data] of inputs) {
       const seat = this.seatOf.get(room);
       if (seat === undefined || !isNew(tick)) continue;
       const input = readInput(data);
       if (input) this.note(tick, { seat, input });
       else this.malformed += 1;
+    }
+    for (const [room, tick, state] of net) {
+      const seat = this.seatOf.get(room);
+      if (seat !== undefined && isNew(tick)) this.note(tick, { seat, isOnline: state === 'on' });
     }
     this.length = until;
     return true;

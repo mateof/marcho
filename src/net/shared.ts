@@ -6,15 +6,14 @@ import { PLAYABLE_MAPS } from '../sim/maps';
 import { MATCH } from '../sim/tuning';
 import { DIFFICULTIES, type Difficulty, type MapId } from '../sim/types';
 import { LAST_CALL_CHOICES, type LastCallChoice, MAP_CHOICES, type MapChoice } from '../storage/profile';
+import { readName } from '../storage/names';
 
 export const MOST_PEOPLE = 4;
-export const LONGEST_NAME = 12;
 export const MACHINE_CHOICES = ['0', '1', '2'] as const;
 export type MachineChoice = (typeof MACHINE_CHOICES)[number];
 
 const HIGHEST_SEED = 2 ** 31;
 const HIGHEST_ROUND = 1_000_000;
-const UNPRINTABLE = /[\p{C}\p{Zl}\p{Zp}]/gu;
 
 export interface Mine {
   character: PersonId;
@@ -62,12 +61,6 @@ function oneOf<Option extends string>(value: unknown, options: readonly Option[]
 
 function wholeUpTo(value: unknown, most: number): number | null {
   return Number.isInteger(value) && (value as number) >= 0 && (value as number) <= most ? (value as number) : null;
-}
-
-export function readName(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const clean = value.slice(0, 200).normalize('NFC').replace(UNPRINTABLE, '').replace(/\s+/g, ' ').trim();
-  return [...clean].slice(0, LONGEST_NAME).join('').trim() || null;
 }
 
 export function readMine(value: unknown): Mine | null {

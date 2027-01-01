@@ -4,7 +4,7 @@ import { writeInput } from './inputs';
 import type { Driver } from './Hands';
 import { RaceClock } from './RaceClock';
 import { type Check, type RaceResult, readCheck, readResult } from './reports';
-import type { MessageNotice, Person, Room, StartNotice, TicksNotice } from './room';
+import type { LinkState, MessageNotice, Person, Room, StartNotice, TicksNotice } from './room';
 import { type OnlineRace, readMine, readRace, readShared, type Mine, type Shared } from './shared';
 import { Timeline } from './Timeline';
 
@@ -23,6 +23,7 @@ export interface OnlineEvents {
   drivers: readonly Driver[];
   diverged: void;
   message: { from: string; data: unknown };
+  line: LinkState;
   closed: string;
 }
 
@@ -31,13 +32,14 @@ type Listener<Event extends keyof OnlineEvents> = (news: OnlineEvents[Event]) =>
 export class OnlineRoom {
   status: RaceStatus = 'waiting';
   drivers: readonly Driver[] = [];
-  isOnline = true;
+  line: LinkState = 'open';
   isClosed = false;
   hasDiverged = false;
   returns = 0;
   readonly checks = new Map<number, string>();
   result: RaceResult | null = null;
   private timeline: Timeline | null = null;
+  private isUnderWay = false;
   private clock: RaceClock | null = null;
   private readonly listeners = new Map<keyof OnlineEvents, Set<(news: never) => void>>();
   private readonly leaveRoom: (() => void)[];
@@ -47,13 +49,25 @@ export class OnlineRoom {
     private readonly now: () => number = () => performance.now(),
   ) {
     this.leaveRoom = [
-      room.on('room', () => this.tell('room', undefined)),
+      room.on('room', () => this.noteRoom()),
       room.on('start', (notice) => this.begin(notice)),
       room.on('ticks', (notice) => this.hearTicks(notice)),
       room.on('message', (notice) => this.hearMessage(notice)),
-      room.on('link', ({ state }) => this.noteLink(state !== 'lost')),
+      room.on('link', ({ state }) => this.noteLine(state)),
       room.on('closed', ({ reason }) => this.noteClosed(reason)),
     ];
+  }
+
+  get isOnline(): boolean {
+    return this.line !== 'lost';
+  }
+
+  get race(): OnlineRace | null {
+    return this.room.racing && this.isUnderWay ? (this.timeline?.race ?? null) : null;
+  }
+
+  get isOwner(): boolean {
+    return this.room.people.some(({ id, role }) => id === this.room.me && role === 'owner');
   }
 
   get isHost(): boolean {
@@ -143,6 +157,11 @@ export class OnlineRoom {
     this.tell('diverged', undefined);
   }
 
+  private noteRoom(): void {
+    if (!this.room.racing) this.isUnderWay = false;
+    this.tell('room', undefined);
+  }
+
   private begin(notice: StartNotice): void {
     const race = readRace(notice.setup);
     if (!race) {
@@ -151,6 +170,7 @@ export class OnlineRoom {
       return;
     }
     this.timeline = new Timeline(race, notice);
+    this.isUnderWay = true;
     this.clock = new RaceClock(notice.tickMs, this.now);
     this.checks.clear();
     this.result = null;
@@ -173,9 +193,11 @@ export class OnlineRoom {
     if (result?.seed === this.timeline.race.seed) this.result = result;
   }
 
-  private noteLink(online: boolean): void {
-    if (online && !this.isOnline) this.returns += 1;
-    this.isOnline = online;
+  private noteLine(line: LinkState): void {
+    if (line === this.line) return;
+    if (!this.isOnline) this.returns += 1;
+    this.line = line;
+    this.tell('line', line);
   }
 
   private noteClosed(reason: string): void {

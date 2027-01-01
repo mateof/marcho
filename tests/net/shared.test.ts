@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { PEOPLE } from '../../src/characters/people';
 import { readCheck, readResult } from '../../src/net/reports';
-import { type Mine, type OnlineOptions, readMine, readName, readOptions, readRace, readShared } from '../../src/net/shared';
+import { type Mine, type OnlineOptions, readMine, readOptions, readRace, readShared } from '../../src/net/shared';
+import { readName } from '../../src/storage/names';
 import { VERSION } from '../../src/net/version';
 import { raceOf } from '../support/fakeRoom';
 

@@ -4,6 +4,7 @@ import { type Language, LANGUAGES } from '../i18n/languages';
 import { type Bindings, parseBindings } from '../input/bindings';
 import { parseOutfit, parsePerson } from '../shell/outfits';
 import { PLAYABLE_MAPS } from '../sim/maps';
+import { readName } from './names';
 import { DIFFICULTIES, type Difficulty, MAP_IDS, type MapId } from '../sim/types';
 
 export const MOTION_CHOICES = ['auto', 'full', 'calm'] as const;
@@ -49,6 +50,7 @@ type LaterMap = Exclude<MapId, 'porto'>;
 export interface Profile {
   settings: Settings;
   character: PersonId;
+  name: string | null;
   outfits: Record<PersonId, Outfit>;
   records: Records;
   mapRecords: Partial<Record<LaterMap, Records>>;
@@ -141,6 +143,7 @@ export function parseProfile(text: string | null, language: Language): Profile {
       items: settings.items !== false,
     },
     character: parsePerson(saved.character),
+    name: readName(saved.name),
     outfits: Object.fromEntries(PERSON_IDS.map((id) => [id, parseOutfit(outfits[id], id)])) as Record<PersonId, Outfit>,
     records: parseRecords(saved.records),
     mapRecords: byMap(saved.mapRecords, LATER_MAPS, parseRecords),

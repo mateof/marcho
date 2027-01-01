@@ -29,6 +29,11 @@ export async function createRoom(shared: Shared): Promise<OnlineRoom> {
   return new OnlineRoom(await usable().create({ seats: MOST_PEOPLE, shared }));
 }
 
+export function failureOf(error: unknown): string {
+  const { code } = (error ?? {}) as { code?: unknown };
+  return typeof code === 'string' ? code : 'unavailable';
+}
+
 export async function joinRoom(): Promise<OnlineRoom> {
   return new OnlineRoom(await usable().join());
 }
