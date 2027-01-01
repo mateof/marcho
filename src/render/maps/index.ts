@@ -9,6 +9,7 @@ import type { KindLook } from '../roles';
 import { coruna } from './coruna';
 import { porto } from './porto';
 import { redes } from './redes';
+import { vigo } from './vigo';
 
 export interface WallShapes {
   run(variant: number): BufferGeometry;
@@ -92,6 +93,7 @@ const LOOKS: Partial<Record<MapId, MapLook>> = {
   porto,
   coruna,
   redes,
+  vigo,
 };
 
 export function lookOf(map: MapId): MapLook {

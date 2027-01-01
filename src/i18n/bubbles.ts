@@ -108,14 +108,14 @@ const en: Record<BubbleId, string> = {
   offKey: "She's off-key too!",
 };
 
-export type Place = 'corredoira' | 'praia' | 'peirao' | 'praza' | 'cores' | 'beiramar' | 'hortas' | 'marina' | 'cidadevella' | 'torre' | 'paseo';
+export type Place = 'corredoira' | 'praia' | 'peirao' | 'praza' | 'cores' | 'beiramar' | 'hortas' | 'marina' | 'cidadevella' | 'torre' | 'paseo' | 'berbes' | 'ensanche' | 'porto' | 'monte';
 
 export const BUBBLES: Record<Language, Record<BubbleId, string>> = { gl, es, en };
 
 export const PLACES: Record<Language, Record<Place, string>> = {
-  gl: { corredoira: 'a Corredoira', praia: 'a Praia', peirao: 'o Peirao', praza: 'a Praza', cores: 'as Cores', beiramar: 'a Beiramar', hortas: 'as Hortas', marina: 'a Mariña', cidadevella: 'a Cidade Vella', torre: 'a Torre', paseo: 'o Paseo' },
-  es: { corredoira: 'la Corredoira', praia: 'la Playa', peirao: 'el Muelle', praza: 'la Plaza', cores: 'los Colores', beiramar: 'la Orilla', hortas: 'las Huertas', marina: 'la Marina', cidadevella: 'la Ciudad Vieja', torre: 'la Torre', paseo: 'el Paseo' },
-  en: { corredoira: 'the Lane', praia: 'the Beach', peirao: 'the Pier', praza: 'the Square', cores: 'the Colours', beiramar: 'the Waterside', hortas: 'the Gardens', marina: 'the Marina', cidadevella: 'the Old Town', torre: 'the Tower', paseo: 'the Promenade' },
+  gl: { corredoira: 'a Corredoira', praia: 'a Praia', peirao: 'o Peirao', praza: 'a Praza', cores: 'as Cores', beiramar: 'a Beiramar', hortas: 'as Hortas', marina: 'a Mariña', cidadevella: 'a Cidade Vella', torre: 'a Torre', paseo: 'o Paseo', berbes: 'o Berbés', ensanche: 'o Ensanche', porto: 'o Porto', monte: 'o Monte' },
+  es: { corredoira: 'la Corredoira', praia: 'la Playa', peirao: 'el Muelle', praza: 'la Plaza', cores: 'los Colores', beiramar: 'la Orilla', hortas: 'las Huertas', marina: 'la Marina', cidadevella: 'la Ciudad Vieja', torre: 'la Torre', paseo: 'el Paseo', berbes: 'el Berbés', ensanche: 'el Ensanche', porto: 'el Puerto', monte: 'el Monte' },
+  en: { corredoira: 'the Lane', praia: 'the Beach', peirao: 'the Pier', praza: 'the Square', cores: 'the Colours', beiramar: 'the Waterside', hortas: 'the Gardens', marina: 'the Marina', cidadevella: 'the Old Town', torre: 'the Tower', paseo: 'the Promenade', berbes: 'the Berbés', ensanche: 'the New Town', porto: 'the Port', monte: 'the Hill' },
 };
 
 export function speechOf(id: BubbleId, place: Place | undefined, language: Language): string {

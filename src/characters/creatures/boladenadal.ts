@@ -63,7 +63,7 @@ const face = (sculpt: Sculpt): void => {
     sculpt.blob(onBall(side * 0.66, 0.02), [0.13, 0.1, 0.09], 7, 3, { bone: 'ball', color: BLUSH, shade: 0.2 });
   }
   const mouth = onBall(0, -0.06);
-  sculpt.loft({ sides: 9, bone: 'ball', front: [0, 1, 0], shade: 0.2, color: ({ v }) => new Color(v > 0.5 ? 0x4a1230 : TONES.white), stations: [{ at: [mouth[0], mouth[1], mouth[2] - 0.04], x: 0.17, z: 0.17 }, { at: [mouth[0], mouth[1], mouth[2] + 0.05], x: 0.15, z: 0.15 }, { at: [mouth[0], mouth[1], mouth[2] + 0.055], x: 0.11, z: 0.11 }, { at: [mouth[0], mouth[1], mouth[2] + 0.05], x: 0, z: 0 }] });
+  sculpt.loft({ sides: 9, bone: 'ball', front: [0, 1, 0], shade: 0.2, color: ({ v }) => new Color(v > 0.5 ? 0x4a1230 : TONES.white), stations: [{ at: [mouth[0], mouth[1], mouth[2] - 0.04], x: 0.17, z: 0.17 }, { at: [mouth[0], mouth[1], mouth[2] + 0.05], x: 0.15, z: 0.15 }, { at: [mouth[0], mouth[1], mouth[2] + 0.055], x: 0.11, z: 0.11 }, { at: [mouth[0], mouth[1], mouth[2] + 0.06], x: 0, z: 0 }] });
 };
 
 export function sculptBolaDeNadal(detail?: Detail): Sculpt {

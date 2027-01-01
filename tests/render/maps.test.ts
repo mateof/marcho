@@ -3,14 +3,15 @@ import { expect, it } from 'vitest';
 import { lookOf } from '../../src/render/maps';
 import { PLAYABLE_MAPS, rulesOf, UPCOMING_MAPS } from '../../src/sim/maps';
 import { TOWER_ZONE } from '../../src/sim/maps/coruna';
+import { HILL_ZONE } from '../../src/sim/maps/vigo';
 import { MAP_IDS } from '../../src/sim/types';
 import { MAP_CHOICES } from '../../src/storage/profile';
 
 const DRAWN_MAPS = [...PLAYABLE_MAPS, ...UPCOMING_MAPS];
 const FOLDER = new URL('../../src/render/maps/', import.meta.url);
 
-it('ships Porto Marchar, Redes and A Coruña', () => {
-  expect(PLAYABLE_MAPS).toEqual(expect.arrayContaining(['porto', 'redes', 'coruna']));
+it('ships Porto Marchar, Redes, A Coruña and Vigo', () => {
+  expect(PLAYABLE_MAPS).toEqual(expect.arrayContaining(['porto', 'redes', 'coruna', 'vigo']));
   expect(MAP_CHOICES).toEqual(['random', ...PLAYABLE_MAPS]);
 });
 
@@ -37,4 +38,12 @@ it('raises the hill of A Coruña in the zone of its tower', () => {
   expect(rulesOf('coruna').relief?.zone).toBe(TOWER_ZONE);
   expect(lookOf('coruna').zones.map(({ place }) => place)).toEqual(['marina', 'cidadevella', 'torre', 'paseo']);
   expect(lookOf('coruna').zones[TOWER_ZONE].place).toBe('torre');
+});
+
+it('raises the steepest hills of all in O Monte of Vigo', () => {
+  expect(lookOf('vigo').zones.map(({ place }) => place)).toEqual(['berbes', 'ensanche', 'porto', 'monte']);
+  expect(lookOf('vigo').zones[HILL_ZONE].place).toBe('monte');
+  expect(rulesOf('vigo').relief?.zone).toBe(HILL_ZONE);
+  const tops = PLAYABLE_MAPS.map((map) => rulesOf(map).relief?.top ?? 0);
+  expect(rulesOf('vigo').relief?.top).toBe(Math.max(...tops));
 });

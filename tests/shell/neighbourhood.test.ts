@@ -159,11 +159,17 @@ describe('the guide', () => {
     for (const id of ['percebes', 'polbo'] as const) expect(homesOf(id), id).not.toContain('coruna');
     for (const id of ['xabaril', 'moncho'] as const) expect(homesOf(id), id).toContain('coruna');
     for (const id of ['vento', 'farol'] as const) expect(homesOf(id), id).toEqual(['coruna']);
+    for (const id of ['bola', 'luces', 'sebesaurio'] as const) expect(homesOf(id), id).toEqual(['vigo']);
+    for (const id of ['percebes', 'lector', 'xabaril'] as const) expect(homesOf(id), id).not.toContain('vigo');
     for (const id of NEIGHBOUR_IDS) expect(homesOf(id).length, id).toBeGreaterThan(0);
   });
 
   it('gives the neighbours that Redes dresses up the same way past as the ones they stand for', () => {
     for (const [guise, kind] of [['marea', 'percebes'], ['charcos', 'berberechos'], ['pintor', 'moncho'], ['evaristo', 'xabaril']] as const) expect(verbsFor(guise), guise).toEqual(verbsFor(kind));
+  });
+
+  it('gives the neighbours that Vigo dresses up the same way past as the ones they stand for', () => {
+    for (const [guise, kind] of [['bola', 'percebes'], ['luces', 'lector'], ['sebesaurio', 'xabaril']] as const) expect(verbsFor(guise), guise).toEqual(verbsFor(kind));
   });
 
   it('tells to wait for the wave, which cannot be jumped or dodged', () => {

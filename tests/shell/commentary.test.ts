@@ -69,6 +69,11 @@ describe('what the race says about each neighbour', () => {
     };
     expect([told('redes', 'xabaril'), told('redes', 'cans'), told('porto', 'xabaril'), told('porto', 'cans')]).toEqual([stays, leaves, leaves, leaves]);
   });
+
+  it.each([['gl', 'Quedou en ovella!'], ['es', '¡Se ha quedado en oveja!'], ['en', 'Clipped down to a sheep!']] as const)('tells in %s what becomes of the hedgeosaur of Vigo', (language, beaten) => {
+    const level = { ...levelWith('vigo', 'percebes'), chaser: 'xabaril' as const };
+    expect(new Commentary(language, () => 'Suso').read({ type: 'chaserDefeated', player: 0 }, createMatch(level, { players: 1 }), level)?.text).toBe(beaten);
+  });
 });
 
 const level = generateLevel('normal', 3);

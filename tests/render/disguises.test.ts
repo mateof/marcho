@@ -60,6 +60,8 @@ it.each([
   ['redes', 'moncho', 'barLow', 'pintor'],
   ['coruna', 'percebes', 'wave', 'vento'],
   ['coruna', 'polbo', 'gaze', 'farol'],
+  ['vigo', 'percebes', 'wave', 'bola'],
+  ['vigo', 'lector', 'laserLow', 'luces'],
   ['porto', 'percebes', 'wave', 'percebes'],
   ['porto', 'berberechos', 'sinking', 'berberechos'],
   ['porto', 'moncho', 'barLow', 'moncho'],
@@ -72,18 +74,18 @@ it.each([
   world.dispose();
 });
 
-it.each([['coruna', 'refacho'], ['redes', 'onda'], ['porto', 'onda']] as const)('rolls along the corridor of %s the model of %s', (map, model) => {
+it.each([['coruna', 'refacho'], ['vigo', 'boladenadal'], ['redes', 'onda'], ['porto', 'onda']] as const)('rolls along the corridor of %s the model of %s', (map, model) => {
   const [single, flock] = [vi.spyOn(Cloakroom.prototype, 'single'), vi.spyOn(Cloakroom.prototype, 'flock')];
   const { world } = stageOf(map, 'percebes', 'wave');
   const drawn: string[] = [...single.mock.calls, ...flock.mock.calls].map(([role]) => role);
-  expect(drawn.filter((role) => role === 'refacho' || role === 'onda')).toEqual([model]);
+  expect(drawn.filter((role) => role === 'refacho' || role === 'boladenadal' || role === 'onda')).toEqual([model]);
   world.dispose();
 });
 
-it.each([['redes', 'evaristo'], ['porto', 'xabaril']] as const)('sends after you in %s the model of %s', (map, model) => {
+it.each([['redes', 'evaristo'], ['vigo', 'sebesaurio'], ['porto', 'xabaril']] as const)('sends after you in %s the model of %s', (map, model) => {
   const single = vi.spyOn(Cloakroom.prototype, 'single');
   const { world } = stageOf(map, 'polbo', 'gaze');
-  expect(single.mock.calls.map(([role]) => role).filter((role) => role === 'evaristo' || role === 'xabaril')).toEqual([model]);
+  expect(single.mock.calls.map(([role]) => role).filter((role) => role === 'evaristo' || role === 'sebesaurio' || role === 'xabaril')).toEqual([model]);
   world.dispose();
 });
 

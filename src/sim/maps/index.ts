@@ -3,6 +3,7 @@ import { type ChaserKind, type HazardKind, type HelperKind, MAP_IDS, type MapId 
 import { coruna } from './coruna';
 import { porto } from './porto';
 import { redes } from './redes';
+import { vigo } from './vigo';
 
 export interface CastPools {
   chasers: readonly ChaserKind[];
@@ -20,6 +21,7 @@ const RULES_BY_MAP: Partial<Record<MapId, MapRules>> = {
   porto,
   coruna,
   redes,
+  vigo,
 };
 
 export const UPCOMING_MAPS: readonly MapId[] = [];
