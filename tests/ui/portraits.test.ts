@@ -36,3 +36,13 @@ it('goes on with the other portraits when the graphics fail for one, and lets it
   paintAll();
   expect(first.src).toBe('data:painted');
 });
+
+it('leaves a frame for the screen to be drawn before it paints the first one', () => {
+  const draw = vi.spyOn(PortraitStudio.prototype, 'draw').mockReturnValue({ toDataURL: () => 'data:painted' } as unknown as HTMLCanvasElement);
+  const portraits = new Portraits();
+  portraits.show({ dataset: {}, src: '' } as unknown as HTMLImageElement, { id: 'quico', framing: 'face' });
+  frames.shift()!();
+  expect(draw).not.toHaveBeenCalled();
+  frames.shift()!();
+  expect(draw).toHaveBeenCalledOnce();
+});
