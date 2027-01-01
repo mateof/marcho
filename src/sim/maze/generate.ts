@@ -155,6 +155,7 @@ function* tryLevel(difficulty: Difficulty, seed: number, attempt: number, round:
         difficulty,
         groundOf(grid, routes, territory, placed.hazards, convoys, streams, taken),
         placed.maze,
+        seed,
         random,
       )
     : { heights: new Int8Array(grid.open.length), drops: [] };

@@ -22,7 +22,8 @@ export interface KindLook {
   troupe?: Troupe;
   rides?: boolean;
   turns?: boolean;
-  wave?: boolean;
+  roller?: RoleId;
+  grip?: 'arm' | 'beam';
   throws?: 'forwards' | 'bothWays';
 }
 
@@ -41,10 +42,10 @@ const CRABS: Troupe = { count: 3, spots: [[0, -0.72, 0], [0, 0, 0], [0, 0.72, 0]
 
 export const KIND_LOOKS: Record<HazardKind, KindLook> = {
   centola: { role: 'centola', idle: 'idle', warning: 'warning', active: 'sit', fade: 0.3, faces: 'corridor' },
-  polbo: { role: 'polbo', idle: 'asleep', warning: 'warning', active: 'watching', faces: 'camera' },
+  polbo: { role: 'polbo', idle: 'asleep', warning: 'warning', active: 'watching', faces: 'camera', grip: 'arm' },
   necoras: { role: 'necoras', idle: 'idle', warning: 'warning', active: 'raise', faces: 'corridor', troupe: CRABS, rides: true, size: 1.25 },
   berberechos: { role: 'berberechos', idle: 'idle', warning: 'warning', active: 'bite', faces: 'camera', troupe: COCKLES },
-  percebes: { role: 'percebes', idle: 'idle', warning: 'warning', active: 'hide', faces: 'camera', troupe: BARNACLES, wave: true, throws: 'forwards' },
+  percebes: { role: 'percebes', idle: 'idle', warning: 'warning', active: 'hide', faces: 'camera', troupe: BARNACLES, roller: 'onda', throws: 'forwards' },
   navallas: { role: 'navallas', idle: 'idle', warning: 'warning', active: 'out', faces: 'camera', troupe: RAZORS },
   balbina: { role: 'balbina', idle: 'idle', warning: 'warning', active: 'spin', faces: 'camera', size: 1.2, throws: 'bothWays' },
   remedios: { role: 'remedios', idle: 'idle', warning: 'warning', active: 'peel', faces: 'across', across: -1.12 },

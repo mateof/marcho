@@ -48,7 +48,8 @@ function pictureOf(level: Level, town: TownMapLook['town'], height: number, play
   camera.lookAt(player.x, 0, player.z);
   view.update([], 1 / 60, { ...player, reach: 60, tilt: 1, camera } as Parameters<TownView['update']>[2]);
   const piles = (view.group.children.slice(1) as InstancedMesh[]).filter(({ count }) => count > 0);
-  const detailedPiles = piles.filter(({ geometry }) => !PLAIN_SHAPES.some((shape) => weight(town.models[shape].build()) === weight(geometry)));
+  const plainWeights = new Set(town.styles.flatMap((style) => PLAIN_SHAPES.map((shape) => weight(style[shape].build()))));
+  const detailedPiles = piles.filter(({ geometry }) => !plainWeights.has(weight(geometry)));
   return { triangles: piles.reduce((sum, { geometry, count }) => sum + weight(geometry) * count, 0), piles: piles.length, detailed: detailedPiles.reduce((sum, { count }) => sum + count, 0), group: view.group, view };
 }
 
@@ -66,7 +67,7 @@ describe.each(WALLED)('the signpost of $map', ({ map, look }) => {
 });
 
 describe.each(TOWNS)('the town of $map', ({ map, look }) => {
-  const { coats, models } = look.town;
+  const { coats, styles } = look.town;
 
   describe.each(DIFFICULTIES)('on %s', (difficulty) => {
     const towns = SEEDS.map((seed) => {
@@ -162,7 +163,24 @@ describe.each(TOWNS)('the town of $map', ({ map, look }) => {
   });
 
   it('has a lighter model for the distance that keeps the size of the house', () => {
-    for (const shape of HOUSE_SHAPES) expect(weight(models[plainOf(shape)].build()), shape).toBeLessThan(weight(models[shape].build()));
+    for (const style of styles) for (const shape of HOUSE_SHAPES) expect(weight(style[plainOf(shape)].build()), shape).toBeLessThan(weight(style[shape].build()));
+  });
+
+  it('builds each zone with its own style, and draws once the models that several share', () => {
+    const level = generateLevel('normal', 5, 0, map);
+    const [style] = styles;
+    const other = { ...style, side: { ...style.side } };
+    const buildings = layTown(level, coats);
+    const piles = (own: TownMapLook['town']['styles']): InstancedMesh[] => {
+      const view = new TownView(buildings, { ...look.town, styles: own }, groundOf(level));
+      view.dispose();
+      return view.group.children.slice(1) as InstancedMesh[];
+    };
+    const shared = piles([style, style, style, style]);
+    const split = piles([style, other, style, style]);
+    expect(split).toHaveLength(shared.length + 1);
+    const room = (meshes: readonly InstancedMesh[]): number => meshes.reduce((sum, { instanceMatrix }) => sum + instanceMatrix.count, 0);
+    expect(room(split)).toBe(room(shared));
   });
 
   it('reads the rows that run north as one wall: no yard or house stands much lower than the next', () => {

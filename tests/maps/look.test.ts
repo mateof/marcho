@@ -79,9 +79,11 @@ it.each(DRAWN_MAPS)('introduces %s in every language, with a postcard and a mini
 });
 
 it.each(DRAWN_MAPS)('keeps the houses of %s light, and lighter still from afar', (map) => {
-  for (const [shape, model] of Object.entries(lookOf(map).town?.models ?? {})) {
-    const isPlain = PLAIN_SHAPES.some((plain) => plain === shape);
-    expect(trianglesOf(model.build()), shape).toBeLessThanOrEqual(isPlain ? PLAIN_HOUSE_BUDGET : HOUSE_BUDGET);
+  for (const style of new Set(lookOf(map).town?.styles)) {
+    for (const [shape, model] of Object.entries(style)) {
+      const isPlain = PLAIN_SHAPES.some((plain) => plain === shape);
+      expect(trianglesOf(model.build()), shape).toBeLessThanOrEqual(isPlain ? PLAIN_HOUSE_BUDGET : HOUSE_BUDGET);
+    }
   }
 });
 

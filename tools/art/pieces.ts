@@ -51,7 +51,11 @@ function strokesOf(paint: (pen: Pen, chance: () => number) => void): unknown {
 function reportMap(map: string, look: MapLook, report: Report): void {
   const { light, sea, plaza, guises, town } = look;
   report(`${map} colours`, [light, sea, plaza, guises, town && [town.coats, town.roofs]]);
-  for (const [name, { build, ...measures }] of Object.entries(town?.models ?? {})) report(`${map} house ${name}`, [measures, shapeOf(build())]);
+  town?.styles.forEach((style, zone) => {
+    const isShared = new Set(town.styles).size === 1;
+    if (isShared && zone > 0) return;
+    for (const [name, { build, ...measures }] of Object.entries(style)) report(isShared ? `${map} house ${name}` : `${map} ${look.zones[zone].place} house ${name}`, [measures, shapeOf(build())]);
+  });
   for (let index = 0; index < BOATS; index++) report(`${map} boat ${index}`, built((shape) => look.buildBoat(shape, 3.1, -7.3, index, index % 4)));
   look.zones.forEach(({ place, tones, floor, shore, isWet, isWild, landmarks }, zone) => {
     report(`${map} ${place} colours`, [tones, floor.joints, isWet, isWild]);

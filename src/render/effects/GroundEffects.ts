@@ -5,6 +5,7 @@ import type { Place } from '../actors/Players';
 import { INK_HEAD, inkUniform } from '../core/ink';
 import { Owned } from '../core/Owned';
 import { type GroundAt, groundOf, isHilly } from '../maze/ground';
+import { type KindLook, lookInMap } from '../roles';
 
 const TRUCES = 3;
 const TRUCE_SQUARES = 44;
@@ -55,6 +56,7 @@ export function truceShare(ticksLeft: number): number {
   return Math.max(0, Math.min(1, ticksLeft / 24));
 }
 
+type Grip = NonNullable<KindLook['grip']>;
 type Ring = Mesh<PlaneGeometry, ShaderMaterial>;
 
 export class GroundEffects {
@@ -70,7 +72,7 @@ export class GroundEffects {
     private readonly level: Level,
     players: number,
     rope: Mesh['material'],
-    ropeShape: Mesh['geometry'],
+    private readonly grips: Record<Grip, Mesh['geometry']>,
   ) {
     this.groundAt = groundOf(level);
     this.isHilly = isHilly(level);
@@ -94,9 +96,9 @@ export class GroundEffects {
     };
     this.truces = Array.from({ length: TRUCES }, () => ring(0, this.isHilly ? this.owned.keep(new PlaneGeometry(2, 2, TRUCE_SQUARES, TRUCE_SQUARES).rotateX(-Math.PI / 2)) : plane));
     this.mires = Array.from({ length: players }, () => ring(1));
-    this.owned.keep(ropeShape);
+    for (const grip of Object.values(grips)) this.owned.keep(grip);
     this.ropes = Array.from({ length: players }, () => {
-      const mesh = new Mesh(ropeShape, rope);
+      const mesh = new Mesh(grips.arm, rope);
       mesh.visible = false;
       this.group.add(mesh);
       return mesh;
@@ -118,8 +120,10 @@ export class GroundEffects {
       if (mire.visible) this.lay(mire, x, z, 1.35, Math.min(1, sinkTicks / 12), seconds, 0.06);
       const rope = this.ropes[index];
       const holder = heldBy === null ? undefined : this.level.hazards[heldBy];
-      rope.visible = holder?.kind === 'polbo';
-      if (!holder || !rope.visible) return;
+      const grip = holder && lookInMap(holder, this.level.map)?.grip;
+      rope.visible = grip !== undefined;
+      if (!holder || !grip) return;
+      rope.geometry = this.grips[grip];
       const [fromX, fromZ] = [centreX(this.level.size, holder.cell), centreZ(this.level.size, holder.cell)];
       const away = Math.max(0.4, Math.hypot(x - fromX, z - fromZ));
       rope.position.set((x + fromX) / 2, this.groundAt(fromX, fromZ) + 0.95 + Math.sin(seconds * 9) * 0.05, (z + fromZ) / 2);

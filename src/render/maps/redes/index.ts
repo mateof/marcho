@@ -34,7 +34,7 @@ export const redes: TownMapLook = {
     moncho: { role: 'pintor' },
     xabaril: { role: 'evaristo', size: 1.3 },
   },
-  town: { coats: COATS, roofs: zones.map(({ tones }) => tones.wall), models: houses },
+  town: { coats: COATS, roofs: zones.map(({ tones }) => tones.wall), styles: [houses, houses, houses, houses] },
   zones,
   farewell,
   buildBoat: (shape, x, z, index, side) => shape.placed([x, SEA_LEVEL - 0.08, z], index * 1.9 + side, (boat) => rowingBoat(boat, HULLS[(index + side) % HULLS.length], index % 2 === 0)),

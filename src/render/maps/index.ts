@@ -36,7 +36,7 @@ export interface WalledZone extends ZoneLook {
   walls: { near: WallShapes; far: WallShapes };
 }
 
-type FourOf<Zone> = readonly [Zone, Zone, Zone, Zone];
+export type FourOf<Zone> = readonly [Zone, Zone, Zone, Zone];
 export type ZoneLooks = FourOf<ZoneLook>;
 export type WalledZones = FourOf<WalledZone>;
 

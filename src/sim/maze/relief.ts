@@ -8,6 +8,7 @@ import { centreCell, columnOf, type Grid, isOpen, isPlaza, neighbour, rowOf, sid
 import { canOpen } from './loops';
 import { cheapestRoutes, type CostlyMaze } from './routeCost';
 import type { ReliefRules } from './rules';
+import { zoneOfCell } from './zones';
 
 export const CELLS_SAVED_BY_A_DROP = 6;
 export const CELLS_BETWEEN_DROPS = 5;
@@ -34,10 +35,11 @@ function cellsApart(size: number, a: number, b: number): number {
   return Math.abs(columnOf(size, a) - columnOf(size, b)) + Math.abs(rowOf(size, a) - rowOf(size, b));
 }
 
-function hillsOver({ size, open }: Grid, { hills, top }: ReliefRules, random: RandomSource): Int8Array {
+function hillsOver({ size, open }: Grid, { hills, top, zone }: ReliefRules, seed: number, random: RandomSource): Int8Array {
   const heights = new Int8Array(open.length);
+  const summits = Array.from(open, (_, cell) => cell).filter((cell) => zone === undefined || zoneOfCell({ size, seed }, cell) === zone);
   for (let hill = 0; hill < hills; hill++) {
-    const summit = Math.floor(nextRandom(random) * open.length);
+    const summit = summits[Math.floor(nextRandom(random) * summits.length)];
     const height = top - Math.floor((nextRandom(random) * top) / 2);
     for (let cell = 0; cell < heights.length; cell++) {
       heights[cell] = Math.max(heights[cell], height - cellsApart(size, summit, cell));
@@ -115,9 +117,10 @@ export function* raise(
   difficulty: Difficulty,
   ground: Ground,
   maze: CostlyMaze,
+  seed: number,
   random: RandomSource,
 ): Generator<void, Relief | null> {
-  const wanted = hillsOver(grid, rules, random);
+  const wanted = hillsOver(grid, rules, seed, random);
   const ends = routes.map(({ path }) => path[path.length - 1]);
   const costsOver = (drops: readonly Drop[]): number[] => {
     const open = withDrops(grid, drops);

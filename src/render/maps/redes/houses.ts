@@ -3,7 +3,7 @@ import { balcony, flowers, gallery, type Hole, opening, shutters, sideOpening } 
 import { BLOCK, blockHouse, cornerHouse, houseModel, plainBlock, plainRow, plainSide, rowHouse, sideHouse, SIZES, yardHouse } from '../../kit/houses';
 import { CLOTHES, MATERIALS } from '../../kit/materials';
 import { crate } from '../../kit/solids';
-import type { HouseModel, TownLook } from '../../maze/TownView';
+import type { HouseModel, HouseStyle } from '../../maze/TownView';
 
 type Size = HouseModel['size'];
 
@@ -85,7 +85,7 @@ const distantBlock = (size: Size): PaintedShape =>
     for (const y of [0.7, 1.5, 2.36]) for (const x of [-0.4, 0.4]) fixed.panel(0.42, 0.5, y < 1 && x < 0 ? MATERIALS.door : MATERIALS.glass, { at: [x, y, half + 0.02], glow: 0.1 });
   });
 
-export const houses: TownLook['models'] = {
+export const houses: HouseStyle = {
   corner: houseModel(SIZES.corner, corner),
   narrow: houseModel(SIZES.narrow, row(2)),
   wide: houseModel(SIZES.wide, row(4)),

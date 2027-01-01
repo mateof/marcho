@@ -1,6 +1,7 @@
 import { BoxGeometry, type BufferGeometry, Color, Frustum, Group, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, MeshBasicMaterial, Sphere, Vector3 } from 'three';
 import { Owned } from '../core/Owned';
 import { createToyMaterial } from '../core/toyMaterial';
+import type { FourOf } from '../maps';
 import { type Footing, footingOf } from './footings';
 import type { GroundAt } from './ground';
 import { type Building, HOUSE_SHAPES, type HouseShape } from './town';
@@ -25,16 +26,21 @@ export interface HouseModel {
   build(): BufferGeometry;
 }
 
+export type HouseStyle = Record<HouseShape | PlainShape, HouseModel>;
+
 export interface TownLook {
   coats: readonly (readonly number[])[];
   roofs: readonly number[];
-  models: Record<HouseShape | PlainShape, HouseModel>;
+  styles: FourOf<HouseStyle>;
 }
 
 export const plainOf = (shape: HouseShape): PlainShape => {
   if (shape === 'deep' || shape === 'manor') return 'plainBlock';
   return shape === 'side' || shape === 'yard' ? 'plainSide' : 'plain';
 };
+
+const modelOf = (styles: TownLook['styles'], { zone, shape }: Building): HouseModel => styles[zone][shape];
+const plainModelOf = (styles: TownLook['styles'], { zone, shape }: Building): HouseModel => styles[zone][plainOf(shape)];
 
 const shrunkTo = ({ lid, back }: HouseModel): number => lid / back;
 
@@ -100,7 +106,7 @@ class TownShadows {
 
   constructor(
     private readonly buildings: readonly Building[],
-    private readonly models: TownLook['models'],
+    private readonly styles: TownLook['styles'],
     private readonly footings: readonly Footing[],
   ) {
     const box = this.owned.keep(new BoxGeometry(1, 1, 1).translate(0, 0.5, 0));
@@ -120,10 +126,11 @@ class TownShadows {
   lay(members: readonly number[], dips: Float32Array): void {
     const place = new Matrix4();
     members.forEach((member, index) => {
-      const { x, z, width, depth, height, shape } = this.buildings[member];
-      const { size, back, lid, shrinks } = this.models[shape];
+      const { x, z, width, depth, height } = this.buildings[member];
+      const model = modelOf(this.styles, this.buildings[member]);
+      const { size, back, lid, shrinks } = model;
       const eaves = ((back + size.height) / 2) * (height / size.height) * SHADED_SHARE;
-      const lowered = shrinks ? eaves * shrunkTo(this.models[shape]) : Math.min(eaves, lid);
+      const lowered = shrinks ? eaves * shrunkTo(model) : Math.min(eaves, lid);
       const tall = eaves + (lowered - eaves) * dips[member];
       this.mesh.setMatrixAt(index, place.makeScale(width * SHADED_SHARE, tall, depth * SHADED_SHARE).setPosition(x, this.footings[member].top, z));
     });
@@ -140,8 +147,8 @@ export class TownView {
   readonly group = new Group();
   readonly footings: readonly Footing[];
   private readonly owned = new Owned();
-  private readonly near = new Map<HouseShape, HousePile>();
-  private readonly far = new Map<PlainShape, HousePile>();
+  private readonly piles = new Map<HouseModel, HousePile>();
+  private readonly styles: TownLook['styles'];
   private readonly shadows: TownShadows;
   private readonly lowering: WallLowering;
   private readonly paints: readonly Painted[];
@@ -152,27 +159,30 @@ export class TownView {
 
   constructor(
     private readonly buildings: readonly Building[],
-    { roofs, models }: TownLook,
+    { roofs, styles }: TownLook,
     groundAt: GroundAt,
   ) {
+    this.styles = styles;
     this.footings = buildings.map((building) => footingOf(building, groundAt));
     const material = this.owned.keep(createToyMaterial({ isTown: true }));
     this.lowering = new WallLowering(
-      buildings.map(({ x, z, width, depth, height, shape }, index) => ({ x, z, width, depth, back: (models[shape].back * height) / models[shape].size.height, base: this.footings[index].top })),
+      buildings.map((building, index) => {
+        const { x, z, width, depth, height } = building;
+        const { back, size } = modelOf(styles, building);
+        return { x, z, width, depth, back: (back * height) / size.height, base: this.footings[index].top };
+      }),
       groundAt,
     );
     this.paints = buildings.map(({ coat, zone, shade }) => ({ coat: new Color(coat), tiles: new Color(roofs[zone]).multiplyScalar(shade) }));
-    this.shadows = this.owned.keep(new TownShadows(buildings, models, this.footings));
+    this.shadows = this.owned.keep(new TownShadows(buildings, styles, this.footings));
     this.group.add(this.shadows.mesh);
-    for (const shape of HOUSE_SHAPES) {
-      const room = buildings.filter((building) => building.shape === shape).length;
-      if (room > 0) this.near.set(shape, this.owned.keep(new HousePile(models[shape], material, room)));
+    for (const shape of [...HOUSE_SHAPES, ...PLAIN_SHAPES]) {
+      for (const model of new Set(styles.map((style) => style[shape]))) {
+        const room = buildings.filter((building) => modelOf(styles, building) === model || plainModelOf(styles, building) === model).length;
+        if (room > 0 && !this.piles.has(model)) this.piles.set(model, this.owned.keep(new HousePile(model, material, room)));
+      }
     }
-    for (const plain of PLAIN_SHAPES) {
-      const room = buildings.filter(({ shape }) => plainOf(shape) === plain).length;
-      if (room > 0) this.far.set(plain, this.owned.keep(new HousePile(models[plain], material, room)));
-    }
-    for (const { mesh } of [...this.near.values(), ...this.far.values()]) this.group.add(mesh);
+    for (const { mesh } of this.piles.values()) this.group.add(mesh);
   }
 
   update(bodies: readonly Standing[], delta: number, sight: Sight): void {
@@ -203,23 +213,20 @@ export class TownView {
       if (this.frustum.intersectsSphere(ball)) seen.push({ member, away: Math.hypot(building.x - x, building.z - z) });
     });
     seen.sort((one, other) => one.away - other.away);
-    const close = new Map<HouseShape, number[]>();
-    const distant = new Map<PlainShape, number[]>();
-    const plainWeight = ({ shape }: Building): number => this.far.get(plainOf(shape))!.triangles;
+    const laid = new Map<HouseModel, number[]>();
+    const weightOf = (model: HouseModel): number => this.piles.get(model)!.triangles;
+    const plainWeight = (building: Building): number => weightOf(plainModelOf(this.styles, building));
     let left = MOST_TRIANGLES - shading.length * SHADOW_TRIANGLES - seen.reduce((sum, { member }) => sum + plainWeight(this.buildings[member]), 0);
     for (const { member, away } of seen) {
-      const { shape } = this.buildings[member];
-      left -= this.near.get(shape)!.triangles - plainWeight(this.buildings[member]);
-      const isDetailed = left >= 0 && away < reach;
-      const piles: Map<HouseShape | PlainShape, number[]> = isDetailed ? close : distant;
-      const key = isDetailed ? shape : plainOf(shape);
-      const pile = piles.get(key);
+      const building = this.buildings[member];
+      left -= weightOf(modelOf(this.styles, building)) - plainWeight(building);
+      const model = (left >= 0 && away < reach ? modelOf : plainModelOf)(this.styles, building);
+      const pile = laid.get(model);
       if (pile) pile.push(member);
-      else piles.set(key, [member]);
+      else laid.set(model, [member]);
     }
     const { dips } = this.lowering;
-    for (const [shape, pile] of this.near) pile.lay(close.get(shape) ?? [], this.buildings, this.paints, dips, this.footings);
-    for (const [shape, pile] of this.far) pile.lay(distant.get(shape) ?? [], this.buildings, this.paints, dips, this.footings);
+    for (const [model, pile] of this.piles) pile.lay(laid.get(model) ?? [], this.buildings, this.paints, dips, this.footings);
     this.shadows.lay(shading, dips);
   }
 
