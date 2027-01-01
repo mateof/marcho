@@ -8,7 +8,7 @@ import type { MessageNotice, Person, Room, StartNotice, TicksNotice } from './ro
 import { type OnlineRace, readMine, readRace, readShared, type Mine, type Shared } from './shared';
 import { Timeline } from './Timeline';
 
-export type RaceStatus = 'waiting' | 'racing' | 'reconnecting' | 'catchingUp' | 'over';
+export type RaceStatus = 'waiting' | 'racing' | 'reconnecting' | 'catchingUp' | 'stopped' | 'over';
 
 export interface Mate extends Omit<Person, 'mine'> {
   isMe: boolean;
@@ -51,7 +51,7 @@ export class OnlineRoom {
       room.on('start', (notice) => this.begin(notice)),
       room.on('ticks', (notice) => this.hearTicks(notice)),
       room.on('message', (notice) => this.hearMessage(notice)),
-      room.on('link', ({ online }) => this.noteLink(online)),
+      room.on('link', ({ state }) => this.noteLink(state !== 'lost')),
       room.on('closed', ({ reason }) => this.noteClosed(reason)),
     ];
   }
@@ -168,9 +168,9 @@ export class OnlineRoom {
     if ('say' in d) this.tell('message', { from, data: d.say });
     if (from !== this.room.host || !this.timeline) return;
     const check = 'check' in d ? readCheck(d.check) : null;
-    if (check?.race === this.timeline.id && check.tick <= MATCH.limitTicks * 2) this.checks.set(check.tick, check.hash);
+    if (check?.seed === this.timeline.race.seed && check.tick <= MATCH.limitTicks * 2) this.checks.set(check.tick, check.hash);
     const result = 'result' in d ? readResult(d.result, this.timeline.race.seats.length) : null;
-    if (result?.race === this.timeline.id) this.result = result;
+    if (result?.seed === this.timeline.race.seed) this.result = result;
   }
 
   private noteLink(online: boolean): void {

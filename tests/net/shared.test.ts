@@ -75,15 +75,15 @@ describe('the name of a person', () => {
 });
 
 describe('the reports of whoever leads', () => {
-  it.each([null, 3, {}, { race: 1, tick: 601, hash: '00000000' }, { race: 1, tick: 600, hash: 'no' }])('does not take %j for a check', (value) => {
+  it.each([null, 3, {}, { seed: 1, tick: 601, hash: '00000000' }, { seed: 1, tick: 600, hash: 'no' }])('does not take %j for a check', (value) => {
     expect(readCheck(value)).toBeNull();
   });
 
   it('wants one sound player for each seat', () => {
     const player = { x: 1, z: 2, exit: null, finishedAt: 30 };
-    expect(readResult({ race: 1, tick: 40, players: [player, player] }, 2)?.players).toEqual([player, player]);
-    expect(readResult({ race: 1, tick: 40, players: [player] }, 2)).toBeNull();
-    expect(readResult({ race: 1, tick: 40, players: [player, { ...player, x: null }] }, 2)).toBeNull();
-    expect(readResult({ race: 1, tick: 40, players: [player, { ...player, finishedAt: -1 }] }, 2)).toBeNull();
+    expect(readResult({ seed: 1, tick: 40, players: [player, player] }, 2)?.players).toEqual([player, player]);
+    expect(readResult({ seed: 1, tick: 40, players: [player] }, 2)).toBeNull();
+    expect(readResult({ seed: 1, tick: 40, players: [player, { ...player, x: null }] }, 2)).toBeNull();
+    expect(readResult({ seed: 1, tick: 40, players: [player, { ...player, finishedAt: -1 }] }, 2)).toBeNull();
   });
 });

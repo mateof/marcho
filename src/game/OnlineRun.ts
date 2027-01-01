@@ -81,6 +81,10 @@ export class OnlineRun {
       return events;
     }
     if (hasNews || !this.forecast) this.correct(() => this.rewind(course, events));
+    if (!this.link.room.racing) {
+      this.link.noteStatus('stopped');
+      return events;
+    }
     if (this.link.isQuiet) {
       this.link.noteStatus('reconnecting');
       return events;
@@ -108,7 +112,7 @@ export class OnlineRun {
       course.step();
       this.acknowledge(timeline, tick);
       if (course.count > this.told) this.tellConfirmed(course, timeline, events);
-      if (course.count % CHECK_EVERY === 0) this.check(course, timeline);
+      if (course.count % CHECK_EVERY === 0) this.check(course);
     }
     if (hasNews) {
       this.heard.forget(course.count);
@@ -141,10 +145,10 @@ export class OnlineRun {
     this.told = course.count;
   }
 
-  private check(course: Course, { id }: Timeline): void {
+  private check(course: Course): void {
     const hash = fingerprint(course.state);
     this.hashes.set(course.count, hash);
-    if (this.link.isHost && !this.hasReplayed) this.link.sendCheck({ race: id, tick: course.count, hash });
+    if (this.link.isHost && !this.hasReplayed) this.link.sendCheck({ seed: this.setup.seed, tick: course.count, hash });
   }
 
   private settle(course: Course, timeline: Timeline, events: SimEvent[], seconds: number): boolean {
@@ -169,7 +173,7 @@ export class OnlineRun {
     this.correct(() => {
       this.isOver = true;
     });
-    if (this.link.isHost) this.link.sendResult(resultOf(timeline.id, course.state));
+    if (this.link.isHost) this.link.sendResult(resultOf(this.setup.seed, course.state));
     this.link.noteStatus('over');
     events.push({ type: 'over' });
     return true;
@@ -178,7 +182,7 @@ export class OnlineRun {
   private amendResult(events: SimEvent[]): SimEvent[] {
     const { result, isHost, hasDiverged } = this.link;
     const { course } = this;
-    if (!result || !course || isHost || hasDiverged || isSameResult(result, resultOf(result.race, course.state))) return events;
+    if (!result || !course || isHost || hasDiverged || isSameResult(result, resultOf(result.seed, course.state))) return events;
     takeResult(this.level, course.state, result);
     this.link.noteDiverged();
     events.push({ type: 'over' });

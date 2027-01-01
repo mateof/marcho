@@ -10,16 +10,14 @@ const NOTHING: readonly Change[] = [];
 export class Timeline {
   length = 0;
   malformed = 0;
-  readonly id: number;
   readonly tickMs: number;
   private readonly changes = new Map<number, Change[]>();
   private readonly seatOf: ReadonlyMap<number, number>;
 
   constructor(
     readonly race: OnlineRace,
-    { race: id, tickMs, seats }: StartNotice,
+    { tickMs, seats }: StartNotice,
   ) {
-    this.id = id;
     this.tickMs = tickMs;
     this.seatOf = new Map(race.seats.flatMap(({ room }, seat) => (room === null ? [] : [[room, seat] as const])));
     for (const [room, seat] of this.seatOf) if (!seats.includes(room)) this.note(0, { seat, isOnline: false });

@@ -9,8 +9,9 @@ export interface Person {
 export type RoomInput = readonly [seat: number, tick: number, data: string];
 export type RoomNet = readonly [seat: number, tick: number, state: 'on' | 'off'];
 
+export type LinkState = 'open' | 'weak' | 'lost';
+
 export interface StartNotice {
-  race: number;
   setup: unknown;
   tickMs: number;
   seats: readonly number[];
@@ -34,16 +35,18 @@ export interface RoomNotices {
   start: StartNotice;
   ticks: TicksNotice;
   message: MessageNotice;
-  link: { online: boolean };
+  link: { state: LinkState; rtt: number | null };
   closed: { reason: string };
 }
 
 export interface Room {
   readonly me: string;
   readonly host: string;
+  readonly seats: number;
+  readonly racing: boolean;
   readonly people: readonly Person[];
   readonly shared: unknown;
-  invite(): Promise<{ url: string; qr: string }>;
+  invite(options?: { renew?: boolean }): Promise<{ url: string; qr: string }>;
   kick(id: string): void;
   close(): void;
   setMine(data: unknown): void;

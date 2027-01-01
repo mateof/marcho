@@ -153,6 +153,21 @@ describe('a race online', () => {
     expect(others[1].link.hasDiverged).toBe(false);
   });
 
+  it('sends the fingerprint of the race every ten seconds, and everybody else compares it', () => {
+    const [host, other] = table.clients;
+    const check = vi.spyOn(host.link, 'sendCheck');
+    table.pass(25);
+    expect(check.mock.calls.map(([{ seed, tick }]) => [seed, tick])).toEqual([[race.seed, 600], [race.seed, 1200]]);
+    expect(other.link.checks.size).toBe(0);
+  });
+
+  it('tells when the race is stopped before its end', () => {
+    table.passUntil(() => isRacing(table));
+    table.clients[0].room.end();
+    table.pass(1);
+    expect(table.clients.map(({ link }) => link.status)).toEqual(['stopped', 'stopped', 'stopped']);
+  });
+
   it('catches up with the record after loading the page again, in silence', () => {
     table.passUntil(() => isRacing(table));
     table.pass(5);
@@ -173,7 +188,7 @@ describe('a race online', () => {
   it('is not upset by ten thousand broken inputs and messages', () => {
     const [, rogue] = table.clients;
     const chance = { seed: 8 };
-    const junk = [null, 7, '', 'x'.repeat(100), '7f7f9', '\u0000', [], {}, { check: 4 }, { check: { race: 1, tick: 600, hash: '00000000' } }, { result: { race: 1, tick: 5, players: [] } }, { say: { nested: [1] } }];
+    const junk = [null, 7, '', 'x'.repeat(100), '7f7f9', '\u0000', [], {}, { check: 4 }, { check: { seed: 3, tick: 600, hash: '00000000' } }, { result: { seed: 3, tick: 5, players: [] } }, { say: { nested: [1] } }];
     const pick = (): unknown => junk[Math.floor(nextRandom(chance) * junk.length)];
     table.passUntil(() => isRacing(table));
     for (let batch = 0; batch < 100; batch++) {

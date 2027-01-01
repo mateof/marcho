@@ -12,7 +12,7 @@ const east: PlayerInput = { ...IDLE_INPUT, x: 127 };
 const jump: PlayerInput = { ...IDLE_INPUT, jump: true };
 const race = raceOf({ map: 'porto', difficulty: 'easy', seed: 1 }, 2, 1);
 const ticks = (from: number, count: number, rest: Partial<TicksNotice> = {}): TicksNotice => ({ from, count, in: [], net: [], slack: null, ...rest });
-const newTimeline = (seats = [0, 1]): Timeline => new Timeline(race, { race: 1, setup: race, tickMs: 1000 / 60, seats });
+const newTimeline = (seats = [0, 1]): Timeline => new Timeline(race, { setup: race, tickMs: 1000 / 60, seats });
 
 describe('the record of a race', () => {
   it('grows in order and takes each step once, although some come twice', () => {

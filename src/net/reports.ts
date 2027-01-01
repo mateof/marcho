@@ -3,7 +3,7 @@ import type { Level, MatchState } from '../sim/types';
 export const CHECK_EVERY = 600;
 
 export interface Check {
-  race: number;
+  seed: number;
   tick: number;
   hash: string;
 }
@@ -16,7 +16,7 @@ export interface PlayerResult {
 }
 
 export interface RaceResult {
-  race: number;
+  seed: number;
   tick: number;
   players: readonly PlayerResult[];
 }
@@ -27,8 +27,8 @@ const isWhole = (value: unknown): value is number => Number.isSafeInteger(value)
 const isPlace = (value: unknown): value is number => typeof value === 'number' && Math.abs(value) < FARTHEST;
 
 export function readCheck(value: unknown): Check | null {
-  const { race, tick, hash } = (value ?? {}) as Partial<Check>;
-  return isWhole(race) && isWhole(tick) && tick % CHECK_EVERY === 0 && typeof hash === 'string' && /^[0-9a-f]{8}$/.test(hash) ? { race, tick, hash } : null;
+  const { seed, tick, hash } = (value ?? {}) as Partial<Check>;
+  return isWhole(seed) && isWhole(tick) && tick % CHECK_EVERY === 0 && typeof hash === 'string' && /^[0-9a-f]{8}$/.test(hash) ? { seed, tick, hash } : null;
 }
 
 function readPlayer(value: unknown): PlayerResult | null {
@@ -38,14 +38,14 @@ function readPlayer(value: unknown): PlayerResult | null {
 }
 
 export function readResult(value: unknown, seats: number): RaceResult | null {
-  const { race, tick, players } = (value ?? {}) as Partial<RaceResult>;
-  if (!isWhole(race) || !Number.isSafeInteger(tick) || !Array.isArray(players) || players.length !== seats) return null;
+  const { seed, tick, players } = (value ?? {}) as Partial<RaceResult>;
+  if (!isWhole(seed) || !Number.isSafeInteger(tick) || !Array.isArray(players) || players.length !== seats) return null;
   const read = players.map(readPlayer).filter((player) => player !== null);
-  return read.length === seats ? { race, tick: tick as number, players: read } : null;
+  return read.length === seats ? { seed, tick: tick as number, players: read } : null;
 }
 
-export function resultOf(race: number, { tick, players }: MatchState): RaceResult {
-  return { race, tick, players: players.map(({ x, z, exit, finishedAt }) => ({ x, z, exit, finishedAt })) };
+export function resultOf(seed: number, { tick, players }: MatchState): RaceResult {
+  return { seed, tick, players: players.map(({ x, z, exit, finishedAt }) => ({ x, z, exit, finishedAt })) };
 }
 
 export function isSameResult(one: RaceResult, other: RaceResult): boolean {

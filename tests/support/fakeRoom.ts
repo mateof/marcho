@@ -68,6 +68,8 @@ export class FakeClock {
 
 export class FakeRoom implements Room {
   host: string;
+  readonly seats = 4;
+  racing = false;
   people: readonly Person[] = [];
   shared: unknown = null;
   isConnected = true;
@@ -153,7 +155,7 @@ export class FakeRoom implements Room {
     this.line += 1;
     if (isNoticed) this.server.drop(this);
     this.server.clock.at(this.server.clock.now + SILENT_MS, () => {
-      if (!this.isConnected) this.emit('link', { online: false });
+      if (!this.isConnected) this.emit('link', { state: 'lost', rtt: null });
     });
   }
 
@@ -203,7 +205,6 @@ export class FakeServer {
   shared: unknown = null;
   race: Race | null = null;
   readonly rooms: FakeRoom[] = [];
-  private races = 0;
   private isClosed = false;
 
   constructor(
@@ -234,7 +235,7 @@ export class FakeServer {
   enter(room: FakeRoom): void {
     this.closeTicks();
     this.hear(room);
-    room.down(() => room.emit('link', { online: true }));
+    room.down(() => room.emit('link', { state: 'open', rtt: null }));
     this.tell();
     room.next = room.received;
     if (this.race) this.deliver(room, this.race);
@@ -261,7 +262,8 @@ export class FakeServer {
     if (room.me !== this.host) return;
     const { now } = this.clock;
     const present = this.rooms.filter(({ isGone }) => !isGone);
-    this.race = { race: ++this.races, setup, tickMs, seats: present.map(({ seat }) => seat), startedAt: now, closed: 0, waiting: [], inputs: [], nets: present.filter(({ isOnline }) => !isOnline).map(({ seat }) => [seat, 0, 'off'] as const), last: new Map() };
+    this.race = { setup, tickMs, seats: present.map(({ seat }) => seat), startedAt: now, closed: 0, waiting: [], inputs: [], nets: present.filter(({ isOnline }) => !isOnline).map(({ seat }) => [seat, 0, 'off'] as const), last: new Map() };
+    this.tell();
     for (const each of present) {
       each.next = each.received = 0;
       each.heardAt = now;
@@ -280,6 +282,7 @@ export class FakeServer {
     if (room.me !== this.host) return;
     for (const each of this.rooms) if (this.race) this.deliver(each, this.race);
     this.race = null;
+    this.tell();
   }
 
   pass(room: FakeRoom, d: unknown, to?: string): void {
@@ -319,9 +322,10 @@ export class FakeServer {
   tell(): void {
     const people = this.rooms.filter(({ isGone }) => !isGone).map(({ me, seat, isOnline, mine }): Person => ({ id: me, seat, role: seat === 0 ? 'owner' : 'guest', online: isOnline, mine }));
     const { host, shared } = this;
+    const racing = this.race !== null;
     for (const room of this.rooms) {
       room.down(() => {
-        Object.assign(room, { host, people, shared });
+        Object.assign(room, { host, people, shared, racing });
         room.emit('room', undefined);
       });
     }
@@ -361,8 +365,8 @@ export class FakeServer {
     }
   }
 
-  private sendStart(room: FakeRoom, { race, setup, tickMs, seats }: Race): void {
-    room.down(() => room.emit('start', { race, setup, tickMs, seats }));
+  private sendStart(room: FakeRoom, { setup, tickMs, seats }: Race): void {
+    room.down(() => room.emit('start', { setup, tickMs, seats }));
   }
 
   private setOnline(room: FakeRoom, online: boolean): void {
