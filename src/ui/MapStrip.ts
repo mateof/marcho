@@ -20,12 +20,13 @@ export class MapStrip {
   constructor(
     private readonly maps: readonly MapChoice[],
     onChange: (map: MapChoice) => void,
+    name = 'map',
   ) {
     this.flags = new Map(maps.map((id) => [id, element('i', { class: 'map-flag', hidden: true }, icon(ICONS.flag))]));
     const pictures = Object.fromEntries(
       [...this.flags].map(([id, flag]) => [id, element('span', { class: 'map-picture' }, miniatureOf(id), element('i', { class: 'map-check' }, icon(ICONS.check)), flag)]),
     ) as Record<MapChoice, HTMLElement>;
-    this.choice = createChoice('map', maps, 'maps', onChange, pictures);
+    this.choice = createChoice(name, maps, 'maps', onChange, pictures);
     this.row = createScrollRow('map-row', this.choice.row, Infinity);
     this.choice.root.append(this.row.root);
     this.root = element('div', { class: 'map-strip' }, this.choice.root, this.count);

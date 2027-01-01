@@ -25,6 +25,7 @@ export interface Outcome {
   own: number;
   isRecord: boolean;
   isKnownMaze: boolean;
+  isOnline: boolean;
 }
 
 const DRAWING_SECONDS = 4;
@@ -103,7 +104,6 @@ export class ResultsScreen {
     this.rematch.say(messages.rematch);
     this.same.say(messages.sameMaze);
     this.change.say(messages.change);
-    this.menu.say(messages.menu);
     this.refresh();
   }
 
@@ -122,7 +122,11 @@ export class ResultsScreen {
   private refresh(): void {
     if (!this.outcome) return;
     const messages = MESSAGES[this.language];
-    const { standings, level, state, names, own, isRecord, isKnownMaze } = this.outcome;
+    const { standings, level, state, names, own, isRecord, isKnownMaze, isOnline } = this.outcome;
+    this.root.classList.toggle('online', isOnline);
+    this.same.root.hidden = isOnline;
+    this.change.root.hidden = isOnline;
+    this.menu.say(isOnline ? messages.leaveRoom : messages.menu);
     const mine = standings.find(({ player }) => player === own);
     const isOut = mine?.finishedAt !== null && mine !== undefined;
     const isFirst = isOut && mine.place === 1;
