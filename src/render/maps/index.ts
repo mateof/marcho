@@ -59,6 +59,14 @@ export interface SeaLook {
   crest: number;
 }
 
+export interface LandLook {
+  fields: readonly number[];
+  hill: number;
+  oak: number;
+  trunk: number;
+  mist: number;
+}
+
 export interface PlazaLook {
   kind: DecalKind;
   side: number;
@@ -74,22 +82,28 @@ interface ShownLook {
   postcard: string;
   miniature: string;
   light: LightLook;
-  sea: SeaLook;
   rain?: number;
   plaza: PlazaLook;
   farewell(shape: ShapeBuilder, spot: Spot, isEastWest: boolean, zone: number): void;
+}
+
+interface Seaside {
+  sea: SeaLook;
+  land?: undefined;
   buildBoat(shape: ShapeBuilder, x: number, z: number, index: number, side: number): void;
 }
 
-export interface WalledLook extends ShownLook {
-  town: null;
-  zones: WalledZones;
+interface Inland {
+  land: LandLook;
+  sea?: undefined;
+  buildBoat?: undefined;
 }
 
-export interface TownMapLook extends ShownLook {
-  town: TownLook;
-  zones: ZoneLooks;
-}
+type Surroundings = Seaside | Inland;
+
+export type WalledLook = ShownLook & Surroundings & { town: null; zones: WalledZones };
+
+export type TownMapLook = ShownLook & Surroundings & { town: TownLook; zones: ZoneLooks };
 
 export type MapLook = WalledLook | TownMapLook;
 

@@ -1,11 +1,10 @@
-import { rowingBoat } from '../../kit/landmarks/shore';
-import { SEA_LEVEL } from '../../maze/coast';
+import { MATERIALS } from '../../kit/materials';
 import type { TownMapLook } from '../index';
 import { styles } from './houses';
 import { farewell } from './landmarks/farewell';
 import { miniature } from './miniature';
 import postcard from './postcard.webp';
-import { RAINCOATS, TONES } from './tones';
+import { TONES } from './tones';
 import { zones } from './zones';
 
 const COATS = [
@@ -19,7 +18,7 @@ export const santiago: TownMapLook = {
   postcard,
   miniature,
   light: { sky: 0xd6d4f6, ground: 0x7068a8, skyStrength: 1.9, sun: 0xffc59a, sunStrength: 2.4 },
-  sea: { deep: 0x4a5a8c, shallow: 0x7f95bd, crest: 0xe8ecff },
+  land: { fields: [0x8fa865, 0xa3b76c, 0x7d9a5b, 0xb5b676, 0x88a567], hill: 0x7c9f5f, oak: 0x5b8650, trunk: MATERIALS.darkWood, mist: 0xc6e0ee },
   rain: 260,
   plaza: { kind: 'rose', side: 5.4, color: TONES.gold },
   guises: {
@@ -31,5 +30,4 @@ export const santiago: TownMapLook = {
   town: { coats: COATS, roofs: zones.map(({ tones }) => tones.wall), styles },
   zones,
   farewell,
-  buildBoat: (shape, x, z, index, side) => void shape.placed([x, SEA_LEVEL - 0.08, z], index * 1.9 + side, (boat) => rowingBoat(boat, RAINCOATS[(index + side) % RAINCOATS.length])),
 };

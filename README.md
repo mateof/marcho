@@ -61,7 +61,7 @@ npm run balance
 | `src/render` | The world in 3D. It reads the race and never writes to it |
 | `src/render/maze` | Walls or houses, floors, coast, landmarks and exits, by zone, for any map |
 | `src/render/kit` | The pieces that the maps share: materials, houses, floors, shores and landmarks |
-| `src/render/maps` | The look of each map: its four zones, light, sea, square, farewell, postcard and miniature, its houses if it is a town and who takes the place of whom |
+| `src/render/maps` | The look of each map: its four zones, light, sea or land around it, square, farewell, postcard and miniature, its houses if it is a town and who takes the place of whom |
 | `src/render/hazards` | Models of the hazards by `kind`, in `../roles.ts`; if a kind has no model, the one of its mechanic, and if the map has a `guise` for it, that one |
 | `src/game` | `createGameView(canvas)`: the contract with the screens, the steps of the race and the menu scenes |
 | `src/shell` | The way through the screens, the match to prepare and what is said about it |
@@ -158,6 +158,8 @@ Call `stepMatch` 60 times per second (`TICK_RATE`). The drawing reads `level` an
 **Blocks.** The rules of each map include the `MazeRules` of `src/sim/maze/rules.ts`: the length of the long route, the share of dead ends that become loops and how many cells of each remaining dead end are filled. Porto Marchar uses `THIN_WALLS`, which fills nothing. `BLOCKS` fills up to 4 cells, about an eighth of the maze, and `DENSE_BLOCKS` up to 6, about a fifth. `isSolid(level, cell)` tells a filled cell, whose four sides are shut, so a building can take the whole of it and join the solid cells beside it. Nobody and nothing is ever in one, and every other cell can be reached from the centre.
 
 **Rain.** A look may ask for `rain`, the number of drops. `src/render/effects/Rain.ts` draws them in one piece around the camera, under 15 % opacity so that they never hide a danger. It does not rain from above, when the whole maze is in sight, or for whoever asks for less motion. Only Santiago has it.
+
+**What is around the maze.** A look has either `sea`, with its boats, or `land`, for a place away from the coast: `src/render/maze/Land.ts` lays fields up to the horizon, with oak groves and low round hills that fade into the mist, in one draw call and always from the seed. Its shores use the `field` profile, which stays level. Only Santiago has `land`.
 
 **Relief.** The rules of a map may ask for `relief` (`GENTLE_RELIEF`, `HILLY_RELIEF` or `STEEP_RELIEF`) and `streams` (`BROOK`), and raise their hills from one zone with `zone`. Redes, A Coruña, Corme and Santiago use `GENTLE_RELIEF`, the last three from A Torre, O Cabo and A Alameda; Castros uses `HILLY_RELIEF` from A Croa, and Vigo `STEEP_RELIEF` from O Monte. Porto Marchar has neither relief nor streams, so its `heights` are all 0 and its lists are empty.
 

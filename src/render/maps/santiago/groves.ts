@@ -45,4 +45,11 @@ const camellias = (size: Size): PaintedShape => {
   return shape;
 };
 
+export const groveAfar = ({ width, depth }: Size): PaintedShape => {
+  const shape = new PaintedShape();
+  crate(shape.roof, [width, 1.1, depth], 0xa9bd9c, [0, 0.55, 0]);
+  for (const [z, tall, tint] of [[-0.24, 2.15, 0xffffff], [0.25, 1.85, 0xdcead2]] as const) shape.roof.ball(1, tint, { at: [0, tall, z * depth], turn: [0, z * 3, 0], scale: [width * 0.56, 1.25, depth * 0.3] }, 5, 2);
+  return shape;
+};
+
 export const groves = [oaks, camellias];

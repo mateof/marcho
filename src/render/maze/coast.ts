@@ -5,6 +5,7 @@ import { scatter } from './wallLayout';
 import { zoneAt } from './zones';
 
 export const SEA_LEVEL = -0.75;
+export const LAND_LEVEL = -0.2;
 export const SHORE = 11;
 const CORNER = 7;
 const STEPS = 184;

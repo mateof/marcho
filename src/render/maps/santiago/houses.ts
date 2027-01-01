@@ -6,7 +6,7 @@ import { MATERIALS } from '../../kit/materials';
 import { crate, strip } from '../../kit/solids';
 import { distantHedge, hedge } from '../../kit/walls';
 import type { HouseModel, HouseStyle } from '../../maze/TownView';
-import { groves } from './groves';
+import { groveAfar, groves } from './groves';
 import { HARVEST, TONES } from './tones';
 
 type Size = HouseModel['size'];
@@ -149,6 +149,6 @@ const block = (size: Size, first: (size: Size) => PaintedShape, other: (size: Si
 const porches: HouseStyle = { ...distance, ...rows(TONES.granite, porchRow), deep: block(SIZES.deep, porchBlock(3, false), porchBlock(3, true)), manor: block(SIZES.manor, porchBlock(5, true), porchBlock(4, false)) };
 const square: HouseStyle = { ...distance, ...rows(TONES.sandstone, barredRow), deep: houseModel(SIZES.deep, baroque(1), BLOCK), manor: block(SIZES.manor, baroque(3), backstage) };
 const market = solid({ run: stall, farRun: distantStall, blocks: [marketHall(3), marketHall(2)], farBlock: blockAfar });
-const park = solid({ run: (size, along) => hedge(size, along), farRun: distantHedge, blocks: groves, farBlock: distantHedge });
+const park = solid({ run: (size, along) => hedge(size, along), farRun: distantHedge, blocks: groves, farBlock: groveAfar });
 
 export const styles = [porches, square, market, park] as const;
