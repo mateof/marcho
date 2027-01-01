@@ -24,6 +24,7 @@ export interface HouseModel {
   lid: number;
   shrinks: boolean;
   build(): BufferGeometry;
+  others?: readonly HouseModel[];
 }
 
 export type HouseStyle = Record<HouseShape | PlainShape, HouseModel>;
@@ -39,7 +40,13 @@ export const plainOf = (shape: HouseShape): PlainShape => {
   return shape === 'side' || shape === 'yard' ? 'plainSide' : 'plain';
 };
 
-const modelOf = (styles: TownLook['styles'], { zone, shape }: Building): HouseModel => styles[zone][shape];
+export const variantsOf = (model: HouseModel): readonly HouseModel[] => [model, ...(model.others ?? [])];
+
+function modelOf(styles: TownLook['styles'], { zone, shape, pick }: Building): HouseModel {
+  const variants = variantsOf(styles[zone][shape]);
+  return variants[Math.floor(pick * variants.length)];
+}
+
 const plainModelOf = (styles: TownLook['styles'], { zone, shape }: Building): HouseModel => styles[zone][plainOf(shape)];
 
 const shrunkTo = ({ lid, back }: HouseModel): number => lid / back;
@@ -177,7 +184,7 @@ export class TownView {
     this.shadows = this.owned.keep(new TownShadows(buildings, styles, this.footings));
     this.group.add(this.shadows.mesh);
     for (const shape of [...HOUSE_SHAPES, ...PLAIN_SHAPES]) {
-      for (const model of new Set(styles.map((style) => style[shape]))) {
+      for (const model of new Set(styles.flatMap((style) => variantsOf(style[shape])))) {
         const room = buildings.filter((building) => modelOf(styles, building) === model || plainModelOf(styles, building) === model).length;
         if (room > 0 && !this.piles.has(model)) this.piles.set(model, this.owned.keep(new HousePile(model, material, room)));
       }

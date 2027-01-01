@@ -11,7 +11,7 @@ import { ShapeBuilder } from '../../src/render/core/ShapeBuilder';
 import { lookOf } from '../../src/render/maps';
 import { groundOf } from '../../src/render/maze/ground';
 import { buildLandmarks } from '../../src/render/maze/landmarks';
-import { PLAIN_SHAPES } from '../../src/render/maze/TownView';
+import { PLAIN_SHAPES, variantsOf } from '../../src/render/maze/TownView';
 import { KIND_LOOKS } from '../../src/render/roles';
 import { WorldView } from '../../src/render/WorldView';
 import { PLAYABLE_MAPS, UPCOMING_MAPS } from '../../src/sim/maps';
@@ -82,7 +82,10 @@ it.each(DRAWN_MAPS)('keeps the houses of %s light, and lighter still from afar',
   for (const style of new Set(lookOf(map).town?.styles)) {
     for (const [shape, model] of Object.entries(style)) {
       const isPlain = PLAIN_SHAPES.some((plain) => plain === shape);
-      expect(trianglesOf(model.build()), shape).toBeLessThanOrEqual(isPlain ? PLAIN_HOUSE_BUDGET : HOUSE_BUDGET);
+      for (const { build, back, lid } of variantsOf(model)) {
+        expect(trianglesOf(build()), shape).toBeLessThanOrEqual(isPlain ? PLAIN_HOUSE_BUDGET : HOUSE_BUDGET);
+        expect([back, lid], shape).toEqual([model.back, model.lid]);
+      }
     }
   }
 });

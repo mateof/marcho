@@ -17,7 +17,7 @@ const SHINE = 0.45;
 export function glassFront(shape: ShapeBuilder, x: number, { width, floors, panes, coat }: GlassFront): void {
   const height = ARCADE + floors * FLOOR;
   const front = DEPTH / 2;
-  const zinc = 0x4a5870;
+  const zinc = 0x607188;
   shape.box([width, height, DEPTH], coat, { at: [x, height / 2, 0], glow: 0.14 }, 0.04);
   shape.box([width + 0.06, 0.26, DEPTH + 0.1], MATERIALS.stoneOfLandmarks, { at: [x, 0.13, 0] }, 0.03);
   const doors = Math.max(2, Math.round(width / 1.1));

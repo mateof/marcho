@@ -175,13 +175,13 @@ const gl: Record<NeighbourId, NeighbourText> = {
   vento: {
     name: 'O vento do Orzán',
     line: 'Peitéate de balde, e sempre para o outro lado.',
-    how: 'Se os papeis se levantan, vén o refacho. Agárrate a un farolillo, que están fóra do seu tramo, e pasa xusto detrás del: non se pode saltar.',
-    hint: 'Agárrate ao farolillo!',
-    hit: 'Levoute o vento, e mais o paraugas!',
+    how: 'Se os papeis se levantan, vén o refacho. Agarda onda os faroliños, que quedan fóra do tramo marcado, e pasa xusto detrás del: non se pode saltar.',
+    hint: 'Sae do tramo, que te despeitea!',
+    hit: 'Levoute o vento, con paraugas e todo!',
   },
   farol: {
-    name: 'O farol cotián',
-    line: 'Di que alumea a rúa. O que fai é cotillear.',
+    name: 'O farol lareteiro',
+    line: 'Di que alumea a rúa. O que fai é laretar.',
     how: 'Móvete mentres dorme e queda quieto cando acende a luz. No aire tamén te ve.',
     hint: 'Se acende, quieto!',
     hit: 'Xa te viu o farol! Mañá sábeo toda a rúa!',
@@ -353,8 +353,8 @@ const es: Record<NeighbourId, NeighbourText> = {
   vento: {
     name: 'El viento del Orzán',
     line: 'Te peina gratis, y siempre para el otro lado.',
-    how: 'Si los papeles se levantan, viene la racha. Agárrate a un farolillo, que están fuera de su tramo, y pasa justo detrás de ella: no se puede saltar.',
-    hint: '¡Agárrate al farolillo!',
+    how: 'Si los papeles se levantan, viene la racha. Espera junto a los farolillos, que quedan fuera del tramo marcado, y pasa justo detrás de ella: no se puede saltar.',
+    hint: '¡Sal del tramo, que te despeina!',
     hit: '¡Te llevó el viento, con paraguas y todo!',
   },
   farol: {
@@ -531,8 +531,8 @@ const en: Record<NeighbourId, NeighbourText> = {
   vento: {
     name: 'The Orzán wind',
     line: 'Does your hair for free, always the other way.',
-    how: 'When the papers lift, the gust is coming. Hold on to a little lamp, outside its stretch, and go right behind it: it cannot be jumped.',
-    hint: 'Hold on to a little lamp!',
+    how: 'When the papers lift, the gust is coming. Wait by the little lamps, just off the marked stretch, and go right behind it: it cannot be jumped.',
+    hint: 'Off the stretch, mind your hair!',
     hit: 'Gone with the wind, umbrella and all!',
   },
   farol: {

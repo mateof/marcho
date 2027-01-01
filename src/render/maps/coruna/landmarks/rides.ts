@@ -21,17 +21,20 @@ export function ferry(shape: ShapeBuilder): void {
 
 export function balloon(shape: ShapeBuilder): void {
   const stripes = [0xe0463f, MATERIALS.lime, 0x3f7fd0, MATERIALS.lime] as const;
-  const [middle, radius] = [4.9, 1.75];
+  const [middle, radius, drift] = [4.5, 1.7, -1.4];
+  const basket = 1.4;
   const parts = 8;
-  for (let part = 0; part < parts; part++) {
-    const turn = (part / parts) * Math.PI * 2;
-    shape.ball(radius, stripes[part % 4], { at: [Math.cos(turn) * 0.34, middle, Math.sin(turn) * 0.34], turn: [0, -turn, 0], scale: [0.86, 1.08, 0.5] }, 8, 7);
+  const lean = Math.atan2(basket - drift, middle - 1);
+  for (let index = 0; index < parts; index++) {
+    const turn = (index / parts) * Math.PI * 2;
+    shape.ball(radius, stripes[index % 4], { at: [drift + Math.cos(turn) * 0.34, middle, Math.sin(turn) * 0.34], turn: [0, -turn, 0], scale: [0.86, 1.08, 0.5] }, 8, 7);
   }
-  shape.cone(0.95, 1.15, 8, 0xf0b53a, { at: [0, middle - 1.95, 0], turn: [Math.PI, 0, 0] });
-  for (const x of [-0.42, 0.42]) for (const z of [-0.42, 0.42]) shape.rod([x, 0.95, z], [x * 1.3, middle - 1.75, z * 1.3], 0.03, 3, MATERIALS.cord);
-  shape.box([1.1, 0.8, 1.1], MATERIALS.plank, { at: [0, 0.6, 0] }, 0.08);
-  shape.box([1.24, 0.14, 1.24], MATERIALS.darkWood, { at: [0, 1, 0] }, 0.03);
-  for (const x of [-0.45, 0, 0.45]) shape.ball(0.16, 0xd9b98a, { at: [x, 0.66, 0.6] }, 5, 3);
+  const [throatX, throatY] = [drift + Math.sin(lean) * 1.9, middle - Math.cos(lean) * 1.9];
+  shape.cone(0.95, 1.15, 8, 0xf0b53a, { at: [throatX, throatY, 0], turn: [0, 0, Math.PI + lean] });
+  for (const x of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) shape.rod([basket + x, 1.1, z], [throatX + x * 0.9, throatY + 0.2, z * 1.2], 0.04, 3, MATERIALS.cord);
+  shape.box([1.4, 0.9, 1.3], MATERIALS.plank, { at: [basket, 0.65, 0] }, 0.08);
+  shape.box([1.56, 0.16, 1.46], MATERIALS.darkWood, { at: [basket, 1.12, 0] }, 0.03);
+  for (const x of [-0.55, 0, 0.55]) shape.ball(0.18, 0xd9b98a, { at: [basket + x, 0.7, 0.7] }, 5, 3);
 }
 
 export function tram(shape: ShapeBuilder): void {

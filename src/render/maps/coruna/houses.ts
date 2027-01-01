@@ -3,14 +3,20 @@ import type { ShapeBuilder } from '../../core/ShapeBuilder';
 import { balcony, flowers, gallery, type Hole, opening, sideOpening } from '../../kit/facade';
 import { BLOCK, blockHouse, cornerHouse, houseModel, plainBlock, plainRow, plainSide, rowHouse, sideHouse, SIZES } from '../../kit/houses';
 import { MATERIALS } from '../../kit/materials';
+import { crate } from '../../kit/solids';
 import { distantBank, distantDryWall, distantParapet, dryWall, grassyBank, parapet } from '../../kit/walls';
 import type { HouseModel, HouseStyle } from '../../maze/TownView';
-import { distantTerrace, terrace } from './terrace';
+import { distantTerrace, terraces } from './terrace';
 
 type Size = HouseModel['size'];
 
-const SHINE = 0.42;
+const SHINE = 0.55;
+type Pane = readonly (readonly [inset: number, color: number, lift: number, glow: number])[];
+
+const FRAMED: Pane = [[0, MATERIALS.lime, 0.02, SHINE], [0.15, MATERIALS.glass, 0.035, SHINE]];
+const BARE: Pane = [[0, MATERIALS.glass, 0.02, 0.1]];
 const TALL_SLOPE = { front: 2.9, crest: 0.8 };
+const TALL_BACK = BLOCK.back;
 const STONE_SLOPE = { front: 2.75, crest: 0.7 };
 const PALE_STONE = 0xe9e0cf;
 
@@ -19,16 +25,31 @@ interface Pitch {
   ridge: readonly [number, number];
 }
 
-function skylights(shape: ShapeBuilder, width: number, count: number, { eaves, ridge }: Pitch): void {
-  const [run, rise] = [eaves[0] - ridge[0], ridge[1] - eaves[1]];
-  const long = Math.hypot(run, rise) * 0.62;
-  const turn = [-Math.atan2(run, rise), 0, 0] as const;
-  const wide = (width / count) * 0.62;
+function skylights(shape: ShapeBuilder, width: number, count: number, { eaves, ridge }: Pitch, pane = FRAMED): void {
+  const [out, rise] = [eaves[0] - ridge[0], ridge[1] - eaves[1]];
+  const [run, facing] = [Math.abs(out), Math.sign(out)];
+  const long = Math.hypot(run, rise);
+  const turn = [-Math.atan2(run, rise * facing), 0, 0] as const;
+  const wide = (width / count) * 0.76;
   for (let index = 0; index < count; index++) {
-    const x = ((index + 0.5) / count - 0.5) * width * 0.92;
-    for (const [inset, color, lift] of [[0, MATERIALS.lime, 0.02], [0.1, MATERIALS.glass, 0.035]]) {
-      const [y, z] = [(eaves[1] + ridge[1]) / 2 + (lift * run) / Math.hypot(run, rise), (eaves[0] + ridge[0]) / 2 + (lift * rise) / Math.hypot(run, rise)];
-      shape.panel(wide - inset, long - inset, color, { at: [x, y, z], turn, glow: SHINE });
+    const x = ((index + 0.5) / count - 0.5) * width * 0.94;
+    for (const [inset, color, lift, glow] of pane) {
+      const [y, z] = [(eaves[1] + ridge[1]) / 2 + (lift * run) / long, (eaves[0] + ridge[0]) / 2 + (lift * rise * facing) / long];
+      shape.panel(wide - inset, long * 0.74 - inset, color, { at: [x, y, z], turn, glow });
+    }
+  }
+}
+
+function sideSkylights({ fixed }: PaintedShape, { width, height }: Size, count: number, length: number, pane = FRAMED): void {
+  const [run, eaves] = [width / 2 + 0.17, height * 0.74 + 0.03];
+  const rise = height - eaves;
+  const long = Math.hypot(run, rise);
+  for (const facing of [-1, 1]) {
+    for (let index = 0; index < count; index++) {
+      for (const [inset, color, lift, glow] of pane) {
+        const at = [facing * (run / 2 + (lift * rise) / long), (eaves + height) / 2 + (lift * run) / long, (index + 0.5 - count / 2) * (length + 0.14)] as const;
+        fixed.panel(long * 0.74 - inset, length - inset, color, { at, turn: [-Math.PI / 2, facing * Math.atan2(rise, run), 0], glow });
+      }
     }
   }
 }
@@ -43,14 +64,14 @@ const side = (size: Size): PaintedShape =>
 
 const glazedSide = (size: Size): PaintedShape => {
   const shape = side(size);
-  const [reach, eaves] = [size.width / 2 + 0.17, size.height * 0.74 + 0.03];
-  const [run, rise] = [reach, size.height - eaves];
-  const long = Math.hypot(run, rise);
-  for (const z of [-0.36, 0.36]) {
-    for (const [inset, color, lift] of [[0, MATERIALS.lime, 0.02], [0.1, MATERIALS.glass, 0.035]]) {
-      shape.fixed.panel(long * 0.62 - inset, 0.46 - inset, color, { at: [reach / 2 + (lift * rise) / long, (eaves + size.height) / 2 + (lift * run) / long, z], turn: [-Math.PI / 2, Math.atan2(rise, run), 0], glow: SHINE });
-    }
-  }
+  sideSkylights(shape, size, 2, 0.56);
+  crate(shape.fixed, [0.16, 0.06, size.depth], MATERIALS.lime, [0, size.height + 0.05, 0], SHINE);
+  return shape;
+};
+
+const glazedSideAfar = (size: Size): PaintedShape => {
+  const shape = plainSide(size);
+  sideSkylights(shape, size, 1, size.depth * 0.84, BARE);
   return shape;
 };
 
@@ -58,6 +79,7 @@ const corner = houseModel(SIZES.corner, (size) => cornerHouse(size, ({ fixed }, 
 const gableEnd = houseModel(SIZES.side, side);
 const glazedGableEnd = houseModel(SIZES.side, glazedSide);
 const farGableEnd = houseModel(SIZES.side, plainSide);
+const farGlazedGableEnd = houseModel(SIZES.side, glazedSideAfar);
 
 const glazedRow = (panes: number) => (size: Size): PaintedShape =>
   rowHouse(size, (shape, z) => {
@@ -66,6 +88,8 @@ const glazedRow = (panes: number) => (size: Size): PaintedShape =>
     const doors = Math.round(panes / 2);
     for (let door = 0; door < doors; door++) opening(shape.fixed, { x: ((door + 0.5) / doors - 0.5) * width * 0.9, y: 0.27, width: 0.38, height: 0.4, z }, MATERIALS.door, MATERIALS.granite);
     skylights(shape.fixed, width, doors, { eaves: [0.47, 1.094], ridge: [0, size.height] });
+    skylights(shape.fixed, width, 1, { eaves: [-0.47, 1.094], ridge: [0, size.height] });
+    crate(shape.fixed, [width - 0.26, 0.06, 0.14], MATERIALS.lime, [0, size.height + 0.05, 0], SHINE);
   }, MATERIALS.granite);
 
 const glazedBlock = (panes: number) => (size: Size): PaintedShape =>
@@ -75,18 +99,20 @@ const glazedBlock = (panes: number) => (size: Size): PaintedShape =>
     const arches = Math.round(panes / 2);
     for (let arch = 0; arch < arches; arch++) opening(shape.fixed, { x: ((arch + 0.5) / arches - 0.5) * wide, y: 0.42, width: 0.44, height: 0.7, z }, MATERIALS.door, MATERIALS.granite);
     skylights(shape.fixed, size.width, arches, { eaves: [z + 0.2, TALL_SLOPE.front - 0.02], ridge: [TALL_SLOPE.crest, size.height - 0.09] });
+    skylights(shape.fixed, size.width, Math.round(size.width / 1.2), { eaves: [-z - 0.1, TALL_BACK], ridge: [TALL_SLOPE.crest, size.height - 0.09] });
+    crate(shape.fixed, [size.width - 0.26, 0.08, 0.24], MATERIALS.lime, [0, size.height - 0.02, TALL_SLOPE.crest], SHINE);
   }, MATERIALS.granite);
 
 const glazedDistance = (size: Size): PaintedShape =>
   plainRow(size, ({ fixed }, half) => {
     for (const x of [-0.45, 0, 0.45]) fixed.panel(0.34, 0.42, MATERIALS.glass, { at: [x, size.height * 0.56, half + 0.02], glow: SHINE });
-    skylights(fixed, size.width, 2, { eaves: [half + 0.12, size.height * 0.76], ridge: [0, size.height] });
+    for (const facing of [-1, 1]) skylights(fixed, size.width, 1, { eaves: [facing * (half + 0.12), size.height * 0.76], ridge: [0, size.height] }, BARE);
   });
 
 const glazedBlockAfar = (size: Size): PaintedShape =>
   plainBlock(size, TALL_SLOPE, ({ fixed }, half) => {
     for (const y of [1.35, 2.25]) for (const x of [-0.4, 0.4]) fixed.panel(0.66, 0.66, MATERIALS.glass, { at: [x, y, half + 0.02], glow: SHINE });
-    skylights(fixed, size.width * 1.25, 1, { eaves: [half + 0.2, TALL_SLOPE.front], ridge: [TALL_SLOPE.crest, size.height - 0.1] });
+    for (const eaves of [[half + 0.2, TALL_SLOPE.front], [-half, TALL_BACK]] as const) skylights(fixed, size.width, 1, { eaves, ridge: [TALL_SLOPE.crest, size.height - 0.1] }, BARE);
   });
 
 const stoneRow = (bays: number) => (size: Size): PaintedShape =>
@@ -128,16 +154,18 @@ const stoneBlockAfar = (size: Size): PaintedShape =>
     for (const y of [0.65, 1.5, 2.3]) for (const x of [-0.4, 0.4]) fixed.panel(0.44, 0.52, y < 1 && x < 0 ? MATERIALS.wood : MATERIALS.glass, { at: [x, y, half + 0.02], glow: 0.1 });
   });
 
+const glazedFront = houseModel(SIZES.wide, glazedRow(5));
+
 const galleries: HouseStyle = {
   corner,
-  narrow: houseModel(SIZES.narrow, glazedRow(4)),
-  wide: houseModel(SIZES.wide, glazedRow(6)),
+  narrow: glazedFront,
+  wide: glazedFront,
   side: glazedGableEnd,
   yard: glazedGableEnd,
   deep: houseModel(SIZES.deep, glazedBlock(4), BLOCK),
-  manor: houseModel(SIZES.manor, glazedBlock(8), BLOCK),
+  manor: houseModel(SIZES.manor, glazedBlock(6), BLOCK),
   plain: houseModel(SIZES.narrow, glazedDistance),
-  plainSide: farGableEnd,
+  plainSide: farGlazedGableEnd,
   plainBlock: houseModel(SIZES.deep, glazedBlockAfar, BLOCK),
 };
 
@@ -156,30 +184,34 @@ const stoneHouses: HouseStyle = {
 
 interface WallPieces {
   run(size: Size, along: 'x' | 'z'): PaintedShape;
-  block(size: Size): PaintedShape;
+  blocks: readonly ((size: Size) => PaintedShape)[];
   farRun(size: Size): PaintedShape;
+  farSide?(size: Size): PaintedShape;
   farBlock(size: Size): PaintedShape;
 }
 
-function walled({ run, block, farRun, farBlock }: WallPieces): HouseStyle {
+function walled({ run, blocks, farRun, farSide, farBlock }: WallPieces): HouseStyle {
   const row = houseModel(SIZES.wide, (size) => run(size, 'x'));
   const column = houseModel(SIZES.side, (size) => run(size, 'z'));
-  const solid = houseModel(SIZES.manor, block, BLOCK);
+  const plain = houseModel(SIZES.narrow, farRun);
+  const plainBlock = houseModel(SIZES.deep, farBlock, BLOCK);
+  const [solid, ...others] = blocks.map((block) => (block === farBlock ? plainBlock : houseModel(SIZES.manor, block, BLOCK)));
+  const block = { ...solid, others };
   return {
-    corner: houseModel(SIZES.corner, (size) => run(size, 'x')),
+    corner: row,
     narrow: row,
     wide: row,
     side: column,
     yard: column,
-    deep: solid,
-    manor: solid,
-    plain: houseModel(SIZES.narrow, farRun),
-    plainSide: houseModel(SIZES.side, farRun),
-    plainBlock: houseModel(SIZES.deep, farBlock, BLOCK),
+    deep: block,
+    manor: block,
+    plain,
+    plainSide: farSide ? houseModel(SIZES.side, farSide) : plain,
+    plainBlock,
   };
 }
 
-const dryWalls = walled({ run: dryWall, block: grassyBank, farRun: distantDryWall, farBlock: distantBank });
-const parapets = walled({ run: parapet, block: terrace, farRun: distantParapet, farBlock: distantTerrace });
+const dryWalls = walled({ run: dryWall, blocks: [grassyBank], farRun: distantDryWall, farBlock: distantBank });
+const parapets = walled({ run: parapet, blocks: [...terraces, distantTerrace], farRun: distantParapet, farSide: distantParapet, farBlock: distantTerrace });
 
 export const styles = [galleries, stoneHouses, dryWalls, parapets] as const;

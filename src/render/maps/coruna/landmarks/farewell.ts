@@ -29,7 +29,7 @@ export function farewell(shape: ShapeBuilder, spot: Spot, isEastWest: boolean, z
     put(-3.9, 6.6, oldCoach, 0, isEastWest ? 0.25 : 0.15);
     put(3.9, 7, terraceTables);
   } else if (zone === 2) {
-    put(-3.3, 7.2, balloon);
+    put(isEastWest ? -5.4 : -4.4, 7.4, balloon, 0, isEastWest ? -Math.PI / 2 : 0);
     put(3.6, 6.6, gorse);
   } else {
     put(-4.1, 6.6, tram, 0, isEastWest ? 0.12 : 0.08);

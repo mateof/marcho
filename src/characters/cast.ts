@@ -123,7 +123,7 @@ export const CAST = {
   lector: creature('creature', 'O lector de prezos', sculptLector, lectorClips, LECTOR_BONES, LECTOR_MORPHS),
   onda: creature('creature', 'A onda', sculptOnda, ondaClips, ONDA_BONES, ONDA_MORPHS),
   refacho: creature('creature', 'O refacho', sculptRefacho, refachoClips, REFACHO_BONES, REFACHO_MORPHS),
-  farol: creature('creature', 'O farol cotián', sculptFarol, farolClips, FAROL_BONES, FAROL_MORPHS),
+  farol: creature('creature', 'O farol lareteiro', sculptFarol, farolClips, FAROL_BONES, FAROL_MORPHS),
   necoras: creature('flock', 'A nécora', sculptNecora, necoraClips, NECORA_BONES, NECORA_MORPHS),
   percebes: creature('flock', 'Os percebes', sculptPercebes, percebesClips, PERCEBES_BONES, PERCEBES_MORPHS),
   berberechos: creature('flock', 'O berberecho', sculptBerberecho, berberechoClips, BERBERECHO_BONES, BERBERECHO_MORPHS),

@@ -15,8 +15,8 @@ const stoneHouse = (coat: number, floors: number, hasGallery = false): Landmark 
 
 const marina: ZoneLook = {
   place: 'marina',
-  tones: { wall: 0x4a5870 },
-  floor: { joints: 0xb4c0c8, paint: paleGranite },
+  tones: { wall: 0x607188 },
+  floor: { joints: 0xc4ced4, paint: paleGranite },
   shore: shore('quay', [0xcfd6d8, 0xdbe2e4, 0xd2dadd, 0xc0cbd0, 0x8f9fae, 0x43586b]),
   isWild: false,
   isWet: false,

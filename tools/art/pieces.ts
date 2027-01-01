@@ -10,6 +10,7 @@ import { BODIES, EXTRAS, HEADS, type Outfit, SHOES, THREADS } from '../../src/ch
 import { ShapeBuilder } from '../../src/render/core/ShapeBuilder';
 import { lookOf, type MapLook } from '../../src/render/maps';
 import type { Pen } from '../../src/render/maze/floorTextures';
+import { variantsOf } from '../../src/render/maze/TownView';
 import { WALL_VARIANTS } from '../../src/render/maze/wallLayout';
 import { PLAYABLE_MAPS, UPCOMING_MAPS } from '../../src/sim/maps';
 import { nextRandom } from '../../src/sim/random';
@@ -54,7 +55,9 @@ function reportMap(map: string, look: MapLook, report: Report): void {
   town?.styles.forEach((style, zone) => {
     const isShared = new Set(town.styles).size === 1;
     if (isShared && zone > 0) return;
-    for (const [name, { build, ...measures }] of Object.entries(style)) report(isShared ? `${map} house ${name}` : `${map} ${look.zones[zone].place} house ${name}`, [measures, shapeOf(build())]);
+    for (const [name, model] of Object.entries(style)) {
+      variantsOf(model).forEach(({ build, others: _, ...measures }, variant) => report([isShared ? `${map} house ${name}` : `${map} ${look.zones[zone].place} house ${name}`, ...(variant ? [variant + 1] : [])].join(' '), [measures, shapeOf(build())]));
+    }
   });
   for (let index = 0; index < BOATS; index++) report(`${map} boat ${index}`, built((shape) => look.buildBoat(shape, 3.1, -7.3, index, index % 4)));
   look.zones.forEach(({ place, tones, floor, shore, isWet, isWild, landmarks }, zone) => {
