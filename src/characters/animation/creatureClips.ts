@@ -1,4 +1,5 @@
 import { smooth, TAU } from '../math';
+import { BOLADENADAL_CALM, BOLADENADAL_RADIUS, BOLADENADAL_TOP } from '../creatures/boladenadal';
 import { NAVALLA_HEIGHT } from '../creatures/navalla';
 import { type Clip, type Pose, stillPose, turned } from './pose';
 import { blinks, held } from './timing';
@@ -427,3 +428,46 @@ const nasasSnap: Clip = {
 };
 
 export const nasasClips = { idle: nasasFolded, warning: nasasWarning, snap: nasasSnap } satisfies Record<string, Clip>;
+
+const BOLA_WARNS = 1.2;
+
+const jingling = (now: number, seconds: number, lively: number, ring: number): Pose => {
+  const phase = (now / seconds) * TAU;
+  return posed({ root: turned(0, 0, Math.sin(phase * 2) * 0.03 * lively), bell: turned(Math.sin(phase * 2) * 0.2 * lively, 0, Math.sin(phase * 3) * 0.6 * lively), bow: turned(0, 0, Math.cos(phase * 3) * 0.12 * lively) }, { ring });
+};
+
+const bolaIdle: Clip = { seconds: 2.4, loops: true, at: (now) => jingling(now, 2.4, 0.12, 0) };
+
+const bolaWarning: Clip = { seconds: BOLA_WARNS, loops: false, at: (now) => jingling(now, BOLA_WARNS / 2, 0.3 + smooth(0, 0.3, now) * 0.7, smooth(0, 0.3, now)) };
+
+const bolaJingle: Clip = { seconds: 0.6, loops: true, at: (now) => jingling(now, 0.6, 1, 1) };
+
+export const bolaClips = { idle: bolaIdle, warning: bolaWarning, jingle: bolaJingle } satisfies Record<string, Clip>;
+
+const rolling = (turn: number, calm: number, blink: number): Pose => {
+  const size = 1 - calm * (1 - BOLADENADAL_CALM);
+  const bump = Math.max(0, BOLADENADAL_TOP * Math.cos(turn - Math.PI) - BOLADENADAL_RADIUS) * size;
+  return posed({ ball: turned(turn) }, { calm, blink }, { shift: [0, bump - BOLADENADAL_RADIUS * (1 - size), 0] });
+};
+
+const boladenadalIdle: Clip = { seconds: 2.4, loops: true, at: (now) => rolling(Math.sin((now / 2.4) * TAU) * 0.12, 1, blinks(now, [1.2])) };
+
+const boladenadalWarning: Clip = {
+  seconds: BOLA_WARNS,
+  loops: false,
+  at: (now) => rolling(Math.sin((now / BOLA_WARNS) * TAU * 2) * 0.16, 1 - smooth(0, BOLA_WARNS * 0.9, now), 0),
+};
+
+const boladenadalRun: Clip = { seconds: 1.4, loops: true, at: (now) => rolling((now / 1.4) * TAU, 0, 0) };
+
+export const boladenadalClips = { idle: boladenadalIdle, warning: boladenadalWarning, run: boladenadalRun } satisfies Record<string, Clip>;
+
+const glowing = (now: number, seconds: number, faces: Pose['faces'], nod: number): Pose => posed({ head: turned(nod, Math.sin((now / seconds) * TAU) * 0.08, Math.sin((now / seconds) * TAU) * 0.04) }, faces);
+
+const lucesIdle: Clip = { seconds: 2.4, loops: true, at: (now) => glowing(now, 2.4, { blink: 0.5 + blinks(now, [0.7, 1.9]) * 0.5, dots: 0 }, 0.1) };
+
+const lucesWarning: Clip = { seconds: LECTOR_WARNS, loops: false, at: (now) => glowing(now, LECTOR_WARNS, { blink: 0.5 * (1 - smooth(0, 0.2, now)), dots: smooth(0, LECTOR_WARNS * 0.9, now) }, 0.1 - smooth(0, 0.3, now) * 0.16) };
+
+const stretched = (high: boolean): Clip => ({ seconds: 1.2, loops: true, at: (now) => glowing(now, 1.2, { blink: 0.1, dots: 1, low: 1, ...(high ? { high: 1 } : {}) }, -0.06) });
+
+export const lucesClips = { idle: lucesIdle, warning: lucesWarning, low: stretched(false), double: stretched(true) } satisfies Record<string, Clip>;

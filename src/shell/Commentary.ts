@@ -5,7 +5,7 @@ import { MESSAGES, type Messages } from '../i18n/messages';
 import type { ItemId, TrickId } from '../sim/tricks/types';
 import { ITEM_HELP } from '../ui/FairList';
 import { neighbourText } from '../i18n/neighbours';
-import { shownAs } from '../render/maps';
+import { shoutFor, shownAs } from '../render/maps';
 import { lengthOf } from '../sim/math';
 import { sideOfSlide, SLIDES } from '../sim/slides';
 import { GULLS, TICK_RATE } from '../sim/tuning';
@@ -38,6 +38,8 @@ const USED: Partial<Record<ItemId, keyof Messages>> = { queimada: 'queimadaOn', 
 const WARNED: Partial<Record<TrickId, keyof Messages>> = { vieira: 'vieiraWarns', tinta: 'tintaWarns', polbo: 'polboWarns', orballo: 'orballo', chestnut: 'chestnutWarns', loaf: 'loafWarns' };
 const LANDED: Partial<Record<TrickId, keyof Messages>> = { chestnut: 'scalded', loaf: 'scalded', fire: 'scalded', platano: 'platanoHit', polbo: 'polboHit' };
 const TOLD_TO_THE_THROWER: readonly TrickId[] = ['vieira', 'tinta', 'polbo', 'chestnut', 'loaf'];
+const BEATEN: Partial<Record<string, keyof Messages>> = { evaristo: 'evaristoBeaten', guerreiro: 'warriorBeaten', sebesaurio: 'sebesaurioBeaten', tuna: 'tunaBeaten' };
+const SEATED: Partial<Record<string, keyof Messages>> = { tuna: 'tunaSits' };
 const FIRE_SEEN = 6;
 const GROUND_HINTS: Record<GroundAhead, keyof Messages> = { drop: 'dropAhead', uphill: 'uphillAhead', leap: 'streamAhead' };
 const ARROWS = ['→', '↓', '←', '↑'];
@@ -127,17 +129,17 @@ export class Commentary {
       }
       case 'chaserDefeated':
         this.isChased = false;
-        return { text: shownAs(level.map, level.chaser) === 'evaristo' ? messages.evaristoBeaten : messages.chaserBeaten, tone: 'good' };
+        return { text: messages[BEATEN[shownAs(level.map, level.chaser)] ?? 'chaserBeaten'], tone: 'good' };
       case 'bite':
         return { text: chaser?.hit ?? messages.chaserBehind, tone: 'alert' };
       case 'shout':
-        return { text: this.passDog, tone: 'good', isInBubble: true };
+        return { text: bubbleText(shoutFor(level.map, level.chaser), {}, this.language), tone: 'good', isInBubble: true };
       case 'letGo':
         this.isChased = false;
         return { text: messages.dogLetsGo, tone: 'good' };
       case 'dogSits':
         this.isChased = false;
-        return { text: messages.dogSits, tone: 'good' };
+        return { text: messages[SEATED[shownAs(level.map, level.chaser)] ?? 'dogSits'], tone: 'good' };
       case 'pickup':
         return { text: messages.gotChestnut, tone: 'good' };
       case 'loaf':
@@ -235,10 +237,6 @@ export class Commentary {
     this.someoneIsOut = true;
     if (!isFirst || state.players.every(({ mode }) => mode === 'out')) return null;
     return { text: this.messages.youOut, detail: fill(this.messages.othersHave, { seconds: secondsLeft(state) }), tone: 'good', isInBubble: true };
-  }
-
-  private get passDog(): string {
-    return bubbleText('passDog', {}, this.language);
   }
 
   private get messages(): Messages {

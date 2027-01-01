@@ -7,7 +7,7 @@ import type { Helpers } from '../actors/Helpers';
 import type { Place as Spot } from '../actors/Players';
 import type { Vision } from '../core/Vision';
 import { isOnTheRoad, poseOfHazard } from '../hazards/clock';
-import { lookOf as lookOfMap, shownAs } from '../maps';
+import { lookOf as lookOfMap, shoutFor, shownAs } from '../maps';
 import { groundOf } from '../maze/ground';
 import { zoneOfCell } from '../maze/zones';
 import { lookInMap } from '../roles';
@@ -73,7 +73,7 @@ export class Chatter {
         if (shownAs(this.level.map, this.level.chaser) === 'evaristo') this.sayAsChaser('havana');
         break;
       case 'shout':
-        this.sayAsPlayer('passDog', event.player);
+        this.sayAsPlayer(shoutFor(this.level.map, this.level.chaser), event.player);
         break;
       case 'truceStarts':
         this.sayAsPlayer('playIt', event.player);
@@ -212,7 +212,7 @@ export class Chatter {
   private defendPeliqueiro(player: number): void {
     const { x, z } = this.playerAt(player);
     const index = this.level.hazards.findIndex(({ kind }, hazard) => {
-      if (kind !== 'peliqueiro') return false;
+      if (shownAs(this.level.map, kind) !== 'peliqueiro') return false;
       const spot = this.spotOf(hazard);
       const mover = this.last?.movers.find((other) => other.hazard === hazard);
       return mover?.isActive === true && lengthOf(spot.x - x, spot.z - z) < UNTOUCHABLE;

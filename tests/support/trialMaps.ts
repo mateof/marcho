@@ -22,6 +22,7 @@ function trialLook(map: MapId): MapLook {
   const order = MAP_IDS.indexOf(map);
   const [first, second, third, fourth] = porto.zones;
   const wall = TRIAL_WALLS[order - 1];
+  if (porto.land) throw new Error('Porto Marchar has no sea');
   return {
     ...porto,
     miniature: `<path d="M8 56V28l24-18 24 18v28z" fill="hsl(${order * 51} 70% 60%)"/>`,

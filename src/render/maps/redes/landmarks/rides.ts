@@ -2,20 +2,6 @@ import type { ShapeBuilder } from '../../../core/ShapeBuilder';
 import { wheel } from '../../../kit/landmarks/vehicles';
 import { MATERIALS } from '../../../kit/materials';
 
-export function bicycle(shape: ShapeBuilder): void {
-  const red = 0xe0463f;
-  for (const x of [-0.75, 0.75]) {
-    shape.ring(0.5, 0.055, MATERIALS.tyre, { at: [x, 0.55, 0] }, 14, 4);
-    for (const turn of [0, 1.05, 2.1]) shape.box([0.9, 0.025, 0.025], MATERIALS.steel, { at: [x, 0.55, 0], turn: [0, 0, turn] }, 0.005);
-  }
-  for (const [from, to] of [[[-0.75, 0.55, 0], [-0.3, 1.1, 0]], [[-0.3, 1.1, 0], [0.5, 1.15, 0]], [[-0.1, 0.5, 0], [0.5, 1.15, 0]], [[-0.1, 0.5, 0], [-0.3, 1.2, 0]], [[-0.75, 0.55, 0], [-0.1, 0.5, 0]], [[0.75, 0.55, 0], [0.45, 1.4, 0]]] as const) shape.rod(from, to, 0.05, 5, red);
-  shape.box([0.42, 0.1, 0.24], MATERIALS.wood, { at: [-0.34, 1.26, 0] }, 0.03);
-  shape.rod([0.42, 1.42, -0.34], [0.42, 1.42, 0.34], 0.04, 5, MATERIALS.steel);
-  shape.box([0.46, 0.36, 0.52], MATERIALS.bench, { at: [0.86, 1.25, 0] }, 0.05);
-  shape.rod([0.75, 1.4, -0.1], [1.15, 1.85, -0.16], 0.06, 5, MATERIALS.brass);
-  shape.ball(0.13, MATERIALS.cabbage, { at: [0.85, 1.5, 0.14] }, 6, 4);
-}
-
 export function tractor(shape: ShapeBuilder): void {
   const green = 0x3f8f5a;
   shape.box([1.7, 0.6, 0.72], green, { at: [0.75, 1, 0] }, 0.1);

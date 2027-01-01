@@ -195,8 +195,10 @@ describe.each(TOWNS)('the town of $map', ({ map, look }) => {
   it('lowers only the house that hides somebody, and shrinks it with its roof on', () => {
     const level = generateLevel('normal', 5, 0, map);
     const buildings = layTown(level, coats);
-    const hiding = buildings.find(({ shape, z }) => shape === 'deep' && Math.abs(z) < 20)!;
-    const view = new TownView(buildings, look.town, groundOf(level));
+    const groundAt = groundOf(level);
+    const isLevelBehind = (building: Building): boolean => groundAt(building.x, building.z - building.depth / 2 - 0.8) <= footingOf(building, groundAt).top;
+    const hiding = buildings.find((building) => building.shape === 'deep' && Math.abs(building.z) < 20 && isLevelBehind(building))!;
+    const view = new TownView(buildings, look.town, groundAt);
     const camera = new PerspectiveCamera(30, 1.6, 1, 900);
     camera.position.set(hiding.x, 46, hiding.z + 28);
     camera.lookAt(hiding.x, 0, hiding.z);
