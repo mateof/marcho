@@ -50,6 +50,10 @@ const FOLK: Record<string, Record<string, Show>> = {
   fuco: { warning: bursts([0.05, 0.4].map((start) => start * FUCO_CREAKS), [0.42, 2.46, 0], 0.09, 4, 0.7) },
   xabaril: { warning: bursts([0, BEAST_WARNS / 2], [0, 0.5, 1.3], 0.13, 5, BEAST_WARNS / 2), unravel: (seconds) => loosened(Math.min(seconds, XABARIL_UNRAVELS)) },
   evaristo: { warning: shouts([0, 1.95, 0.1], 0.95, BEAST_WARNS / PARROT_SQUAWKS) },
+  arqueologa: { warning: shouts([0, 1.3, 0.35], 0.7, 0.35) },
+  ferreiro: { burp: bursts([0.1, 0.25], [0, 0.7, 0.52], 0.15, 6, 0.7) },
+  guerreiro: { warning: bursts([0, BEAST_WARNS / 2], [0, 0.95, 0.1], 0.13, 6, BEAST_WARNS / 2) },
+  muino: { warning: bursts([0.1, 0.5], [0, 0.55, 0], 0.08, 4, 0.5) },
   pementos: { burp: bursts([0.12, 0.25], [0, 0.85, 0.02], 0.16, 6, 0.7) },
 };
 

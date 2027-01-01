@@ -161,11 +161,12 @@ describe('the guide', () => {
     for (const id of ['vento', 'farol'] as const) expect(homesOf(id), id).toEqual(['coruna']);
     for (const id of ['saba', 'nasas'] as const) expect(homesOf(id), id).toEqual(['corme']);
     for (const id of ['centola', 'navallas'] as const) expect(homesOf(id), id).not.toContain('corme');
+    for (const id of ['muino', 'ferreiro', 'arqueologa', 'guerreiro'] as const) expect(homesOf(id), id).toEqual(['castros']);
     for (const id of NEIGHBOUR_IDS) expect(homesOf(id).length, id).toBeGreaterThan(0);
   });
 
-  it('gives the neighbours that Redes dresses up the same way past as the ones they stand for', () => {
-    for (const [guise, kind] of [['marea', 'percebes'], ['charcos', 'berberechos'], ['pintor', 'moncho'], ['evaristo', 'xabaril']] as const) expect(verbsFor(guise), guise).toEqual(verbsFor(kind));
+  it('gives the neighbours that a map dresses up the same way past as the ones they stand for', () => {
+    for (const [guise, kind] of [['marea', 'percebes'], ['charcos', 'berberechos'], ['pintor', 'moncho'], ['evaristo', 'xabaril'], ['muino', 'percebes'], ['ferreiro', 'pementos'], ['arqueologa', 'polbo'], ['guerreiro', 'xabaril']] as const) expect(verbsFor(guise), guise).toEqual(verbsFor(kind));
   });
 
   it('gives the neighbours that Corme dresses up the same way past as the ones they stand for', () => {

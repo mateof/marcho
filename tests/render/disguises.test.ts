@@ -62,6 +62,9 @@ it.each([
   ['coruna', 'polbo', 'gaze', 'farol'],
   ['corme', 'centola', 'gate', 'saba'],
   ['corme', 'navallas', 'spikes', 'nasas'],
+  ['castros', 'percebes', 'wave', 'muino'],
+  ['castros', 'polbo', 'gaze', 'arqueologa'],
+  ['castros', 'pementos', 'fire', 'ferreiro'],
   ['porto', 'percebes', 'wave', 'percebes'],
   ['porto', 'berberechos', 'sinking', 'berberechos'],
   ['porto', 'moncho', 'barLow', 'moncho'],
@@ -74,18 +77,18 @@ it.each([
   world.dispose();
 });
 
-it.each([['coruna', 'refacho'], ['redes', 'onda'], ['porto', 'onda']] as const)('rolls along the corridor of %s the model of %s', (map, model) => {
+it.each([['coruna', 'refacho'], ['castros', 'moa'], ['redes', 'onda'], ['porto', 'onda']] as const)('rolls along the corridor of %s the model of %s', (map, model) => {
   const [single, flock] = [vi.spyOn(Cloakroom.prototype, 'single'), vi.spyOn(Cloakroom.prototype, 'flock')];
   const { world } = stageOf(map, 'percebes', 'wave');
   const drawn: string[] = [...single.mock.calls, ...flock.mock.calls].map(([role]) => role);
-  expect(drawn.filter((role) => role === 'refacho' || role === 'onda')).toEqual([model]);
+  expect(drawn.filter((role) => ['refacho', 'moa', 'onda'].includes(role))).toEqual([model]);
   world.dispose();
 });
 
-it.each([['redes', 'evaristo'], ['porto', 'xabaril']] as const)('sends after you in %s the model of %s', (map, model) => {
+it.each([['redes', 'evaristo'], ['castros', 'guerreiro'], ['porto', 'xabaril']] as const)('sends after you in %s the model of %s', (map, model) => {
   const single = vi.spyOn(Cloakroom.prototype, 'single');
   const { world } = stageOf(map, 'polbo', 'gaze');
-  expect(single.mock.calls.map(([role]) => role).filter((role) => role === 'evaristo' || role === 'xabaril')).toEqual([model]);
+  expect(single.mock.calls.map(([role]) => role).filter((role) => ['evaristo', 'guerreiro', 'xabaril'].includes(role))).toEqual([model]);
   world.dispose();
 });
 
@@ -133,7 +136,7 @@ it.each([['redes', 'xabaril', 'suitcase'], ['redes', 'cans', 'paw'], ['porto', '
   world.dispose();
 });
 
-it.each([['coruna', 'beam', 0.5, 2], ['porto', 'arm', 0, 0.5]] as const)('holds on in %s to whoever it catches with its %s', (map, _, least, most) => {
+it.each([['coruna', 'beam', 0.5, 2], ['castros', 'beam', 0.5, 2], ['porto', 'arm', 0, 0.5]] as const)('holds on in %s to whoever it catches with its %s', (map, _, least, most) => {
   const { world, run, watch } = stageOf(map, 'polbo', 'gaze');
   const shown = (): Set<Mesh> => {
     const meshes = new Set<Mesh>();
