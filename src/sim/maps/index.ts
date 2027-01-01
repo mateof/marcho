@@ -1,5 +1,6 @@
 import type { MazeRules } from '../maze/rules';
 import { type ChaserKind, type HazardKind, type HelperKind, MAP_IDS, type MapId } from '../types';
+import { corme } from './corme';
 import { coruna } from './coruna';
 import { porto } from './porto';
 import { redes } from './redes';
@@ -19,6 +20,7 @@ export interface MapRules extends MazeRules {
 const RULES_BY_MAP: Partial<Record<MapId, MapRules>> = {
   porto,
   coruna,
+  corme,
   redes,
 };
 

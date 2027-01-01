@@ -1,0 +1,2 @@
+export const miniature =
+  '<path d="M3 46V20h16v26zM42 46V22h17v24z" fill="#fffaf0"/><path d="M1 20l10-9 10 9zM24 14l6-8 7 8zM40 22l10-9 11 9z" fill="#9a4430"/><path d="M26 46V14h9v32z" fill="#e0b15a"/><path d="M7 26h6v7H7zM28 20h5v7h-5zM48 28h6v7h-6zM8 37h6v9H8zM28 37h5v9h-5zM49 38h6v8h-6z" fill="#3a2c4f"/><path d="M20 24h5v7h-5zM36 25h5v7h-5z" fill="#7fb0c4"/><path d="M4 53q7-6 14 0t14 0 14 0 14 0" fill="none" stroke="#4f9bab" stroke-width="5"/>';
