@@ -6,7 +6,7 @@ import { generateLevel } from '../../src/sim/maze/generate';
 import { neighbour, SIDES } from '../../src/sim/maze/grid';
 import { centreX, centreZ } from '../../src/sim/space';
 import { GULLS, MATCH } from '../../src/sim/tuning';
-import type { ChaserState, Hazard, HazardKind, Level, MapId, PlayerState } from '../../src/sim/types';
+import type { ChaserState, Hazard, HazardKind, Level, MapId, PlayerState, SimEvent } from '../../src/sim/types';
 
 const levelWith = (map: MapId, kind: HazardKind): Level => {
   const level = generateLevel('normal', 5, 0, map);
@@ -31,6 +31,14 @@ describe('what the race says about each neighbour', () => {
     expect(seenBy(levelWith('redes', kind))).toEqual([shown]);
     expect(seenBy(levelWith('porto', kind))).toEqual([kind]);
     expect(commentary.hint(shown)?.text).toBe(hint);
+  });
+
+  it('explains how to ride each slide, and that only the one of the park has a brake', () => {
+    const level = generateLevel('hard', 5, 0, 'redes');
+    const details = (['park', 'water'] as const).map((kind) => commentary.slideHelp(level.slides.findIndex((slide) => slide.kind === kind), level).detail);
+    for (const detail of details) expect(detail).toMatch(/^(← →|↑ ↓) /);
+    expect(details[0]).toMatch(/Podes saltar\. En contra: frear\.$/);
+    expect(details[1]).toMatch(/Podes saltar\.$/);
   });
 
   it('blames the tide in Redes and the wave in Porto Marchar', () => {
@@ -110,6 +118,67 @@ describe('the last call', () => {
   it('also tells it to the player who is out first, unless there is nobody left', () => {
     expect(told(0, 1800, ['out', 'running'])).toBe('Saíches! Os demais teñen 30 segundos');
     expect(told(0, 1800, ['out'])).toBeUndefined();
+  });
+});
+
+describe('what the race says about the tricks', () => {
+  const read = (event: SimEvent, gap = 2): ReturnType<Commentary['read']> => {
+    const level = generateLevel('normal', 1);
+    const state = createMatch(level, { players: 2 });
+    state.players[1].x = state.players[0].x + gap;
+    return new Commentary('gl', () => 'Suso').read(event, state, level);
+  };
+
+  it.each([
+    ['vieira', 'Vén unha vieira: salta!'],
+    ['tinta', 'Vén a tinta!'],
+    ['polbo', 'Vén un raxo: salta!'],
+    ['orballo', 'Orballo'],
+    ['chestnut', 'Vén unha castaña: aparta!'],
+    ['loaf', 'Vén un bolo: aparta!'],
+  ] as const)('warns of what is coming and from whom: %s', (trick, text) => {
+    expect(read({ type: 'trickWarns', player: 0, trick, by: 1 })).toEqual({ text, detail: 'Suso', tone: 'alert' });
+  });
+
+  it.each([
+    ['chestnut', 'Queima, queima!', 'Suso acertouche: Castaña quente'],
+    ['fire', 'Queima, queima!', 'Suso acertouche: Lume pola boca!'],
+    ['platano', 'Esvarón!', 'Suso acertouche: Pela de plátano'],
+    ['polbo', 'Sacúdete!', 'Suso acertouche: Polbo á feira'],
+    ['orballo', 'Tes unha nube enriba!', 'Pásalla a outro!'],
+  ] as const)('says what has happened and what to do: %s', (trick, text, detail) => {
+    expect(read({ type: 'trick', player: 0, trick, by: 1 })).toEqual({ text, detail, tone: 'alert' });
+  });
+
+  it.each([
+    ['vieira', 'Suso · Cuncha de vieira'],
+    ['tinta', 'Tinta de lura'],
+    ['polbo', 'Suso · Polbo á feira'],
+    ['chestnut', 'Suso · Castaña quente'],
+    ['loaf', 'Suso · Bolo quente'],
+  ] as const)('tells whoever throws it that it has hit, without covering a danger: %s', (trick, detail) => {
+    expect(read({ type: 'trick', player: 1, trick, by: 0 })).toEqual({ text: 'Acertaches!', detail, tone: 'good', yieldsToAlerts: true });
+    expect(read({ type: 'trick', player: 1, trick, by: 2 })).toBeNull();
+  });
+
+  it('tells what the blue flame has stopped, in the place of the warning of that same trick', () => {
+    expect(read({ type: 'flameGuards', player: 0, trick: 'tinta', by: 1 })).toEqual({ text: 'A queimada protexeute!', detail: 'Tinta de lura', tone: 'good', yieldsToAlerts: true, settles: 'Vén a tinta!' });
+    expect(read({ type: 'flameGuards', player: 1, trick: 'tinta', by: 0 })).toBeNull();
+  });
+
+  it('blames nobody for the skin that the player dropped', () => {
+    expect(read({ type: 'trick', player: 0, trick: 'platano', by: 0 })?.detail).toBe('Pela de plátano');
+  });
+
+  it('tells the relief of the umbrella and of passing the cloud on, and the fright of getting it', () => {
+    expect(read({ type: 'umbrellaFlips', player: 0, trick: 'tinta' })).toEqual({ text: 'Paraugas do revés!', tone: 'good' });
+    expect(read({ type: 'cloudPasses', player: 1, from: 0 })?.tone).toBe('good');
+    expect(read({ type: 'cloudPasses', player: 0, from: 1 })?.text).toBe('Tes unha nube enriba!');
+  });
+
+  it('warns of the hot pepper of a rival only if it is close', () => {
+    expect(read({ type: 'pepperBurns', player: 1 })).toEqual({ text: 'Lume pola boca!', detail: 'Suso', tone: 'alert' });
+    expect(read({ type: 'pepperBurns', player: 1 }, 9)).toBeNull();
   });
 });
 

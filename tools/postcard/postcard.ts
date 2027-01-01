@@ -5,6 +5,7 @@ import type { MatchSetup } from '../../src/game/contract';
 import { levelFor, MatchRun } from '../../src/game/MatchRun';
 import { exitPlace } from '../../src/render/maze/Exits';
 import { WorldView } from '../../src/render/WorldView';
+import { NO_TRICKS } from '../../src/sim/tricks';
 import { MAP_IDS } from '../../src/sim/types';
 
 const WIDTH = 640;
@@ -24,6 +25,7 @@ const setup: MatchSetup = {
   difficulty: 'normal',
   seed: Number(params.get('seed') ?? 4),
   round: 0,
+  rules: NO_TRICKS,
   seats: PERSON_IDS.slice(0, QUEUE.length).map((character) => ({ character, skill: 'normal' })),
 };
 const level = levelFor(setup);

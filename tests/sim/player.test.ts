@@ -18,7 +18,7 @@ describe('walls', () => {
     const wild = (): number => Math.round((nextRandom(random) * 2 - 1) * INPUT_RANGE);
     let inputs = state.players.map(() => STILL);
     for (let tick = 0; tick < 12000 && !state.over; tick++) {
-      if (tick % 25 === 0) inputs = state.players.map(() => ({ x: wild(), z: wild(), jump: nextRandom(random) < 0.5, act: false }));
+      if (tick % 25 === 0) inputs = state.players.map(() => ({ x: wild(), z: wild(), jump: nextRandom(random) < 0.5, act: false, item: false }));
       stepMatch(level, state, inputs);
       state.players.forEach((player, index) => {
         if (player.mode === 'out') return;
@@ -45,7 +45,7 @@ describe('walls', () => {
     const across = MAZE.corridor / 2 - PLAYER.radius;
     player.x = centreX(level.size, corner) + (STEP_X[side] === 0 ? across : 0);
     player.z = centreZ(level.size, corner) + (STEP_Z[side] === 0 ? across : 0);
-    const push = { x: STEP_X[side] * INPUT_RANGE, z: STEP_Z[side] * INPUT_RANGE, jump: false, act: false };
+    const push = { x: STEP_X[side] * INPUT_RANGE, z: STEP_Z[side] * INPUT_RANGE, jump: false, act: false, item: false };
     for (let tick = 0; tick < 45; tick++) stepMatch(level, state, [push]);
     expect(cellAt(level.size, player.x, player.z)).toBe(neighbour(level.size, corner, side));
   });

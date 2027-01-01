@@ -39,7 +39,8 @@ export function layTown(level: Level, coats: readonly (readonly number[])[]): Bu
   const { size, seed } = level;
   const buildings: Building[] = [];
   const cellAt = (row: number, column: number): number => (row < 0 || column < 0 || row >= size || column >= size ? -1 : row * size + column);
-  const isBuilt = (row: number, column: number): boolean => cellAt(row, column) >= 0 && isSolid(level, cellAt(row, column));
+  const underSlides = new Set(level.slides.flatMap(({ path }) => path));
+  const isBuilt = (row: number, column: number): boolean => cellAt(row, column) >= 0 && isSolid(level, cellAt(row, column)) && !underSlides.has(cellAt(row, column));
   const edge = (index: number): number => (index - size / 2) * MAZE.cell;
   const chanceAt = (x: number, z: number, salt: number): number => scatter(Math.round(x * 20), Math.round(z * 20), seed + salt);
 

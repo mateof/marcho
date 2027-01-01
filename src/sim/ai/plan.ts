@@ -22,6 +22,10 @@ function isKnownWall(mind: BotMind, from: number, side: Side, to: number): boole
   return ((passages[to] >> opposite(side)) & 1) === 0 || mind.drops.some((drop) => drop.from === to && drop.to === from);
 }
 
+function isFancied({ fancied, passages, drops }: BotMind, from: number, side: Side, to: number): boolean {
+  return fancied.includes(to) && passages[from] >= 0 && ((passages[from] >> side) & 1) === 1 && drops.some((drop) => drop.from === from && drop.to === to);
+}
+
 function ticksUntilCaught(mind: BotMind, chaser: SeenChaser, cell: number): number {
   const { size } = mind.briefing;
   const gap = Math.abs(centreX(size, cell) - chaser.x) + Math.abs(centreZ(size, cell) - chaser.z);
@@ -37,6 +41,7 @@ export function planPath(mind: BotMind, chaser: SeenChaser | null, isArmed: bool
     if (isKnownWall(mind, from, side, to)) return Infinity;
     const isRefused = refusedStep?.from === from && refusedStep.to === to;
     const isAdvisedAgainst = advised !== null && advised.cell === from && advised.points !== side;
+    if (isFancied(mind, from, side, to)) return 0;
     const isKnown = isRemembered(mind, from) || isRemembered(mind, to);
     const cost = TICKS_PER_CELL * (isKnown ? 1 : UNKNOWN_STEP) + mind.hazardCosts[to] + (isRefused || isAdvisedAgainst ? REFUSED_COST : 0);
     if (isArmed || !zone.includes(to)) return cost;

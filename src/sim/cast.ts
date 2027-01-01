@@ -28,7 +28,7 @@ const KINDS = new Map(
   ),
 );
 
-const GENTLE_ROUNDS = 2;
+export const GENTLE_ROUNDS = 2;
 
 export function wholeRound(round: number): number {
   return Number.isFinite(round) ? Math.max(0, Math.floor(round)) : 0;

@@ -30,6 +30,7 @@ export const PAD_LABELS: Record<GamepadFamily, Partial<Record<PadAction, readonl
   xbox: {
     jump: [text('A'), text('RB')],
     act: [text('X'), text('LB')],
+    item: [text('Y')],
     pause: [text('Start')],
     accept: [text('A')],
     back: [text('B')],
@@ -37,6 +38,7 @@ export const PAD_LABELS: Record<GamepadFamily, Partial<Record<PadAction, readonl
   playstation: {
     jump: [shape('cross'), text('R1')],
     act: [shape('square'), text('L1')],
+    item: [shape('triangle')],
     pause: [text('Options')],
     accept: [shape('cross')],
     back: [shape('circle')],
@@ -44,6 +46,7 @@ export const PAD_LABELS: Record<GamepadFamily, Partial<Record<PadAction, readonl
   deck: {
     jump: [text('A'), text('R1')],
     act: [text('X'), text('L1')],
+    item: [text('Y')],
     pause: [text('Menu')],
     accept: [text('A')],
     back: [text('B')],

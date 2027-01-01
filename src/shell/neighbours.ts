@@ -62,6 +62,14 @@ export function mapsWithSlopes(): MapId[] {
   return PLAYABLE_MAPS.filter((map) => rulesOf(map).relief !== null);
 }
 
+export function mapsWithCoffee(): MapId[] {
+  return PLAYABLE_MAPS.filter((map) => rulesOf(map).hasTurbos);
+}
+
+export function mapsWithSlides(): MapId[] {
+  return PLAYABLE_MAPS.filter((map) => rulesOf(map).slides);
+}
+
 export function verbsFor(id: string): readonly Verb[] {
   return Object.hasOwn(HOW_TO_PASS, id) ? HOW_TO_PASS[id as NeighbourId] : [];
 }

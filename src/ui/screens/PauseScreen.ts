@@ -1,7 +1,10 @@
-import type { Messages } from '../../i18n/messages';
+import type { Language } from '../../i18n/languages';
+import { MESSAGES } from '../../i18n/messages';
+import type { ItemId } from '../../sim/tricks/types';
 import { HANDS_CHOICES, type HandsChoice } from '../../storage/profile';
 import { type Choice, createChoice } from '../choice';
 import { element, ICONS, setText } from '../dom';
+import { FairList } from '../FairList';
 import { type TextButton, textButton } from '../sheet';
 
 export interface PauseActions {
@@ -23,6 +26,7 @@ export class PauseScreen {
   private readonly settings: TextButton;
   private readonly quit: TextButton;
   private readonly hands: Choice<HandsChoice>;
+  private readonly fair = new FairList('fair-help-list', 'atTheFair');
 
   constructor(actions: PauseActions) {
     this.resume = textButton('primary', actions.resume);
@@ -41,8 +45,13 @@ export class PauseScreen {
         this.reason,
         this.hands.root,
         element('div', { class: 'dialog-actions' }, this.resume.root, this.restart.root, this.quit.root, this.guide.root, this.settings.root),
+        this.fair.root,
       ),
     );
+  }
+
+  offer(fair: readonly ItemId[]): void {
+    this.fair.show(fair);
   }
 
   explain(reason: string): void {
@@ -53,7 +62,9 @@ export class PauseScreen {
     this.hands.set(hands);
   }
 
-  translate(messages: Messages): void {
+  translate(language: Language): void {
+    const messages = MESSAGES[language];
+    this.fair.translate(language);
     setText(this.title, messages.pause);
     this.root.setAttribute('aria-label', messages.pause);
     this.resume.say(messages.resume);

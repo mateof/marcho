@@ -5,7 +5,7 @@ import { stepMatch } from '../../src/sim/match';
 import { cellAt, centreX, centreZ } from '../../src/sim/space';
 import { CHASER, INPUT_RANGE, WEAPON } from '../../src/sim/tuning';
 import type { Difficulty, Level, MatchState, PlayerInput, SimEvent } from '../../src/sim/types';
-import { useWeapon } from '../../src/sim/weapons';
+import { throwAtChaser } from '../../src/sim/weapons';
 import { startAt, STILL } from '../support/arena';
 
 function besideTheDen(difficulty: Difficulty): { level: Level; state: MatchState } {
@@ -90,7 +90,7 @@ describe('the chaser', () => {
       player.armed = true;
       player.x = state.chaser.x + sideX * distance;
       player.z = state.chaser.z + sideZ * distance;
-      useWeapon(state, 0);
+      throwAtChaser(state, 0);
       expect(state.chaser.mode === 'defeated').toBe(falls);
       expect(player.armed).toBe(!falls);
     }

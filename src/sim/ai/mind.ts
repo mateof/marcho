@@ -3,8 +3,9 @@ import { columnOf, rowOf, type Side } from '../maze/grid';
 import { crossingCost } from '../maze/routeCost';
 import { nextRandom, type RandomSource } from '../random';
 import { DIFFICULTIES, type Difficulty, type Drop, type Hazard, type Level, type RouteKind, type Stream } from '../types';
-import { type BotSkill, SKILLS } from './skill';
-import { type BotView, type Briefing, briefingOf } from './view';
+import { BLINDED, type BotSkill, SKILLS } from './skill';
+import { createTrickMind, type TrickMind } from './tricks';
+import { type BotView, type Briefing, briefingOf, oneWaysFrom } from './view';
 
 export interface Crossing {
   cell: number;
@@ -32,6 +33,11 @@ export interface Leap {
   cell: number;
   error: number;
   isSpent: boolean;
+}
+
+export interface Swerve {
+  row: number;
+  lane: number;
 }
 
 export interface Dodge {
@@ -64,6 +70,8 @@ export interface BotMind extends RandomSource {
   shelter: Shelter | null;
   dodge: Dodge | null;
   leap: Leap | null;
+  swerve: Swerve | null;
+  fancied: number[];
   startledUntil: number;
   repelled: number;
   caughtAt: number[];
@@ -74,15 +82,18 @@ export interface BotMind extends RandomSource {
   shoutAt: number | null;
   advised: { cell: number; points: Side; cellsLeft: number } | null;
   heardAt: number[];
+  tricks: TrickMind;
+  isInked: boolean;
 }
 
 const UNKNOWN = -1;
 const FAVOURITE_BIAS = -700;
 const COMMON_BACKTRACK = 4;
 const PATCH_CELLS = 3;
+const CHANCE_OF_A_FANCY = 0.5;
 
 export function skillOf(mind: BotMind): BotSkill {
-  return SKILLS[mind.skill];
+  return mind.isInked ? BLINDED[mind.skill] : SKILLS[mind.skill];
 }
 
 function expectedCost(variant: HazardVariantId, skill: Difficulty): number {
@@ -134,6 +145,8 @@ export function createMind(level: Level, skill: Difficulty, seed: number): BotMi
     shelter: null,
     dodge: null,
     leap: null,
+    swerve: null,
+    fancied: [],
     startledUntil: 0,
     repelled: 0,
     caughtAt: [],
@@ -144,6 +157,8 @@ export function createMind(level: Level, skill: Difficulty, seed: number): BotMi
     shoutAt: null,
     advised: null,
     heardAt: [],
+    tricks: createTrickMind(),
+    isInked: false,
   };
   const { recall } = skillOf(mind);
   const dotted = new Set(level.hazards.filter(({ track }) => track.length === 0).map(({ cell }) => cell));
@@ -154,7 +169,7 @@ export function createMind(level: Level, skill: Difficulty, seed: number): BotMi
   for (let cell = 0; cell < count; cell++) {
     if (!recalled[patchOf(cell)]) continue;
     mind.passages[cell] = level.passages[cell];
-    mind.drops.push(...level.drops.filter(({ from }) => from === cell));
+    mind.drops.push(...oneWaysFrom(level, cell));
     if (dotted.has(cell)) mind.hazardCosts[cell] = POINT_COST[skill];
     if (level.weapons.includes(cell)) mind.weapons.push(cell);
   }
@@ -162,6 +177,7 @@ export function createMind(level: Level, skill: Difficulty, seed: number): BotMi
   const candidates = briefing.exits.filter(({ kind }) => kind === favourite);
   const chosen = candidates[Math.floor(nextRandom(mind) * candidates.length)];
   mind.exitBias = briefing.exits.map((exit) => (exit === chosen ? FAVOURITE_BIAS : 0));
+  mind.fancied = level.slides.flatMap(({ path }) => (nextRandom(mind) < CHANCE_OF_A_FANCY ? path.slice(1) : []));
   return mind;
 }
 

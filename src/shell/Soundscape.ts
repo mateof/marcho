@@ -2,6 +2,7 @@ import { JIG_STEPS_A_SECOND, playBell, playCount, playGullLaugh, playGullWhistle
 import type { GameAudio } from '../audio/GameAudio';
 import { call, warn } from '../audio/kindSounds';
 import type { Mood } from '../audio/music';
+import { playTrick } from '../audio/trickSounds';
 import { MOVER_HEARD } from '../render/hazards/clock';
 import { gullSide } from '../render/lambona/flight';
 import { shownAs } from '../render/maps';
@@ -59,7 +60,11 @@ export class Soundscape {
       if (event.player === PLAYER) this.whistleDown(level);
     } else if (event.type === 'gullLeaves') {
       if (event.player === PLAYER) this.stopWhistle();
-    } else if (event.type === 'truceEnds' || ('player' in event && event.player === PLAYER)) playOwn(event.type, audio);
+    } else if ('by' in event && event.by === PLAYER) playTrick(event, audio);
+    else if (event.type === 'truceEnds' || ('player' in event && event.player === PLAYER)) {
+      playOwn(event.type, audio);
+      playTrick(event, audio);
+    }
   }
 
   follow(state: MatchState, level: Level): void {

@@ -1,4 +1,5 @@
 import type { Outfit } from '../characters/wardrobe/pieces';
+import type { TrickRules } from '../sim/tricks/types';
 import type { Level, MapId, MatchState, PlayerInput, SimEvent as MatchEvent } from '../sim/types';
 
 export interface MatchSeat {
@@ -13,6 +14,7 @@ export interface MatchSetup {
   seed: number;
   round: number;
   courtesyTicks?: number;
+  rules: TrickRules;
   seats: readonly MatchSeat[];
 }
 

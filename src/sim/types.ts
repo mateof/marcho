@@ -1,5 +1,8 @@
 import type { HazardVariantId } from './hazards';
 import type { Side } from './maze/grid';
+import type { RideEvent, Slide, Sliding } from './slides';
+import type { Effects, ItemId, TrickEvent, Tricks } from './tricks/types';
+import type { Sip, Turbo } from './turbos';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
@@ -96,6 +99,8 @@ export interface Level {
   heights: Int8Array;
   drops: Drop[];
   streams: Stream[];
+  slides: Slide[];
+  turbos: Turbo[];
   exits: Exit[];
   hazards: Hazard[];
   hazardsNear: number[][];
@@ -114,6 +119,7 @@ export interface PlayerInput {
   z: number;
   jump: boolean;
   act: boolean;
+  item: boolean;
 }
 
 export interface Fall {
@@ -143,6 +149,7 @@ export interface PlayerState {
   jumpMemory: number;
   jumpHeld: boolean;
   actHeld: boolean;
+  itemHeld: boolean;
   armed: boolean;
   stillTicks: number;
   lookoutTicks: number;
@@ -175,6 +182,11 @@ export interface PlayerState {
   adviceHeard: number | null;
   fall: Fall | null;
   dryBank: number;
+  slide: Sliding | null;
+  sips: Sip[];
+  item: ItemId | null;
+  effects: Effects;
+  guardTicks: number;
 }
 
 export type ChaserMode = 'asleep' | 'warning' | 'chasing' | 'returning' | 'defeated' | 'biting' | 'sitting';
@@ -278,6 +290,8 @@ export type SimEvent =
   | { type: 'cleaned'; player: number }
   | { type: 'fall'; player: number; drop: number }
   | { type: 'splash'; player: number; stream: number }
+  | TrickEvent
+  | RideEvent
   | { type: 'finish'; player: number; exit: number }
   | { type: 'over' };
 
@@ -298,5 +312,6 @@ export interface MatchState {
   helpersReadyAt: number[];
   sky: Sky;
   gulls: Gull[];
+  tricks: Tricks | null;
   events: SimEvent[];
 }

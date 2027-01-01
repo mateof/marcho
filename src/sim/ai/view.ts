@@ -2,7 +2,12 @@ import { HAZARD_VARIANTS } from '../hazards';
 import { cellAt, centreX, centreZ } from '../space';
 import { LOOKOUT, MAZE, RULES } from '../tuning';
 import type { Side } from '../maze/grid';
+import { stepsOf } from '../maze/placeSlides';
+import type { Slide } from '../slides';
+import { seeTricks, type SeenTricks } from './tricks';
 import type { ChaserKind, ChaserMode, Drop, Exit, Hazard, Level, MatchState, PlayerState, Stream } from '../types';
+
+const SEEN_THROUGH_INK = 0.45;
 
 export interface SeenCell {
   cell: number;
@@ -43,7 +48,7 @@ export interface BotView {
   cell: number;
   self: Pick<
     PlayerState,
-    'x' | 'z' | 'vx' | 'vz' | 'facingX' | 'facingZ' | 'mode' | 'shieldTicks' | 'airTicks' | 'armed' | 'place' | 'heldBy' | 'bittenTicks' | 'shouts' | 'stainTicks' | 'fall'
+    'x' | 'z' | 'vx' | 'vz' | 'facingX' | 'facingZ' | 'mode' | 'shieldTicks' | 'airTicks' | 'armed' | 'place' | 'heldBy' | 'bittenTicks' | 'shouts' | 'stainTicks' | 'fall' | 'slide' | 'item' | 'effects' | 'guardTicks'
   >;
   greetedCells: number[];
   movers: SeenMover[];
@@ -51,6 +56,8 @@ export interface BotView {
   look: () => SeenCell[];
   chaser: SeenChaser | null;
   shadow: SeenShadow | null;
+  ride: Slide | null;
+  tricks: SeenTricks | null;
 }
 
 export interface Briefing {
@@ -70,7 +77,8 @@ export function briefingOf(level: Level): Briefing {
 }
 
 export function visionRadiusOf(level: Level, player: PlayerState): number {
-  return player.lookoutTicks > 0 ? LOOKOUT.viewCells * MAZE.cell : RULES[level.difficulty].visionRadius;
+  const radius = player.lookoutTicks > 0 ? LOOKOUT.viewCells * MAZE.cell : RULES[level.difficulty].visionRadius;
+  return player.effects.inked > 0 ? radius * SEEN_THROUGH_INK : radius;
 }
 
 export function isInSight(level: Level, player: PlayerState, x: number, z: number): boolean {
@@ -100,6 +108,10 @@ function hazardOn(level: Level, state: MatchState, cell: number): Pick<SeenCell,
   return { hazard: delay === 0 ? hazard : { ...hazard, offset: hazard.offset - delay }, calmUntil };
 }
 
+export function oneWaysFrom({ drops, slides }: Level, cell: number): Drop[] {
+  return [...drops, ...slides.flatMap(stepsOf)].filter(({ from }) => from === cell);
+}
+
 function heardBy(level: Level, { adviceHeard }: PlayerState): HeardAdvice | null {
   if (adviceHeard === null) return null;
   const { helper, points } = level.advice[adviceHeard];
@@ -114,12 +126,12 @@ function shadowSeenBy(level: Level, state: MatchState, index: number): SeenShado
 
 export function observe(level: Level, state: MatchState, index: number): BotView {
   const player = state.players[index];
-  const { x, z, vx, vz, facingX, facingZ, mode, shieldTicks, airTicks, armed, place, heldBy, bittenTicks, shouts, stainTicks, fall } = player;
+  const { x, z, vx, vz, facingX, facingZ, mode, shieldTicks, airTicks, armed, place, heldBy, bittenTicks, shouts, stainTicks, fall, slide, item, effects, guardTicks } = player;
   const { chaser } = state;
   return {
     tick: state.tick,
     cell: cellAt(level.size, x, z),
-    self: { x, z, vx, vz, facingX, facingZ, mode, shieldTicks, airTicks, armed, place, heldBy, bittenTicks, shouts, stainTicks, fall },
+    self: { x, z, vx, vz, facingX, facingZ, mode, shieldTicks, airTicks, armed, place, heldBy, bittenTicks, shouts, stainTicks, fall, slide, item, effects, guardTicks },
     greetedCells: player.greeted.map((hazard) => level.hazards[hazard].cell),
     movers: state.movers.filter(
       ({ hazard, isActive, x: moverX, z: moverZ }) =>
@@ -133,7 +145,7 @@ export function observe(level: Level, state: MatchState, index: number): BotView
         cell,
         passages: level.passages[cell],
         ...hazardOn(level, state, cell),
-        drops: level.drops.filter(({ from }) => from === cell),
+        drops: oneWaysFrom(level, cell),
         stream: level.streams.find((stream) => stream.cell === cell) ?? null,
         hasWeapon: level.weapons.some((weapon, order) => weapon === cell && state.weapons[order].readyAt <= state.tick),
       })),
@@ -142,5 +154,7 @@ export function observe(level: Level, state: MatchState, index: number): BotView
         ? { x: chaser.x, z: chaser.z, mode: chaser.mode }
         : null,
     shadow: shadowSeenBy(level, state, index),
+    ride: slide && (level.slides[slide.slide] ?? null),
+    tricks: seeTricks(level, state, index),
   };
 }

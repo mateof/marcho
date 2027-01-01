@@ -4,6 +4,8 @@ import { MESSAGES, type Messages } from '../../i18n/messages';
 import { neighbourName } from '../../i18n/neighbours';
 import type { MapId } from '../../sim/types';
 import { element, setText } from '../dom';
+import type { ItemId } from '../../sim/tricks/types';
+import { FairList } from '../FairList';
 import { Postcard } from '../Postcard';
 import { type TextButton, textButton } from '../sheet';
 import { ThreadBar } from '../ThreadBar';
@@ -23,6 +25,7 @@ export class LoadingScreen {
   private readonly title = element('h2');
   private readonly status = element('p', { class: 'loading-status', role: 'status' });
   private readonly guestsRow = element('ul', { class: 'cast' });
+  private readonly fair = new FairList('fair-row', 'atTheFair');
   private readonly tip = element('p', { class: 'tip' });
   private readonly bar = new ThreadBar();
   private readonly retry: TextButton;
@@ -43,12 +46,12 @@ export class LoadingScreen {
       { class: 'screen loading', hidden: true },
       this.postcard.root,
       element('header', { class: 'loading-head' }, element('p', { class: 'loading-map' }, this.mapName, this.mapLine), this.title),
-      this.guestsRow,
+      element('div', { class: 'loading-middle' }, this.guestsRow, this.fair.root),
       element('div', { class: 'loading-low' }, this.tip, this.bar.root, this.status, this.actions),
     );
   }
 
-  begin(map: MapId, cast: readonly string[], showPortrait: (image: HTMLImageElement, id: string) => void): void {
+  begin(map: MapId, cast: readonly string[], fair: readonly ItemId[], showPortrait: (image: HTMLImageElement, id: string) => void): void {
     this.hasFailed = false;
     this.map = map;
     this.postcard.forgetFailure();
@@ -62,6 +65,7 @@ export class LoadingScreen {
         return element('li', {}, element('span', { class: 'cast-picture' }, image), name);
       }),
     );
+    this.fair.show(fair);
     this.bar.set(0);
     this.refresh();
   }
@@ -78,6 +82,7 @@ export class LoadingScreen {
 
   translate(language: Language): void {
     this.language = language;
+    this.fair.translate(language);
     this.refresh();
   }
 

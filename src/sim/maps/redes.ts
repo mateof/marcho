@@ -1,8 +1,10 @@
-import { BLOCKS, BROOK, GENTLE_RELIEF } from '../maze/rules';
+import { BLOCKS, BROOK, GENTLE_RELIEF, PLAYGROUND } from '../maze/rules';
 import type { MapRules } from './index';
 
 export const redes: MapRules = {
   ...BLOCKS,
+  hasTurbos: true,
+  slides: PLAYGROUND,
   longRoute: { ...BLOCKS.longRoute, easy: [60, 76] },
   relief: GENTLE_RELIEF,
   streams: BROOK,

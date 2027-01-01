@@ -6,7 +6,9 @@ import { carriedBy, isBitten, isHunting, shoutsLeft, SHOUTS_NEEDED, type UseMean
 import { phaseOf } from '../sim/match';
 import { MATCH, RULES, TICK_RATE } from '../sim/tuning';
 import type { Level, MatchState, PlayerState } from '../sim/types';
+import type { EffectId, ItemId } from '../sim/tricks/types';
 import { button, element, icon, type IconName, ICONS, setText } from './dom';
+import { itemDrawing } from './drawings/items';
 import { sketch } from './drawings/sketch';
 import { seatMark, seatStyle } from './seats';
 import { ThreadBar } from './ThreadBar';
@@ -46,14 +48,32 @@ export function seatStateOf(state: MatchState, seat: number, stepsLeft: number):
   return stepsLeft <= NEAR_EXIT_CELLS ? 'nearExit' : 'running';
 }
 
+const AILMENTS: Partial<Record<EffectId, ItemId | 'slap'>> = {
+  slapped: 'slap',
+  scalded: 'pemento',
+  slipping: 'platano',
+  seated: 'vieira',
+  inked: 'tinta',
+  drizzled: 'orballo',
+  gripped: 'polbo',
+};
+const AILING = Object.keys(AILMENTS) as EffectId[];
+
+export function ailmentOf({ effects }: Pick<PlayerState, 'effects'>): ItemId | 'slap' | null {
+  const effect = AILING.find((id) => effects[id] > 0);
+  return (effect && AILMENTS[effect]) ?? null;
+}
+
 export const NEAR_EXIT_CELLS = 10;
 
 interface Seat {
   root: HTMLElement;
   badge: SVGSVGElement;
+  ail: HTMLElement;
   label: HTMLElement;
   name: string;
   state: SeatState | null;
+  ailment: ItemId | 'slap' | null;
 }
 
 export class Hud {
@@ -88,6 +108,11 @@ export class Hud {
   private readonly bag: HTMLElement;
   private readonly bagText = element('span');
   private readonly bagPicture = element('span', { class: 'hud-bag-picture' });
+  private readonly hand: HTMLElement;
+  private readonly handText = element('span');
+  private readonly handPicture = element('span', { class: 'hud-bag-picture' });
+  private readonly handKey = element('span', { class: 'hud-bag-key' });
+  private readonly bags: HTMLElement;
   private readonly prompt: HTMLElement;
   private readonly promptKey = element('span', { class: 'hud-prompt-key' });
   private readonly promptText = element('b');
@@ -97,6 +122,7 @@ export class Hud {
   private seats: Seat[] = [];
   private language: Language = 'gl';
   private carried: string | null = null;
+  private item: ItemId | null = null;
   private noticeFor = 0;
   private secondsLeft: number | null = null;
 
@@ -108,6 +134,8 @@ export class Hud {
     this.intro = element('div', { class: 'hud-intro' }, this.introTitle, this.introNote, this.introBar.root, this.skip);
     this.finished = element('div', { class: 'hud-finished' }, this.finishedTitle, this.finishedNote, this.results);
     this.bag = element('div', { class: 'hud-bag', hidden: true }, this.bagPicture, this.bagText);
+    this.hand = element('div', { class: 'hud-bag hud-hand', hidden: true }, this.handPicture, this.handText, this.handKey);
+    this.bags = element('div', { class: 'hud-bags' }, this.bag, this.hand);
     this.prompt = element('div', { class: 'hud-prompt', hidden: true }, this.promptKey, this.promptText);
     this.bite = element('div', { class: 'hud-bite', hidden: true, role: 'alert' }, this.biteText, ...this.pips);
     this.clock.append(icon(ICONS.wait), this.clockTitle, this.clockTime);
@@ -120,7 +148,7 @@ export class Hud {
       this.count,
       this.intro,
       element('div', { class: 'hud-low' }, this.bite, this.help, this.notice, this.prompt),
-      this.bag,
+      this.bags,
       this.finished,
       this.polite,
       this.urgent,
@@ -128,7 +156,7 @@ export class Hud {
   }
 
   get covers(): readonly HTMLElement[] {
-    return [this.pause, this.clock, this.seatsRow, this.bite, this.help, ...(this.noticeFor > 0 ? [this.notice] : []), this.prompt, this.bag, this.finished];
+    return [this.pause, this.clock, this.seatsRow, this.bite, this.help, ...(this.noticeFor > 0 ? [this.notice] : []), this.prompt, this.bags, this.finished];
   }
 
   begin(names: readonly string[]): void {
@@ -136,15 +164,18 @@ export class Hud {
     this.seats = names.map((name, seat) => {
       const image = element('img', { alt: '', class: 'portrait' });
       const badge = icon(ICONS.check);
+      const ail = element('span', { class: 'hud-ail', hidden: true });
       const label = element('span', { class: 'unseen' });
-      const root = element('li', { class: 'hud-seat' }, image, element('span', { class: 'hud-splat' }, sketch(SPLAT, 32, 30)), seatMark(seat), badge, label);
+      const root = element('li', { class: 'hud-seat' }, image, element('span', { class: 'hud-splat' }, sketch(SPLAT, 32, 30)), ail, seatMark(seat), badge, label);
       root.style.setProperty('--seat', seatStyle(seat).color);
       this.images.push(image);
-      return { root, badge, label, name, state: null };
+      return { root, badge, ail, label, name, state: null, ailment: null };
     });
     this.seatsRow.replaceChildren(...this.seats.map(({ root }) => root));
     this.carried = null;
+    this.item = null;
     this.bag.hidden = true;
+    this.hand.hidden = true;
     this.prompt.hidden = true;
     this.finished.hidden = true;
     this.teach(null);
@@ -166,7 +197,9 @@ export class Hud {
     setText(this.resultsText, messages.seeResults);
     this.root.setAttribute('aria-label', messages.race);
     this.carried = null;
+    this.item = null;
     this.bag.hidden = true;
+    this.hand.hidden = true;
     for (const seat of this.seats) seat.state = null;
   }
 
@@ -174,8 +207,8 @@ export class Hud {
     this.root.hidden = !visible;
   }
 
-  say({ text, detail, tone, isInBubble = false, yieldsToAlerts = false }: Notice): void {
-    if (yieldsToAlerts && this.noticeFor > 0 && this.notice.dataset.tone === 'alert') return;
+  say({ text, detail, tone, isInBubble = false, yieldsToAlerts = false, settles }: Notice): void {
+    if (yieldsToAlerts && this.noticeFor > 0 && this.notice.dataset.tone === 'alert' && this.noticeText.textContent !== settles) return;
     setText(tone === 'alert' ? this.urgent : this.polite, detail ? `${text} ${detail}` : text);
     if (isInBubble) return;
     setText(this.noticeText, text);
@@ -207,7 +240,8 @@ export class Hud {
     this.onNotice();
   }
 
-  ask(meaning: UseMeaning, key: HTMLElement | null): void {
+  ask(meaning: UseMeaning, key: HTMLElement | null, itemKey: HTMLElement | null = null): void {
+    this.handKey.replaceChildren(...(itemKey ? [itemKey] : []));
     const wanted = meaning !== 'gesture' && key !== null;
     this.prompt.hidden = !wanted;
     if (!wanted) return;
@@ -223,12 +257,13 @@ export class Hud {
     const untilDrop = -(state.tick + MATCH.descentTicks + MATCH.countdownTicks);
     this.introBar.set(untilDrop / overview);
     this.showCount(state.tick);
-    state.players.forEach(({ stainTicks }, seat) => {
-      this.showSeat(seat, seatStateOf(state, seat, stepsLeft[seat]));
-      this.seats[seat]?.root.classList.toggle('stained', stainTicks > 0);
+    state.players.forEach((player, seat) => {
+      this.showSeat(seat, seatStateOf(state, seat, stepsLeft[seat]), ailmentOf(player));
+      this.seats[seat]?.root.classList.toggle('stained', player.stainTicks > 0);
     });
     const player = state.players[PLAYER];
     this.showBag(carriedBy(player));
+    this.showHand(player.item);
     this.showBite(player);
     this.finished.hidden = player.mode !== 'out';
   }
@@ -263,15 +298,20 @@ export class Hud {
     this.count.classList.toggle('go', isGo);
   }
 
-  private showSeat(index: number, state: SeatState): void {
+  private showSeat(index: number, state: SeatState, ailment: ItemId | 'slap' | null): void {
     const seat = this.seats[index];
-    if (!seat || seat.state === state) return;
+    if (!seat || (seat.state === state && seat.ailment === ailment)) return;
     seat.state = state;
+    seat.ailment = ailment;
+    seat.ail.hidden = ailment === null;
+    seat.ail.replaceChildren(...(ailment ? [itemDrawing(ailment)] : []));
     seat.root.dataset.state = state;
     const name = STATE_ICONS[state];
     seat.badge.classList.toggle('shown', name !== null);
     if (name) seat.badge.querySelector('path')?.setAttribute('d', ICONS[name]);
-    setText(seat.label, `${index === PLAYER ? MESSAGES[this.language].you : seat.name}: ${MESSAGES[this.language][state]}`);
+    const messages = MESSAGES[this.language];
+    const ails = ailment ? `, ${messages[ailment]}` : '';
+    setText(seat.label, `${index === PLAYER ? messages.you : seat.name}: ${messages[state]}${ails}`);
   }
 
   private showBag(carried: string | null): void {
@@ -282,6 +322,15 @@ export class Hud {
     const messages = MESSAGES[this.language];
     setText(this.bagText, carried === 'loaf' ? messages.loaf : carried === 'chestnut' ? messages.chestnut : '');
     this.bagPicture.replaceChildren(sketch(CARRIED[carried] ?? CARRIED.chestnut, 32, 30));
+  }
+
+  private showHand(item: ItemId | null): void {
+    if (item === this.item) return;
+    this.item = item;
+    this.hand.hidden = item === null;
+    if (item === null) return;
+    setText(this.handText, MESSAGES[this.language][item]);
+    this.handPicture.replaceChildren(itemDrawing(item));
   }
 
   private showBite(player: PlayerState): void {

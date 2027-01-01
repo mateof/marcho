@@ -22,9 +22,10 @@ export const BODY_BONES = [
   { name: 'skirt', parent: 'hips', at: [0, 0.5, 0] },
   { name: 'held', parent: 'foreArmL', at: [0.39, 0.41, 0.03] },
   { name: 'back', parent: 'chest', at: [0, 0.78, -0.16] },
+  { name: 'hat', parent: 'head', at: [0, 1.36, 0] },
 ] as const satisfies readonly BoneSpec[];
 
-export const NEIGHBOUR_BONES: readonly BoneSpec[] = [...BODY_BONES, { name: 'stand', parent: null, at: [0, 0, 0] }];
+export const NEIGHBOUR_BONES: readonly BoneSpec[] = [...BODY_BONES.filter(({ name }) => name !== 'hat'), { name: 'stand', parent: null, at: [0, 0, 0] }];
 
 export type BodyBone = (typeof BODY_BONES)[number]['name'];
 

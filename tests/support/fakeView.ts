@@ -20,7 +20,7 @@ export class FakeView implements GameView {
   async prepare(setup: MatchSetup): Promise<void> {
     this.setups.push(setup);
     if (this.failing) throw this.failing;
-    this.state = createMatch(this.level, { players: setup.seats.length, round: 0 });
+    this.state = createMatch(this.level, { players: setup.seats.length, round: 0, rules: setup.rules });
   }
   start(): void {
     this.paused = false;

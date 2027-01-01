@@ -35,6 +35,18 @@ describe('buildings on the map', () => {
   });
 });
 
+it('draws on the map each slide from its mouth to its foot, with the colour of its kind', () => {
+  const level = generateLevel('hard', 5, 0, 'redes');
+  const strokes: string[] = [];
+  const pen = new Proxy({ stroke: () => strokes.push(String(known.strokeStyle)) } as Record<string, unknown>, { get: (own, name: string) => own[name] ?? (() => undefined) });
+  const known = pen as Record<string, unknown>;
+  drawMazeMap({ width: 0, height: 0, getContext: () => pen } as unknown as HTMLCanvasElement, level, 300);
+  const count = (color: string): number => strokes.filter((stroke) => stroke === color).length;
+  expect(count('#c3273a')).toBe(level.slides.filter(({ kind }) => kind === 'park').length);
+  expect(count('#1f76b8')).toBe(level.slides.filter(({ kind }) => kind === 'water').length);
+  expect(count('#c3273a') + count('#1f76b8')).toBe(3);
+});
+
 describe('the relief on the map', () => {
   const drawn = (level: ReturnType<typeof generateLevel>): { lines: string[]; styles: Set<unknown> } => {
     const lines: string[] = [];

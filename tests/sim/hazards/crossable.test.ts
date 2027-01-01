@@ -28,7 +28,7 @@ function crosses(variant: HazardVariantId, offset: number, heading: 1 | -1, jump
   player.z = 0;
   player.thread = [cell - heading];
   for (let tick = 0; tick < LONGEST_CROSSING; tick++) {
-    stepMatch(level, state, [{ x: heading * INPUT_RANGE, z: 0, jump: tick === jumpAt, act: false }]);
+    stepMatch(level, state, [{ x: heading * INPUT_RANGE, z: 0, jump: tick === jumpAt, act: false, item: false }]);
     if (player.mode !== 'running') return false;
     if ((player.x - middle) * heading > reach) return true;
   }
