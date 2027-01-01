@@ -1,5 +1,6 @@
 import type { Material } from 'three';
 import { dogClips, xabarilClips } from './animation/beastClips';
+import { arqueologaClips, ferreiroClips, guerreiroClips, moaClips, muinoClips } from './animation/castroClips';
 import { berberechoClips, centolaClips, charcosClips, farolClips, lectorClips, mareaClips, navallaClips, necoraClips, ondaClips, pementosClips, percebesClips, refachoClips, ventoClips } from './animation/creatureClips';
 import { evaristoClips } from './animation/evaristoClips';
 import { folkTrinketsAt } from './animation/folkTrinkets';
@@ -20,6 +21,8 @@ import { CHARCOS_BONES, CHARCOS_MORPHS, sculptCharcos } from './creatures/charco
 import { FAROL_BONES, FAROL_MORPHS, sculptFarol } from './creatures/farol';
 import { LECTOR_BONES, LECTOR_MORPHS, sculptLector } from './creatures/lector';
 import { MAREA_BONES, MAREA_MORPHS, sculptMarea } from './creatures/marea';
+import { MOA_BONES, MOA_MORPHS, sculptMoa } from './creatures/moa';
+import { MUINO_BONES, MUINO_MORPHS, sculptMuino } from './creatures/muino';
 import { NAVALLA_BONES, NAVALLA_MORPHS, sculptNavalla } from './creatures/navalla';
 import { NECORA_BONES, NECORA_MORPHS, sculptNecora } from './creatures/necora';
 import { ONDA_BONES, ONDA_MORPHS, sculptOnda } from './creatures/onda';
@@ -30,12 +33,15 @@ import { REFACHO_BONES, REFACHO_MORPHS, sculptRefacho } from './creatures/refach
 import { sculptVento, VENTO_BONES, VENTO_MORPHS } from './creatures/vento';
 import { Flock } from './Flock';
 import { MORPHS, PLAYER_MORPHS } from './morphs';
+import { sculptArqueologa } from './neighbours/arqueologa';
 import { sculptAvelino } from './neighbours/avelino';
 import { sculptBalbina } from './neighbours/balbina';
 import { CHELO_MORPHS, sculptChelo, VAN_BONES } from './neighbours/chelo';
 import { EVARISTO_BONES, EVARISTO_MORPHS, sculptEvaristo } from './neighbours/evaristo';
 import { sculptFarruco } from './neighbours/farruco';
+import { FERREIRO_MORPHS, sculptFerreiro } from './neighbours/ferreiro';
 import { FUCO_MORPHS, sculptFuco } from './neighbours/fuco';
+import { sculptGuerreiro } from './neighbours/guerreiro';
 import { sculptHerminia } from './neighbours/herminia';
 import { sculptMoncho, sculptPintor } from './neighbours/moncho';
 import { sculptPeliqueiro } from './neighbours/peliqueiro';
@@ -131,6 +137,11 @@ export const CAST = {
   charcos: creature('flock', 'A pintura fresca', sculptCharcos, charcosClips, CHARCOS_BONES, CHARCOS_MORPHS),
   vento: creature('flock', 'O vento do Orzán', sculptVento, ventoClips, VENTO_BONES, VENTO_MORPHS),
   navallas: creature('flock', 'As navallas', sculptNavalla, navallaClips, NAVALLA_BONES, NAVALLA_MORPHS),
+  arqueologa: neighbour('A arqueóloga', sculptArqueologa, arqueologaClips),
+  ferreiro: neighbour('O ferreiro', sculptFerreiro, ferreiroClips, { morphs: FERREIRO_MORPHS }),
+  guerreiro: neighbour('O guerreiro de pedra', sculptGuerreiro, guerreiroClips),
+  moa: creature('creature', 'A moa', sculptMoa, moaClips, MOA_BONES, MOA_MORPHS),
+  muino: creature('flock', 'O muíño ceibo', sculptMuino, muinoClips, MUINO_BONES, MUINO_MORPHS),
 } satisfies Record<string, Role>;
 
 export type RoleId = keyof typeof CAST;
