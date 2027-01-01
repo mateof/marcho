@@ -4,6 +4,7 @@ import { MatchRun } from '../../src/game/MatchRun';
 import type { BubbleId } from '../../src/i18n/bubbles';
 import { placeOf } from '../../src/render/actors/Players';
 import { PaintTracks } from '../../src/render/effects/PaintTracks';
+import { Rain } from '../../src/render/effects/Rain';
 import { Cloakroom } from '../../src/render/hazards/Cloakroom';
 import { DECALS } from '../../src/render/maze/Decals';
 import { WorldView } from '../../src/render/WorldView';
@@ -62,6 +63,9 @@ it.each([
   ['coruna', 'polbo', 'gaze', 'farol'],
   ['vigo', 'percebes', 'wave', 'bola'],
   ['vigo', 'lector', 'laserLow', 'luces'],
+  ['santiago', 'pementos', 'fire', 'gargola'],
+  ['santiago', 'navallas', 'spikes', 'paraugas'],
+  ['santiago', 'peliqueiro', 'parade', 'guia'],
   ['porto', 'percebes', 'wave', 'percebes'],
   ['porto', 'berberechos', 'sinking', 'berberechos'],
   ['porto', 'moncho', 'barLow', 'moncho'],
@@ -99,6 +103,44 @@ it.each([['redes', 'xabaril', ['havana']], ['redes', 'cans', []], ['porto', 'xab
   world.dispose();
 });
 
+it.each([['santiago', 'cans', ['anotherDay']], ['porto', 'cans', ['passDog']], ['redes', 'cans', ['passDog']]] as const)('makes the player of %s shout at the %s what their guise asks for', (map, chaser, lines) => {
+  const { world, said, watch } = stageOf(map, 'polbo', 'gaze', chaser);
+  watch();
+  world.react({ type: 'shout', player: 0, count: 1 });
+  expect(said.filter((id) => id === 'anotherDay' || id === 'passDog')).toEqual(lines);
+  world.dispose();
+});
+
+it('sends three different minstrels after you in Santiago', () => {
+  const single = vi.spyOn(Cloakroom.prototype, 'single');
+  const { world } = stageOf('santiago', 'polbo', 'gaze', 'cans');
+  const drawn: string[] = single.mock.calls.map(([role]) => role);
+  for (const role of ['tuna', 'pandeireta', 'guitarra']) expect(drawn).toContain(role);
+  for (const role of ['cans', 'faisca', 'roque']) expect(drawn).not.toContain(role);
+  world.dispose();
+});
+
+it('rains over Santiago, never over the other maps', () => {
+  for (const map of ['santiago', 'porto'] as const) {
+    const update = vi.spyOn(Rain.prototype, 'update');
+    const { world } = stageOf(map, 'polbo', 'gaze');
+    expect(update.mock.contexts.length > 0, map).toBe(map === 'santiago');
+    world.dispose();
+    update.mockRestore();
+  }
+});
+
+it('stops the rain for whoever asks for less motion', () => {
+  const update = vi.spyOn(Rain.prototype, 'update');
+  const { world, watch } = stageOf('santiago', 'polbo', 'gaze');
+  const { mesh } = update.mock.contexts[0] as Rain;
+  expect(mesh.visible).toBe(true);
+  world.isReduced = true;
+  watch();
+  expect(mesh.visible).toBe(false);
+  world.dispose();
+});
+
 it('lets the painter of Redes shout about his ladder just before he turns it', () => {
   const { world, run, said, watch } = stageOf('redes', 'moncho', 'barLow');
   expect(said).not.toContain('ladder');
@@ -123,7 +165,7 @@ it.each([['redes', true], ['porto', false]] as const)('leaves footprints of pain
   world.dispose();
 });
 
-it.each([['redes', 'xabaril', 'suitcase'], ['redes', 'cans', 'paw'], ['porto', 'xabaril', 'paw'], ['porto', 'cans', 'paw']] as const)('marks the den in %s of the %s with a %s', (map, chaser, mark) => {
+it.each([['redes', 'xabaril', 'suitcase'], ['redes', 'cans', 'paw'], ['santiago', 'cans', 'suitcase'], ['santiago', 'xabaril', 'paw'], ['porto', 'xabaril', 'paw'], ['porto', 'cans', 'paw']] as const)('marks the den in %s of the %s with a %s', (map, chaser, mark) => {
   const { world } = stageOf(map, 'polbo', 'gaze', chaser);
   const decals = world.scene.children.find((child): child is Mesh => child instanceof Mesh && child.geometry.hasAttribute('kind') && child.geometry.hasAttribute('tint'))!;
   const [spots, painted] = [decals.geometry.getAttribute('uv'), decals.geometry.getAttribute('kind')];

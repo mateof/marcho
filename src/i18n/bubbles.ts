@@ -4,6 +4,7 @@ import { type Language, pageLanguage } from './languages';
 const gl = {
   you: 'Ti',
   passDog: 'Pasa, can!',
+  anotherDay: 'Outro día!',
   adviceSure: 'Por aí! Seguro!',
   adviceDoubt: 'Eu… diría que por aí',
   stoppageTime: 'No desconto aínda se gaña!',
@@ -41,6 +42,7 @@ export type BubbleId = keyof typeof gl;
 const es: Record<BubbleId, string> = {
   you: 'Tú',
   passDog: gl.passDog,
+  anotherDay: gl.anotherDay,
   adviceSure: '¡Por ahí! ¡Seguro!',
   adviceDoubt: 'Yo… diría que por ahí',
   stoppageTime: '¡En el descuento aún se gana!',
@@ -76,6 +78,7 @@ const es: Record<BubbleId, string> = {
 const en: Record<BubbleId, string> = {
   you: 'You',
   passDog: gl.passDog,
+  anotherDay: gl.anotherDay,
   adviceSure: 'That way! Definitely!',
   adviceDoubt: "I'd… say that way",
   stoppageTime: 'You can still win in stoppage time!',
@@ -108,14 +111,14 @@ const en: Record<BubbleId, string> = {
   offKey: "She's off-key too!",
 };
 
-export type Place = 'corredoira' | 'praia' | 'peirao' | 'praza' | 'cores' | 'beiramar' | 'hortas' | 'marina' | 'cidadevella' | 'torre' | 'paseo' | 'berbes' | 'ensanche' | 'porto' | 'monte';
+export type Place = 'corredoira' | 'praia' | 'peirao' | 'praza' | 'cores' | 'beiramar' | 'hortas' | 'marina' | 'cidadevella' | 'torre' | 'paseo' | 'berbes' | 'ensanche' | 'porto' | 'monte' | 'soportais' | 'prazagrande' | 'mercado' | 'alameda';
 
 export const BUBBLES: Record<Language, Record<BubbleId, string>> = { gl, es, en };
 
 export const PLACES: Record<Language, Record<Place, string>> = {
-  gl: { corredoira: 'a Corredoira', praia: 'a Praia', peirao: 'o Peirao', praza: 'a Praza', cores: 'as Cores', beiramar: 'a Beiramar', hortas: 'as Hortas', marina: 'a Mariña', cidadevella: 'a Cidade Vella', torre: 'a Torre', paseo: 'o Paseo', berbes: 'o Berbés', ensanche: 'o Ensanche', porto: 'o Porto', monte: 'o Monte' },
-  es: { corredoira: 'la Corredoira', praia: 'la Playa', peirao: 'el Muelle', praza: 'la Plaza', cores: 'los Colores', beiramar: 'la Orilla', hortas: 'las Huertas', marina: 'la Marina', cidadevella: 'la Ciudad Vieja', torre: 'la Torre', paseo: 'el Paseo', berbes: 'el Berbés', ensanche: 'el Ensanche', porto: 'el Puerto', monte: 'el Monte' },
-  en: { corredoira: 'the Lane', praia: 'the Beach', peirao: 'the Pier', praza: 'the Square', cores: 'the Colours', beiramar: 'the Waterside', hortas: 'the Gardens', marina: 'the Marina', cidadevella: 'the Old Town', torre: 'the Tower', paseo: 'the Promenade', berbes: 'the Berbés', ensanche: 'the New Town', porto: 'the Port', monte: 'the Hill' },
+  gl: { corredoira: 'a Corredoira', praia: 'a Praia', peirao: 'o Peirao', praza: 'a Praza', cores: 'as Cores', beiramar: 'a Beiramar', hortas: 'as Hortas', marina: 'a Mariña', cidadevella: 'a Cidade Vella', torre: 'a Torre', paseo: 'o Paseo', berbes: 'o Berbés', ensanche: 'o Ensanche', porto: 'o Porto', monte: 'o Monte', soportais: 'os Soportais', prazagrande: 'a Praza Grande', mercado: 'o Mercado', alameda: 'a Alameda' },
+  es: { corredoira: 'la Corredoira', praia: 'la Playa', peirao: 'el Muelle', praza: 'la Plaza', cores: 'los Colores', beiramar: 'la Orilla', hortas: 'las Huertas', marina: 'la Marina', cidadevella: 'la Ciudad Vieja', torre: 'la Torre', paseo: 'el Paseo', berbes: 'el Berbés', ensanche: 'el Ensanche', porto: 'el Puerto', monte: 'el Monte', soportais: 'los Soportales', prazagrande: 'la Plaza Grande', mercado: 'el Mercado', alameda: 'la Alameda' },
+  en: { corredoira: 'the Lane', praia: 'the Beach', peirao: 'the Pier', praza: 'the Square', cores: 'the Colours', beiramar: 'the Waterside', hortas: 'the Gardens', marina: 'the Marina', cidadevella: 'the Old Town', torre: 'the Tower', paseo: 'the Promenade', berbes: 'the Berbés', ensanche: 'the New Town', porto: 'the Port', monte: 'the Hill', soportais: 'the Arcades', prazagrande: 'the Great Square', mercado: 'the Market', alameda: 'the Park' },
 };
 
 export function speechOf(id: BubbleId, place: Place | undefined, language: Language): string {

@@ -18,10 +18,10 @@ export const VERBS: Record<Verb, { icon: IconName; label: keyof Messages }> = {
 };
 
 export const NEIGHBOUR_GROUPS: readonly { label: keyof Messages; members: readonly NeighbourId[] }[] = [
-  { label: 'groupChase', members: ['xabaril', 'evaristo', 'sebesaurio', 'cans'] },
-  { label: 'groupStreet', members: ['herminia', 'peliqueiro', 'chelo'] },
+  { label: 'groupChase', members: ['xabaril', 'evaristo', 'sebesaurio', 'cans', 'tuna'] },
+  { label: 'groupStreet', members: ['herminia', 'peliqueiro', 'guia', 'chelo'] },
   { label: 'groupSea', members: ['centola', 'polbo', 'necoras', 'berberechos', 'percebes', 'navallas', 'marea', 'vento'] },
-  { label: 'groupTown', members: ['balbina', 'remedios', 'fuco', 'moncho', 'pintor', 'charcos', 'pementos', 'lector', 'farol', 'bola', 'luces'] },
+  { label: 'groupTown', members: ['balbina', 'remedios', 'fuco', 'moncho', 'pintor', 'charcos', 'pementos', 'lector', 'farol', 'bola', 'luces', 'gargola', 'paraugas'] },
   { label: 'groupHelp', members: ['farruco', 'quico'] },
 ];
 
@@ -50,6 +50,10 @@ const HOW_TO_PASS: Record<NeighbourId, readonly Verb[]> = {
   bola: ['wait'],
   luces: ['jump', 'wait'],
   sebesaurio: ['run', 'use'],
+  gargola: ['wait'],
+  paraugas: ['jump', 'wait'],
+  guia: ['run'],
+  tuna: ['run', 'use'],
   pintor: ['jump', 'wait'],
   evaristo: ['run', 'use'],
   farruco: ['use'],

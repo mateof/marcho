@@ -24,6 +24,7 @@ import { GroundEffects } from './effects/GroundEffects';
 import { InkLayer } from './effects/InkLayer';
 import { markPixels, OwnMark } from './effects/OwnMark';
 import { PaintTracks } from './effects/PaintTracks';
+import { Rain } from './effects/Rain';
 import { CONFETTI, CREAM, DUST, KNOCK, LEAVES, Particles, SPLASH, WOOL } from './effects/Particles';
 import { Pickups } from './effects/Pickups';
 import { Vignette } from './effects/Vignette';
@@ -102,7 +103,7 @@ function decalsOf(level: Level, plaza: PlazaLook): Decal[] {
   return [
     { kind: plaza.kind, x: 0, z: 0, ...square(plaza.side), color: plaza.color, when: 'always' },
     ...territory.cells.map((cell): Decal => ({ kind: 'stripes', ...at(cell), ...square(MAZE.cell), color: PALETTE.danger, when: 'overview' })),
-    { kind: shownAs(map, chaser) === 'evaristo' ? 'suitcase' : 'paw', ...at(territory.den), ...square(3.1), color: PALETTE.cal, when: 'overview' },
+    { kind: ['evaristo', 'tuna'].includes(shownAs(map, chaser)) ? 'suitcase' : 'paw', ...at(territory.den), ...square(3.1), color: PALETTE.cal, when: 'overview' },
     ...hazards.map(({ cell }): Decal => ({ kind: 'dot', ...at(cell), ...square(2.2), color: PALETTE.ember, when: 'overview' })),
     ...lookouts.map((cell): Decal => ({ kind: 'eye', ...at(cell), ...square(2.5), color: PALETTE.cal, when: 'always' })),
     ...hazards.flatMap((hazard) => hazard.track.map((cell): Decal => ({ kind: 'track', ...at(cell), ...square(2.2), color: PALETTE.lilac, when: 'race' }))),
@@ -148,6 +149,7 @@ export class WorldView {
   private readonly ownMark: OwnMark | null;
   private readonly groundEffects: GroundEffects;
   private readonly paintTracks: PaintTracks | null;
+  private readonly rain: Rain | null;
   private readonly tricks: TrickStage;
   private readonly rides: RideStage;
   private readonly edges: EdgeMarks;
@@ -230,6 +232,8 @@ export class WorldView {
     this.groundEffects = new GroundEffects(level, entrants.length, toy, grips);
     this.paintTracks = shownAs(level.map, 'berberechos') === 'charcos' ? new PaintTracks(entrants.length, groundAt) : null;
     if (this.paintTracks) this.scene.add(this.paintTracks.mesh);
+    this.rain = this.look.rain ? new Rain(this.look.rain, level.seed) : null;
+    if (this.rain) this.scene.add(this.rain.mesh);
     this.strides = entrants.map(() => 0);
     this.isDropping = entrants.map(() => false);
     this.veil = this.createVeil();
@@ -339,6 +343,7 @@ export class WorldView {
     this.pickups.update(state, places, this.seconds, delta, isOverview);
     this.groundEffects.update(state, places, this.seconds);
     this.paintTracks?.update(state, places, this.seconds);
+    this.rain?.update(this.rig.focus, this.seconds, !this.isReduced && !isOverview);
     this.walk(state, delta);
     this.tricks.isStill = this.isReduced;
     this.tricks.update(snapshot, this.players.bodies(), this.seconds, delta);
@@ -503,6 +508,7 @@ export class WorldView {
     this.relief?.dispose();
     this.ownMark?.dispose();
     this.paintTracks?.dispose();
+    this.rain?.dispose();
     this.sun.shadow.map?.dispose();
     this.sun.dispose();
     this.scene.clear();
