@@ -1,4 +1,5 @@
 import type { ShapeBuilder } from '../../core/ShapeBuilder';
+import { CLOTHES, MATERIALS } from '../../kit/materials';
 import { haystack } from '../porto/landmarks/corredoira';
 import { bunting } from '../porto/landmarks/praza';
 import type { Landmark, ZoneLook, ZoneLooks } from '../index';
@@ -6,6 +7,8 @@ import { pressedSand, squareTiles, troddenGrass, wetSlabs } from './floors';
 import { boathouse, emigrantHouse, gabledHouse, palm, threeTallHouses } from './landmarks/buildings';
 import { cabbages, granaryWithLaundry, pines } from './landmarks/gardens';
 import { laundry, netRacks, pots, rowingBoat } from './landmarks/shore';
+
+const [white, red, blue, yellow] = CLOTHES;
 
 const landmark = (width: number, out: number, draw: (shape: ShapeBuilder) => void, turn = 0): Landmark => ({ width, out, build: (shape, x, z) => shape.placed([x, 0, z], turn, draw) });
 const house = (coat: number, tiles: number, floors: number, hasGallery = false): Landmark => landmark(2.8, 5.8, (shape) => gabledHouse(shape, 0, { width: 2.5, depth: 2.1, floors, coat, tiles, hasGallery }));
@@ -16,14 +19,14 @@ const cores: ZoneLook = {
   place: 'cores',
   tones: { wall: 0xa0462a },
   floor: { joints: 0xf8ebd3, paint: pressedSand },
-  shore: [[0, 0, 0xe6d2ac], [1.4, 0, 0xeddab6], [5, 0, 0xead6b0], [9.2, 0, 0xdcc6a0], [9.5, 0.02, 0xb3a9b4], [9.7, -2, 0x6d6478]],
+  shore: [[0, 0, 0xe6d2ac], [1.4, 0, 0xeddab6], [5, 0, 0xead6b0], [9.2, 0, 0xdcc6a0], [9.5, 0.02, MATERIALS.stone], [9.7, -2, 0x6d6478]],
   isWild: false,
   isWet: false,
   landmarks: [
     landmark(6.8, 5.9, threeTallHouses),
-    drying([0xfff6e3, 0x4fa3c7, 0xe8604c, 0xf3d36b]),
+    drying([white, blue, red, yellow]),
     house(0xf7e3c0, 0xb5502c, 2),
-    landmark(6.2, 5.2, (shape) => netRacks(shape, [0x2f9c86, 0xc98a3f, 0x2f9c86])),
+    landmark(6.2, 5.2, (shape) => netRacks(shape, [MATERIALS.net, MATERIALS.tannedNet, MATERIALS.net])),
     house(0xf0a03c, 0xa8472c, 3, true),
     house(0x5fc2b0, 0xbb5a34, 2),
   ],
@@ -38,12 +41,12 @@ const beiramar: ZoneLook = {
   isWet: true,
   landmarks: [
     landmark(5.6, 5, boathouse),
-    landmark(6.2, 5.6, (shape) => netRacks(shape, [0xc98a3f, 0x2f9c86, 0xb5623c])),
+    landmark(6.2, 5.6, (shape) => netRacks(shape, [MATERIALS.tannedNet, MATERIALS.net, 0xb5623c])),
     beached(0x3f7fd0, 0.4),
     landmark(3.4, 4.6, pots),
     beached(0xf0b53a, -0.5),
-    house(0xffffff, 0x8f4436, 2, true),
-    landmark(4.4, 5.4, (shape) => netRacks(shape, [0x2f9c86, 0x2f9c86])),
+    house(0xffffff, MATERIALS.tile, 2, true),
+    landmark(4.4, 5.4, (shape) => netRacks(shape, [MATERIALS.net, MATERIALS.net])),
   ],
 };
 
@@ -51,16 +54,16 @@ const praza: ZoneLook = {
   place: 'praza',
   tones: { wall: 0x8f4a3a },
   floor: { joints: 0xdcc8c4, paint: squareTiles },
-  shore: [[0, 0, 0xe0cdc8], [1.4, 0, 0xecdad4], [5, 0, 0xe8d5cf], [9.2, 0, 0xdbc6c0], [9.5, 0.02, 0xb3a9b4], [9.7, -2, 0x6d6478]],
+  shore: [[0, 0, 0xe0cdc8], [1.4, 0, 0xecdad4], [5, 0, 0xe8d5cf], [9.2, 0, 0xdbc6c0], [9.5, 0.02, MATERIALS.stone], [9.7, -2, 0x6d6478]],
   isWild: false,
   isWet: false,
   landmarks: [
     landmark(8.6, 6, emigrantHouse),
-    house(0xc9a8e0, 0x8f4436, 2),
+    house(0xc9a8e0, MATERIALS.tile, 2),
     landmark(5.6, 4.6, (shape) => bunting(shape, 0, 0, 5.2, 3)),
     house(0xf7e3c0, 0x9a4c34, 3, true),
     landmark(3.4, 5.6, (shape) => palm(shape, 0, 0, 5)),
-    house(0x8fc7d8, 0x8f4436, 2),
+    house(0x8fc7d8, MATERIALS.tile, 2),
   ],
 };
 

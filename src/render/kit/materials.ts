@@ -1,0 +1,37 @@
+import { PALETTE } from '../core/palette';
+
+export const MATERIALS = {
+  lime: PALETTE.cal,
+  stone: 0xb3a9b4,
+  stoneOfLandmarks: 0xb8aeb6,
+  plinth: 0x8a7f8c,
+  glass: 0x5d6f96,
+  glassOfPorto: 0x5b6f9c,
+  darkGlass: 0x4a3a72,
+  door: 0x3a2c4f,
+  doorOfPorto: 0x2f6b62,
+  shutter: 0x2f62a8,
+  tile: 0x8f4436,
+  tileOfPorto: 0xb5563f,
+  ridge: 0xffe3d0,
+  clay: 0xb5623c,
+  wood: PALETTE.wood,
+  darkWood: 0x6b4a35,
+  pole: 0x8a6a4a,
+  plank: 0xa87446,
+  bench: 0xd6a468,
+  straw: 0xe0b95c,
+  leaf: 0x4f7f4a,
+  cabbage: 0x5f9a5c,
+  petal: 0xe0567a,
+  brass: 0xe9b04a,
+  steel: 0xe6dfd2,
+  lamp: 0xffe39a,
+  tyre: 0x2d2440,
+  cord: 0x4a3a72,
+  net: 0x2f9c86,
+  tannedNet: 0xc98a3f,
+  buoy: 0xf08b3f,
+} as const;
+
+export const CLOTHES = [MATERIALS.lime, 0xe8604c, 0x4fa3c7, 0xf3d36b] as const;

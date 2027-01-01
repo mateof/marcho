@@ -2,9 +2,11 @@ import { type BufferGeometry } from 'three';
 import { ShapeBuilder } from '../../../core/ShapeBuilder';
 import { WALL } from '../../../maze/wallLayout';
 
-const CRATES = [0x2f6f8f, 0x276180, 0x357a9b];
+export const CRATES = [0x2f6f8f, 0x276180, 0x357a9b];
 const SLAT = 0x1f526e;
-const ICE = 0x9cc4d6;
+export const ICE = 0x9cc4d6;
+export const WATER = 0x1b4259;
+export const PILE = 0x2a5f7c;
 
 function crate(shape: ShapeBuilder, x: number, y: number, width: number, height: number, tone: number, filling: 'ice' | 'fish' | 'lid'): void {
   const depth = WALL.thickness;
@@ -20,7 +22,7 @@ function crate(shape: ShapeBuilder, x: number, y: number, width: number, height:
     for (const across of [-0.14, 0.14]) shape.panel(width * 0.8, 0.09, SLAT, { at: [x, top, across], turn: [flat, 0, 0] });
     return;
   }
-  shape.panel(width * 0.8, depth * 0.66, filling === 'ice' ? ICE : 0x1b4259, { at: [x, top, 0], turn: [flat, 0, 0] });
+  shape.panel(width * 0.8, depth * 0.66, filling === 'ice' ? ICE : WATER, { at: [x, top, 0], turn: [flat, 0, 0] });
   if (filling === 'fish') {
     for (const across of [-0.2, 0.16]) {
       shape.ball(0.1, 0xb8c6d8, { at: [x + across * width, top + 0.03, 0], turn: [0, 0.3, 0], scale: [0.7, 0.6, 1.9] }, 5, 3);
@@ -58,7 +60,7 @@ export function peiraoRun(variant: number): BufferGeometry {
 export function peiraoPost(): BufferGeometry {
   const shape = new ShapeBuilder();
   const { height, thickness } = WALL;
-  shape.cylinder(thickness * 0.52, thickness * 0.56, height, 6, 0x2a5f7c, { at: [0, height / 2, 0] });
+  shape.cylinder(thickness * 0.52, thickness * 0.56, height, 6, PILE, { at: [0, height / 2, 0] });
   shape.cylinder(thickness * 0.57, thickness * 0.57, 0.12, 6, 0xb9985a, { at: [0, height * 0.74, 0] });
   return shape.build({ floor: 0.55, reach: height });
 }

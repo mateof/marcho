@@ -1,15 +1,10 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three';
 import { PaintedShape } from '../../core/PaintedShape';
 import type { ShapeBuilder } from '../../core/ShapeBuilder';
+import { CLOTHES, MATERIALS } from '../../kit/materials';
 import type { HouseModel, TownLook } from '../../maze/TownView';
 
-const LIME = 0xfff6e3;
-const GLASS = 0x5d6f96;
-const DOOR = 0x3a2c4f;
-const SHUTTER = 0x2f62a8;
-const STONE = 0xb3a9b4;
-const PLINTH = 0x8a7f8c;
-const PETALS = [0xe0567a, 0xff9f43] as const;
+const PETALS = [MATERIALS.petal, 0xff9f43] as const;
 const SHADE = 0xffffff;
 const BACK_SLOPE = 0xd8ccd4;
 const COAT = { glow: 0.3 };
@@ -59,29 +54,29 @@ function crate(shape: ShapeBuilder, [width, height, depth]: Corner, color: numbe
   );
 }
 
-function opening(shape: ShapeBuilder, x: number, y: number, width: number, height: number, z: number, color = GLASS): void {
-  shape.panel(width, height, LIME, { at: [x, y, z + 0.012] });
-  shape.panel(width - 0.12, height - 0.12, color, { at: [x, y, z + 0.024], glow: color === GLASS ? 0.16 : 0 });
+function opening(shape: ShapeBuilder, x: number, y: number, width: number, height: number, z: number, color: number = MATERIALS.glass): void {
+  shape.panel(width, height, MATERIALS.lime, { at: [x, y, z + 0.012] });
+  shape.panel(width - 0.12, height - 0.12, color, { at: [x, y, z + 0.024], glow: color === MATERIALS.glass ? 0.16 : 0 });
 }
 
 function shutters(shape: ShapeBuilder, x: number, y: number, width: number, height: number, z: number): void {
-  for (const at of [-1, 1]) shape.panel(0.13, height, SHUTTER, { at: [x + at * (width / 2 + 0.06), y, z + 0.03] });
+  for (const at of [-1, 1]) shape.panel(0.13, height, MATERIALS.shutter, { at: [x + at * (width / 2 + 0.06), y, z + 0.03] });
 }
 
 function balcony(shape: ShapeBuilder, x: number, y: number, width: number, z: number, out: number): void {
-  crate(shape, [width, 0.08, out], LIME, [x, y, z + out / 2]);
-  shape.panel(width, 0.06, LIME, { at: [x, y + 0.29, z + out] });
+  crate(shape, [width, 0.08, out], MATERIALS.lime, [x, y, z + out / 2]);
+  shape.panel(width, 0.06, MATERIALS.lime, { at: [x, y + 0.29, z + out] });
   const bars = Math.round(width / 0.26);
-  for (let bar = 0; bar <= bars; bar++) shape.panel(0.07, 0.24, LIME, { at: [x + (bar / bars - 0.5) * (width - 0.07), y + 0.15, z + out] });
+  for (let bar = 0; bar <= bars; bar++) shape.panel(0.07, 0.24, MATERIALS.lime, { at: [x + (bar / bars - 0.5) * (width - 0.07), y + 0.15, z + out] });
 }
 
 function flowers(shape: ShapeBuilder, x: number, y: number, z: number, color: number): void {
-  crate(shape, [0.34, 0.12, 0.14], 0x4f7f4a, [x, y, z]);
+  crate(shape, [0.34, 0.12, 0.14], MATERIALS.leaf, [x, y, z]);
   crate(shape, [0.28, 0.08, 0.1], color, [x, y + 0.08, z + 0.02]);
 }
 
 function plinth({ roof }: PaintedShape, width: number, depth: number): void {
-  crate(roof, [width + 0.03, PLINTH_HEIGHT, depth + 0.08], PLINTH, [0, PLINTH_HEIGHT / 2, 0]);
+  crate(roof, [width + 0.03, PLINTH_HEIGHT, depth + 0.08], MATERIALS.plinth, [0, PLINTH_HEIGHT / 2, 0]);
 }
 
 function parapets({ coat, parapet }: PaintedShape, outline: readonly Point[], width: number, depth: number, thickness = 0.13): void {
@@ -112,7 +107,7 @@ function rowHouse(width: number, bays: number): PaintedShape {
   const room = width - 0.3;
   for (let bay = 0; bay < bays; bay++) {
     const x = ((bay + 0.5) / bays - 0.5) * room;
-    if (bay === 0) opening(fixed, x, 0.4, 0.38, 0.62, half, DOOR);
+    if (bay === 0) opening(fixed, x, 0.4, 0.38, 0.62, half, MATERIALS.door);
     else opening(fixed, x, 0.46, 0.34, 0.36, half);
     opening(fixed, x, 0.88, 0.34, 0.3, half);
     if (bay > 0 || bays === 2) shutters(fixed, x, 0.88, 0.34, 0.3, half);
@@ -138,7 +133,6 @@ function corner(): PaintedShape {
 
 const SIDE = { width: 0.6, depth: 1.5, height: 1.4 };
 const ALONG = { turn: [0, Math.PI / 2, 0] } as const;
-const RIDGE = 0xffe3d0;
 
 function sideHouse(): PaintedShape {
   const shape = new PaintedShape();
@@ -152,12 +146,12 @@ function sideHouse(): PaintedShape {
   roof.add(strip([[reach, eaves - 0.05], [reach, eaves + 0.03], [0, height]], -long, long), SHADE, ALONG);
   roof.add(strip([[0, height], [-reach, eaves + 0.03], [-reach, eaves - 0.05]], -long, long), BACK_SLOPE, ALONG);
   parapet.add(strip([[reach, eaves + 0.07], [0, height + 0.05], [-reach, eaves + 0.07]], long - 0.09, long), SHADE, { ...COAT, ...ALONG });
-  crate(roof, [0.12, 0.05, depth], RIDGE, [0, height + 0.02, 0]);
+  crate(roof, [0.12, 0.05, depth], MATERIALS.ridge, [0, height + 0.02, 0]);
   plinth(shape, width, depth);
   for (const at of [-1, 1]) {
-    for (const [z, color] of [[-0.36, DOOR], [0.36, GLASS]] as const) {
-      const [wide, tall] = [0.36, color === DOOR ? 0.62 : 0.42];
-      for (const [inset, tint, out] of [[0, LIME, 0.012], [0.12, color, 0.024]] as const) {
+    for (const [z, color] of [[-0.36, MATERIALS.door], [0.36, MATERIALS.glass]] as const) {
+      const [wide, tall] = [0.36, color === MATERIALS.door ? 0.62 : 0.42];
+      for (const [inset, tint, out] of [[0, MATERIALS.lime, 0.012], [0.12, color, 0.024]] as const) {
         fixed.panel(wide - inset, tall - inset, tint, { at: [at * (half + out), 0.12 + tall / 2, z], turn: [0, (at * Math.PI) / 2, 0] });
       }
     }
@@ -166,7 +160,6 @@ function sideHouse(): PaintedShape {
 }
 
 const YARD = { width: 0.6, depth: 1.5, height: 1.5 };
-const LAUNDRY = [0xfff6e3, 0xe8604c, 0x4fa3c7, 0xf3d36b] as const;
 
 function yard(): PaintedShape {
   const shape = new PaintedShape();
@@ -176,12 +169,12 @@ function yard(): PaintedShape {
   crate(coat, [width, wall, depth], SHADE, [0, wall / 2, 0], COAT.glow);
   crate(roof, [width + ROW_EAVES * 2, 0.09, depth], SHADE, [0, wall + 0.04, 0]);
   plinth(shape, width, depth);
-  for (const z of [-0.62, 0.62]) crate(fixed, [0.09, height - wall, 0.09], LIME, [0, (height + wall) / 2, z]);
-  LAUNDRY.forEach((color, index) => {
+  for (const z of [-0.62, 0.62]) crate(fixed, [0.09, height - wall, 0.09], MATERIALS.lime, [0, (height + wall) / 2, z]);
+  CLOTHES.forEach((color, index) => {
     const z = -0.42 + index * 0.28;
     for (const lean of [-1, 1]) fixed.panel(0.24, 0.32, color, { at: [lean * 0.09, height - 0.17, z], turn: [-Math.PI / 2 + lean * 0.35, 0, Math.PI / 2] });
   });
-  crate(fixed, [0.03, 0.03, 1.24], DOOR, [0, height - 0.02, 0]);
+  crate(fixed, [0.03, 0.03, 1.24], MATERIALS.door, [0, height - 0.02, 0]);
   return shape;
 }
 
@@ -195,10 +188,10 @@ function blockBody(shape: PaintedShape, { width, depth, height }: typeof DEEP, f
   coat.add(strip([[half, 0], [half, front]], -width / 2, width / 2), SHADE, COAT);
   roof.add(strip([[half + 0.2, front - 0.12], [half + 0.2, front - 0.02], [crest, ridge + 0.08]], -width / 2, width / 2), SHADE);
   roof.add(strip([[crest, ridge + 0.08], [-half - 0.1, BACK]], -width / 2, width / 2), BACK_SLOPE);
-  crate(roof, [width - 0.2, 0.1, 0.16], 0xffe3d0, [0, ridge + 0.1, crest]);
+  crate(roof, [width - 0.2, 0.1, 0.16], MATERIALS.ridge, [0, ridge + 0.1, crest]);
   parapets(shape, [[half + 0.02, front - 0.02], [half + 0.02, front + 0.06], [crest, height], [-half, BACK + 0.08]], width, depth);
   plinth(shape, width, depth);
-  for (const at of [-1, 1]) fixed.panel(0.15, front - 0.1, STONE, { at: [at * (width / 2 - 0.09), (front - 0.1) / 2, half + 0.01] });
+  for (const at of [-1, 1]) fixed.panel(0.15, front - 0.1, MATERIALS.stone, { at: [at * (width / 2 - 0.09), (front - 0.1) / 2, half + 0.01] });
 }
 
 function deepHouse(): PaintedShape {
@@ -207,7 +200,7 @@ function deepHouse(): PaintedShape {
   const { width, depth } = DEEP;
   const half = depth / 2;
   blockBody(shape, DEEP, 2.85, 0.85);
-  opening(fixed, -width * 0.22, 0.52, 0.5, 0.8, half, DOOR);
+  opening(fixed, -width * 0.22, 0.52, 0.5, 0.8, half, MATERIALS.door);
   opening(fixed, width * 0.2, 0.58, 0.5, 0.5, half);
   for (const x of [-1, 1]) {
     opening(fixed, x * width * 0.21, 1.5, 0.42, 0.66, half);
@@ -225,14 +218,14 @@ function manor(): PaintedShape {
   const { width, depth, height } = MANOR;
   const half = depth / 2;
   blockBody(shape, MANOR, 2.95, 0.7);
-  crate(fixed, [0.32, 0.6, 0.36], LIME, [width * 0.26, height - 0.45, -0.35]);
-  crate(roof, [0.42, 0.1, 0.46], PLINTH, [width * 0.26, height - 0.12, -0.35]);
+  crate(fixed, [0.32, 0.6, 0.36], MATERIALS.lime, [width * 0.26, height - 0.45, -0.35]);
+  crate(roof, [0.42, 0.1, 0.46], MATERIALS.plinth, [width * 0.26, height - 0.12, -0.35]);
   const out = 0.26;
-  crate(fixed, [width * 0.74, 0.9, out], LIME, [0, 1.42, half + out / 2]);
-  for (let pane = 0; pane < 6; pane++) fixed.panel(0.33, 0.52, GLASS, { at: [((pane + 0.5) / 6 - 0.5) * width * 0.72, 1.52, half + out + 0.012], glow: 0.16 });
+  crate(fixed, [width * 0.74, 0.9, out], MATERIALS.lime, [0, 1.42, half + out / 2]);
+  for (let pane = 0; pane < 6; pane++) fixed.panel(0.33, 0.52, MATERIALS.glass, { at: [((pane + 0.5) / 6 - 0.5) * width * 0.72, 1.52, half + out + 0.012], glow: 0.16 });
   crate(roof, [width * 0.78, 0.07, out + 0.14], SHADE, [0, 1.9, half + out / 2]);
   for (const x of [-1, 0, 1]) opening(fixed, x * width * 0.3, 2.44, 0.5, 0.5, half);
-  opening(fixed, 0, 0.5, 0.56, 0.8, half, DOOR);
+  opening(fixed, 0, 0.5, 0.56, 0.8, half, MATERIALS.door);
   for (const x of [-1, 1]) opening(fixed, x * width * 0.29, 0.56, 0.56, 0.52, half);
   return shape;
 }
@@ -242,10 +235,10 @@ function plain(): PaintedShape {
   const { width, depth, height } = { ...ROW, width: 1.4 };
   const [half, eaves] = [depth / 2, height * 0.76];
   shape.coat.add(strip([[half, PLINTH_HEIGHT], [half, eaves]], -width / 2, width / 2), SHADE, COAT);
-  shape.roof.add(strip([[half + 0.03, 0], [half + 0.03, PLINTH_HEIGHT]], -width / 2, width / 2), PLINTH);
+  shape.roof.add(strip([[half + 0.03, 0], [half + 0.03, PLINTH_HEIGHT]], -width / 2, width / 2), MATERIALS.plinth);
   shape.roof.add(strip([[half + 0.12, eaves], [0, height], [-half - 0.12, eaves]], -width / 2, width / 2), SHADE);
   for (const at of [-1, 1]) shape.coat.add(side([[half, 0], [half, eaves], [0, height - 0.02], [-half, eaves], [-half, 0]], (at * width) / 2), SHADE, COAT);
-  for (const x of [-0.32, 0.32]) shape.fixed.panel(0.36, 0.42, GLASS, { at: [x, eaves * 0.62, half + 0.02], glow: 0.1 });
+  for (const x of [-0.32, 0.32]) shape.fixed.panel(0.36, 0.42, MATERIALS.glass, { at: [x, eaves * 0.62, half + 0.02], glow: 0.1 });
   return shape;
 }
 
@@ -264,10 +257,10 @@ function plainBlock(): PaintedShape {
   const { width, depth, height } = DEEP;
   const [half, front, crest] = [depth / 2, 2.85, 0.85];
   shape.coat.add(strip([[half, PLINTH_HEIGHT], [half, front]], -width / 2, width / 2), SHADE, COAT);
-  shape.roof.add(strip([[half + 0.04, 0], [half + 0.04, PLINTH_HEIGHT]], -width / 2, width / 2), PLINTH);
+  shape.roof.add(strip([[half + 0.04, 0], [half + 0.04, PLINTH_HEIGHT]], -width / 2, width / 2), MATERIALS.plinth);
   shape.roof.add(strip([[half + 0.2, front], [crest, height - 0.1], [-half, BACK]], -width / 2, width / 2), SHADE);
   for (const at of [-1, 1]) shape.parapet.add(side([[half, 0], [half, front], [crest, height], [-half, BACK], [-half, 0]], (at * width) / 2), SHADE, COAT);
-  for (const y of [0.7, 1.5, 2.36]) for (const x of [-0.4, 0.4]) shape.fixed.panel(0.42, 0.5, y < 1 && x < 0 ? DOOR : GLASS, { at: [x, y, half + 0.02], glow: 0.1 });
+  for (const y of [0.7, 1.5, 2.36]) for (const x of [-0.4, 0.4]) shape.fixed.panel(0.42, 0.5, y < 1 && x < 0 ? MATERIALS.door : MATERIALS.glass, { at: [x, y, half + 0.02], glow: 0.1 });
   return shape;
 }
 

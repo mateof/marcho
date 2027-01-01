@@ -1,4 +1,5 @@
 import type { ShapeBuilder } from '../../../core/ShapeBuilder';
+import { MATERIALS } from '../../../kit/materials';
 import { SEA_LEVEL } from '../../../maze/coast';
 import type { Spot } from '../../index';
 import { garland } from '../../porto/landmarks/praza';
@@ -31,8 +32,8 @@ export function farewell(shape: ShapeBuilder, spot: Spot, isEastWest: boolean, z
     garland(shape, spot(2.3, 5.4), spot(2.3, 9.6), 2.6, 7);
   } else if (zone === 1) {
     put(-1.9, 13.2, (part) => rowingBoat(part, 0xe0463f), SEA_LEVEL - 0.05, isEastWest ? 0.2 : 1.3);
-    for (const out of [9.4, 12.4]) for (const across of [-1.15, 1.15]) put(across, out, (part) => part.cylinder(0.14, 0.17, 2.2, 6, 0x6b4a35, { at: [0, -0.3, 0] }));
-    put(4, 7, (part) => netRacks(part, [0x2f9c86]));
+    for (const out of [9.4, 12.4]) for (const across of [-1.15, 1.15]) put(across, out, (part) => part.cylinder(0.14, 0.17, 2.2, 6, MATERIALS.darkWood, { at: [0, -0.3, 0] }));
+    put(4, 7, (part) => netRacks(part, [MATERIALS.net]));
   } else if (zone === 2) {
     put(-3.9, 6.6, oldCoach, 0, isEastWest ? 0.25 : 0.15);
     put(3.6, 8.2, (part) => palm(part, 0, 0, 3.6));
