@@ -1,4 +1,5 @@
 import type { Outfit } from '../characters/wardrobe/pieces';
+import type { OnlineRoom } from '../net/OnlineRoom';
 import type { TrickRules } from '../sim/tricks/types';
 import type { Level, MapId, MatchState, PlayerInput, SimEvent as MatchEvent } from '../sim/types';
 
@@ -18,6 +19,7 @@ export interface MatchSetup {
   rules: TrickRules;
   seats: readonly MatchSeat[];
   own?: number;
+  link?: OnlineRoom;
 }
 
 export type FreeScene = 'backdrop' | 'overview' | 'race';

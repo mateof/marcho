@@ -1,0 +1,189 @@
+import type { PlayerInput } from '../sim/types';
+import { MATCH, TICK_RATE } from '../sim/tuning';
+import { writeInput } from './inputs';
+import type { Driver } from './Hands';
+import { RaceClock } from './RaceClock';
+import { type Check, type RaceResult, readCheck, readResult } from './reports';
+import type { MessageNotice, Person, Room, StartNotice, TicksNotice } from './room';
+import { type OnlineRace, readMine, readRace, readShared, type Mine, type Shared } from './shared';
+import { Timeline } from './Timeline';
+
+export type RaceStatus = 'waiting' | 'racing' | 'reconnecting' | 'catchingUp' | 'over';
+
+export interface Mate extends Omit<Person, 'mine'> {
+  isMe: boolean;
+  isHost: boolean;
+  mine: Mine | null;
+}
+
+export interface OnlineEvents {
+  room: void;
+  start: OnlineRace;
+  status: RaceStatus;
+  drivers: readonly Driver[];
+  diverged: void;
+  message: { from: string; data: unknown };
+  closed: string;
+}
+
+type Listener<Event extends keyof OnlineEvents> = (news: OnlineEvents[Event]) => void;
+
+export class OnlineRoom {
+  status: RaceStatus = 'waiting';
+  drivers: readonly Driver[] = [];
+  isOnline = true;
+  isClosed = false;
+  hasDiverged = false;
+  returns = 0;
+  readonly checks = new Map<number, string>();
+  result: RaceResult | null = null;
+  private timeline: Timeline | null = null;
+  private clock: RaceClock | null = null;
+  private readonly listeners = new Map<keyof OnlineEvents, Set<(news: never) => void>>();
+  private readonly leaveRoom: (() => void)[];
+
+  constructor(
+    readonly room: Room,
+    private readonly now: () => number = () => performance.now(),
+  ) {
+    this.leaveRoom = [
+      room.on('room', () => this.tell('room', undefined)),
+      room.on('start', (notice) => this.begin(notice)),
+      room.on('ticks', (notice) => this.hearTicks(notice)),
+      room.on('message', (notice) => this.hearMessage(notice)),
+      room.on('link', ({ online }) => this.noteLink(online)),
+      room.on('closed', ({ reason }) => this.noteClosed(reason)),
+    ];
+  }
+
+  get isHost(): boolean {
+    return this.room.me === this.room.host;
+  }
+
+  get mates(): Mate[] {
+    const { me, host, people } = this.room;
+    return people.map(({ mine, ...person }) => ({ ...person, isMe: person.id === me, isHost: person.id === host, mine: readMine(mine) }));
+  }
+
+  get shared(): Shared | null {
+    return readShared(this.room.shared);
+  }
+
+  on<Event extends keyof OnlineEvents>(event: Event, listener: Listener<Event>): () => void {
+    const listeners = this.listeners.get(event) ?? new Set();
+    this.listeners.set(event, listeners.add(listener));
+    return () => listeners.delete(listener);
+  }
+
+  ownSeatIn({ seats }: OnlineRace): number | null {
+    const mine = this.room.people.find(({ id }) => id === this.room.me);
+    const seat = mine ? seats.findIndex(({ room }) => room === mine.seat) : -1;
+    return seat < 0 ? null : seat;
+  }
+
+  setMine(mine: Mine): void {
+    this.room.setMine(mine);
+  }
+
+  setShared(shared: Shared): void {
+    this.room.setShared(shared);
+  }
+
+  startRace(race: OnlineRace): void {
+    this.room.start({ tickMs: 1000 / TICK_RATE, setup: race });
+  }
+
+  say(data: unknown, to?: string): void {
+    this.room.send({ say: data }, to);
+  }
+
+  dispose(): void {
+    for (const leave of this.leaveRoom) leave();
+    this.listeners.clear();
+  }
+
+  timelineOf(seed: number): Timeline | null {
+    return this.timeline?.race.seed === seed ? this.timeline : null;
+  }
+
+  get isQuiet(): boolean {
+    return !this.isOnline || this.isClosed || (this.clock?.isQuiet ?? true);
+  }
+
+  tickToPlay(): number {
+    return this.clock?.tickToPlay() ?? 0;
+  }
+
+  sendInput(tick: number, input: PlayerInput): void {
+    this.room.input(tick, writeInput(input));
+  }
+
+  sendCheck(check: Check): void {
+    this.room.send({ check });
+  }
+
+  sendResult(result: RaceResult): void {
+    this.room.send({ result });
+  }
+
+  noteStatus(status: RaceStatus): void {
+    if (this.status === status) return;
+    this.status = status;
+    this.tell('status', status);
+  }
+
+  noteDrivers(drivers: readonly Driver[]): void {
+    if (drivers.length === this.drivers.length && drivers.every((driver, seat) => driver === this.drivers[seat])) return;
+    this.drivers = drivers;
+    this.tell('drivers', drivers);
+  }
+
+  noteDiverged(): void {
+    this.hasDiverged = true;
+    this.tell('diverged', undefined);
+  }
+
+  private begin(notice: StartNotice): void {
+    const race = readRace(notice.setup);
+    if (!race) {
+      console.error('The race that the room has started cannot be read');
+      this.timeline = null;
+      return;
+    }
+    this.timeline = new Timeline(race, notice);
+    this.clock = new RaceClock(notice.tickMs, this.now);
+    this.checks.clear();
+    this.result = null;
+    this.hasDiverged = false;
+    this.noteStatus('waiting');
+    this.tell('start', race);
+  }
+
+  private hearTicks(notice: TicksNotice): void {
+    if (this.timeline?.add(notice)) this.clock?.hear(this.timeline.length, notice.slack);
+  }
+
+  private hearMessage({ from, d }: MessageNotice): void {
+    if (typeof d !== 'object' || d === null) return;
+    if ('say' in d) this.tell('message', { from, data: d.say });
+    if (from !== this.room.host || !this.timeline) return;
+    const check = 'check' in d ? readCheck(d.check) : null;
+    if (check?.race === this.timeline.id && check.tick <= MATCH.limitTicks * 2) this.checks.set(check.tick, check.hash);
+    const result = 'result' in d ? readResult(d.result, this.timeline.race.seats.length) : null;
+    if (result?.race === this.timeline.id) this.result = result;
+  }
+
+  private noteLink(online: boolean): void {
+    if (online && !this.isOnline) this.returns += 1;
+    this.isOnline = online;
+  }
+
+  private noteClosed(reason: string): void {
+    this.isClosed = true;
+    this.tell('closed', reason);
+  }
+
+  private tell<Event extends keyof OnlineEvents>(event: Event, news: OnlineEvents[Event]): void {
+    for (const listener of this.listeners.get(event) ?? []) (listener as Listener<Event>)(news);
+  }
+}

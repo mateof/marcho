@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 
 const SOURCE = join(import.meta.dirname, '../../src');
-const FOLDERS = ['game', 'input', 'render', 'shell', 'ui', 'audio'];
+const FOLDERS = ['game', 'input', 'render', 'shell', 'ui', 'audio', 'net'];
 const FIRST_SEAT = [
   /\b(players|places|gulls|entrants|actors|visits|names|seats|standings|bodies\(\)|messes)\[0\]/,
   /\b(players|places|gulls): \[/,
