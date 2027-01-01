@@ -66,6 +66,11 @@ export class OnlineRun {
 
   skipOverview(): void {}
 
+  rest(): void {
+    this.input = IDLE_INPUT;
+    if (this.forecast && !this.isOver && this.link.room.racing && !this.link.isQuiet) this.ask(this.asked);
+  }
+
   advance(seconds: number): SimEvent[] {
     const events: SimEvent[] = [];
     const timeline = this.link.timelineOf(this.setup.seed);

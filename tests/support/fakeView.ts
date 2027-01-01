@@ -31,6 +31,10 @@ export class FakeView implements GameView {
   skipOverview(): void {
     this.scenes.push('skipped');
   }
+  watched: number | null = null;
+  watch(seat: number | null): void {
+    this.watched = seat;
+  }
   setInput(input: PlayerInput): void {
     this.input = input;
   }

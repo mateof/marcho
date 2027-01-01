@@ -29,6 +29,7 @@ export interface GameView {
   start(): void;
   setPaused(paused: boolean): void;
   skipOverview(): void;
+  watch(seat: number | null): void;
   setInput(input: PlayerInput): void;
   onEvents(listener: (events: readonly MatchEvent[], state: MatchState, level: Level) => void): () => void;
   onFrame(listener: (state: MatchState, level: Level) => void): () => void;

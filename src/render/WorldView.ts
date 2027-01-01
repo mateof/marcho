@@ -22,6 +22,7 @@ import { Chatter } from './effects/Chatter';
 import { type EdgeMark, EdgeMarks } from './effects/EdgeMarks';
 import { GroundEffects } from './effects/GroundEffects';
 import { InkLayer } from './effects/InkLayer';
+import { NameTags } from './effects/NameTags';
 import { markPixels, OwnMark } from './effects/OwnMark';
 import { PaintTracks } from './effects/PaintTracks';
 import { CONFETTI, CREAM, DUST, KNOCK, Particles, SPLASH, WOOL } from './effects/Particles';
@@ -74,6 +75,7 @@ const STILL_FAR = 0.72;
 const GROWN_BY = 0.86;
 const CAMERA_LAG = 0.3;
 const SOAKING = 3;
+const TURNS_TO = 0.22;
 
 export interface Snapshot {
   state: MatchState;
@@ -93,6 +95,7 @@ export interface WorldOptions {
   speech: Speech | null;
   showcaseRadius?: number;
   own?: number;
+  names?: readonly (string | null)[];
 }
 
 function decalsOf(level: Level, plaza: PlazaLook): Decal[] {
@@ -146,6 +149,7 @@ export class WorldView {
   private readonly particles: Particles;
   private readonly chatter: Chatter;
   private readonly ownMark: OwnMark | null;
+  private readonly nameTags: NameTags | null;
   private readonly groundEffects: GroundEffects;
   private readonly paintTracks: PaintTracks | null;
   private readonly tricks: TrickStage;
@@ -158,6 +162,9 @@ export class WorldView {
   private readonly look: MapLook;
   private readonly showcaseRadius: number | null;
   private readonly own: number;
+  private watched: number;
+  private gaze: { x: number; z: number } | null = null;
+  private away = { x: 0, z: 0 };
   private seconds = 0;
   private ground = 0;
   private lead = { x: 0, z: 0 };
@@ -169,9 +176,10 @@ export class WorldView {
   private hasFarShadow = false;
   private firstTickSeen: number | null = null;
 
-  private constructor({ level, entrants, atlas, speech, showcaseRadius, own = 0 }: WorldOptions) {
+  private constructor({ level, entrants, atlas, speech, showcaseRadius, own = 0, names }: WorldOptions) {
     this.level = level;
     this.own = own;
+    this.watched = own;
     this.ink = new InkLayer(own);
     this.look = lookOf(level.map);
     const { light, plaza, sea, zones } = this.look;
@@ -226,6 +234,8 @@ export class WorldView {
     this.chatter = new Chatter(level, entrants[own].role, this.vision, this.helpers, speech, own);
     this.ownMark = speech && this.showcaseRadius === null ? new OwnMark(speech('you'), own) : null;
     if (this.ownMark) this.scene.add(this.ownMark.sprite);
+    this.nameTags = names ? new NameTags(names, own, this.vision, groundAt) : null;
+    if (this.nameTags) this.scene.add(this.nameTags.group);
     const grips = {
       arm: new ShapeBuilder().box([0.12, 0.12, 1], 0xb06a8f, {}, 0.04).build(),
       beam: new ShapeBuilder().cone(0.5, 1, 4, MATERIALS.lamp, { turn: [-Math.PI / 2, 0, 0], scale: [1, 1, 0.12], glow: 1 }).build(),
@@ -255,6 +265,14 @@ export class WorldView {
       if (!isReady) world.dispose();
     }
     return world;
+  }
+
+  watch(seat: number | null): void {
+    const watched = seat ?? this.own;
+    if (watched === this.watched) return;
+    this.watched = watched;
+    const place = this.last?.places[watched];
+    if (place && this.gaze && !this.isReduced) this.away = { x: this.gaze.x - place.x, z: this.gaze.z - place.z };
   }
 
   setShadows(size: number): void {
@@ -312,14 +330,15 @@ export class WorldView {
     const journey = journeyAt(tick, this.isReduced);
     const isOverview = journey.descent <= 0;
     const me = places[this.own];
-    const wanted = groundInRace(this.level, state.players[this.own].lookoutTicks > 0);
+    const watched = places[this.watched];
+    const wanted = groundInRace(this.level, state.players[this.watched].lookoutTicks > 0);
     this.ground = this.ground === 0 ? wanted : this.ground + (wanted - this.ground) * Math.min(1, delta * (this.isReduced ? 60 : 4));
     this.aim(snapshot, journey, delta);
     this.vision.look(this.rig.camera);
     this.hazards.isInked = isInked(state, this.own);
     const bodies: Standing[] = [
       ...this.leaps,
-      ...places.filter(({ x, z }, index) => index === this.own || this.vision.sees(x, z)),
+      ...places.filter(({ x, z }, index) => index === this.watched || this.vision.sees(x, z)),
       ...(this.vision.sees(chaser.x, chaser.z) ? [{ x: chaser.x, z: chaser.z, reach: 0.6 }] : []),
       ...this.hazards.update(state, movers, this.seconds, delta, Math.min(1, Math.max(0, (journey.descent - STILL_FAR) / (GROWN_BY - STILL_FAR)))),
       ...this.helpers.update(state, this.seconds, delta),
@@ -329,9 +348,13 @@ export class WorldView {
       this.ownMark.sprite.visible = tick < -MATCH.countdownTicks;
       this.ownMark.update(me, markPixels(...this.rig.size) * this.rig.unitsPerPixel, this.groundAt(me.x, me.z));
     }
+    if (this.nameTags) {
+      this.nameTags.group.visible = tick >= -MATCH.countdownTicks;
+      this.nameTags.update(places, this.rig);
+    }
     this.signpost.group.visible = !isOverview;
-    this.walls.update(isOverview ? [] : bodies, delta, { x: me.x, z: me.z, reach: this.rig.shot.distance < DETAIL_WITHIN ? DETAIL_REACH : -Infinity, camera: this.rig.camera, tilt: this.rig.shot.tilt });
-    this.relief?.update(me, this.seconds, this.isReduced);
+    this.walls.update(isOverview ? [] : bodies, delta, { x: watched.x, z: watched.z, reach: this.rig.shot.distance < DETAIL_WITHIN ? DETAIL_REACH : -Infinity, camera: this.rig.camera, tilt: this.rig.shot.tilt });
+    this.relief?.update(watched, this.seconds, this.isReduced);
     this.land(state);
     this.players.isStill = this.isReduced;
     this.players.update(state, places, delta);
@@ -358,7 +381,7 @@ export class WorldView {
     this.sea.update(this.seconds);
     this.gulls.mesh.visible = !isOverview;
     this.gulls.update(this.isReduced ? 0 : this.seconds);
-    this.edges.update(me, this.rig, isOverview || this.showcaseRadius !== null ? [] : this.marks(snapshot));
+    this.edges.update(watched, this.rig, isOverview || this.showcaseRadius !== null ? [] : this.marks(snapshot));
     this.ink.isStill = this.isReduced;
     this.ink.update(state, this.above(me, 0), this.rig, delta);
     this.vignette.share = this.showcaseRadius === null ? easeJourney(journey.descent) : 0;
@@ -384,8 +407,8 @@ export class WorldView {
   }
 
   private aim({ state, places }: Snapshot, journey: ReturnType<typeof journeyAt>, delta: number): void {
-    const { facingX, facingZ, mode, slide } = state.players[this.own];
-    const me = places[this.own];
+    const { facingX, facingZ, mode, slide } = state.players[this.watched];
+    const me = places[this.watched];
     const pull = mode === 'running' && state.tick >= 0 && !this.isReduced ? (slide ? LEAD_ON_A_SLIDE : LEAD) : 0;
     const ease = Math.min(1, delta * 2.6);
     this.lead.x += (facingX * pull - this.lead.x) * ease;
@@ -396,7 +419,10 @@ export class WorldView {
     const [width, height] = rig.size;
     const ground = this.groundAt(me.x, me.z);
     this.eyeHeight = this.eyeHeight === null ? ground : this.eyeHeight + (ground - this.eyeHeight) * (1 - Math.exp(-delta / CAMERA_LAG));
-    const at = { x: me.x + this.lead.x + sway, z: me.z + this.lead.z, tilt: CAMERA_TILT, height: this.eyeHeight };
+    const turned = this.isReduced ? 0 : Math.exp(-delta / TURNS_TO);
+    this.away = { x: this.away.x * turned, z: this.away.z * turned };
+    this.gaze = { x: me.x + this.away.x, z: me.z + this.away.z };
+    const at = { x: this.gaze.x + this.lead.x + sway, z: this.gaze.z + this.lead.z, tilt: CAMERA_TILT, height: this.eyeHeight };
     if (showcaseRadius !== null) rig.show({ ...at, distance: frameCircle(showcaseRadius, rig.aspect) }, rig.freeCentre, 1);
     else {
       const below = { ...at, distance: frameGround(this.ground, { width, height }) };
@@ -434,7 +460,7 @@ export class WorldView {
   }
 
   private marks({ state, chaser, movers, gulls, bodies, places }: Snapshot): EdgeMark[] {
-    const { own } = this;
+    const own = this.watched;
     const me = places[own];
     const marks: EdgeMark[] = [];
     if (state.chaser.target === own && (state.chaser.mode === 'warning' || state.chaser.mode === 'chasing')) marks.push({ x: chaser.x, z: chaser.z, kind: 'chaser' });
@@ -443,7 +469,7 @@ export class WorldView {
       const isTraveller = this.level.hazards[hazard].track.length > 0;
       if (isTraveller && isOnTheRoad(mover, poseOfHazard(this.level, state, hazard)) && lengthOf(x - me.x, z - me.z) <= MOVER_HEARD) marks.push({ x, z, kind: 'mover' });
     }
-    const lambona = gulls[own].phase === 'following' ? this.lambonas.whereOwnIs() : null;
+    const lambona = own === this.own && gulls[own].phase === 'following' ? this.lambonas.whereOwnIs() : null;
     if (lambona) marks.push({ x: lambona.x, z: lambona.z, kind: 'gull' });
     for (const shell of bodies) if (shell.trick === 'vieira' && isComingAt(this.level, shell, me) && !isStillHarmlessTo(shell, own)) marks.push({ x: shell.x, z: shell.z, kind: 'shell' });
     for (const { trick, by, victim } of state.tricks?.threats ?? []) if (trick === 'orballo' && victim === own) marks.push({ x: places[by].x, z: places[by].z, kind: 'cloud' });
@@ -508,6 +534,7 @@ export class WorldView {
     ]) part.dispose();
     this.relief?.dispose();
     this.ownMark?.dispose();
+    this.nameTags?.dispose();
     this.paintTracks?.dispose();
     this.sun.shadow.map?.dispose();
     this.sun.dispose();

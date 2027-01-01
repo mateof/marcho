@@ -6,7 +6,6 @@ import type { Speech } from '../render/effects/Bubbles';
 import { firstGuess, QUALITY_PRESETS, QualityGovernor, type QualityLevel } from '../render/quality';
 import { Showroom } from '../render/Showroom';
 import { WorldView } from '../render/WorldView';
-import { IDLE_INPUT } from '../sim/match';
 import { levelSteps } from '../sim/maze/generate';
 import { NO_TRICKS } from '../sim/tricks';
 import { MATCH, TICK_RATE } from '../sim/tuning';
@@ -142,7 +141,7 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
     checkTurn();
     const entrants = setup.seats.map(entrantOf);
     const level = await inSlices(levelSteps(setup.difficulty, setup.seed, setup.round, setup.map), () => {});
-    const world = await inSlices(WorldView.assemble({ level, entrants, atlas, speech: options.speech ?? null, showcaseRadius, own: setup.own }), onProgress);
+    const world = await inSlices(WorldView.assemble({ level, entrants, atlas, speech: options.speech ?? null, showcaseRadius, own: setup.own, names: setup.link && setup.seats.map(({ name }) => name ?? null) }), onProgress);
     try {
       const { clientWidth, clientHeight } = canvas;
       world.rig.resize(Math.max(1, clientWidth), Math.max(1, clientHeight));
@@ -242,13 +241,16 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
     setPaused(paused) {
       isPaused = paused;
       if (playing?.run.isOnline) {
-        if (paused) playing.run.input = IDLE_INPUT;
+        if (paused) playing.run.rest();
         return;
       }
       before = null;
     },
     skipOverview() {
       if (mode === 'match') playing?.run.skipOverview();
+    },
+    watch(seat) {
+      if (mode === 'match') playing?.world.watch(seat);
     },
     setInput(input) {
       if (playing && mode === 'match') playing.run.input = input;
