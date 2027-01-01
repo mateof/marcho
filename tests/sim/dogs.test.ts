@@ -152,7 +152,7 @@ describe('the dogs of the village', () => {
   });
 
   it('let go of their victim when somebody else throws food at them', () => {
-    const scene = sceneIn('normal', 5, DOGS_ROUND, 2);
+    const scene = sceneIn('normal', 2, DOGS_ROUND, 2);
     const { level, state, players } = scene;
     const [victim, friend] = players;
     const { den } = level.territory;

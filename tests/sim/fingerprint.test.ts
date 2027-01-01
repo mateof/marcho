@@ -6,8 +6,8 @@ import { DIFFICULTIES, type Difficulty } from '../../src/sim/types';
 import { runRace } from '../../tools/balance/race';
 
 const KNOWN: readonly [Difficulty, number, string, string][] = [
-  ['easy', 0, '932bede8', '547b2490'],
-  ['normal', 1, '5aa76a3d', 'af45650f'],
+  ['easy', 0, 'f30b9173', '102c07a9'],
+  ['normal', 1, '15ee8328', '4ffd9e26'],
   ['hard', 2, '373f2978', '6ac033dd'],
 ];
 

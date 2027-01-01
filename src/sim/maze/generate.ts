@@ -108,7 +108,7 @@ function* tryLevel(difficulty: Difficulty, seed: number, attempt: number, round:
   const { size } = RULES[difficulty];
   const rules = rulesOf(map);
   const grid = carve(size, random);
-  const routes = openRoutes(grid, rules.longRoute[difficulty], random);
+  const routes = openRoutes(grid, rules.longRoute[difficulty], rules.shortSaves[difficulty], random);
   if (!routes) return null;
   yield;
   openLoops(

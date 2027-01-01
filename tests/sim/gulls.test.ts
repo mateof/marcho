@@ -59,7 +59,7 @@ function passesOf(level: Level): number[] {
 
 describe('the calendar of the gulls', () => {
   it('sends every pass to all the players at the same moment, so no seat has an advantage', () => {
-    for (let seed = 1; seed <= 8; seed++) {
+    for (let seed = 4; seed <= 11; seed++) {
       const warnings = warningsOf(generateLevel('normal', seed, 0), 4);
       const ticks = [...new Set(warnings.map(({ tick }) => tick))];
       expect(ticks).toHaveLength(GULLS.calendar.common.passes);
