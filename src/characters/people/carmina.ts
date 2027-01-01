@@ -1,6 +1,7 @@
 import { FaceSculptor, type FaceSpec } from '../face';
 import { hairCap, lock } from '../hair';
 import type { Person } from './person';
+import { TONES } from '../tones';
 
 const HAIR = 0x3a2230;
 const STREAK = 0x5f3a44;
@@ -35,11 +36,11 @@ export const carmina: Person = {
       line: (around) => Math.max(-0.5, 0.8 - Math.abs(around) * 0.34 - Math.max(0, Math.abs(around) - 0.8) * 1.5),
     });
     for (const side of [-1, 1]) {
-      sculpt.blob([side * 0.322, 1.0, 0.07], [0.022, 0.036, 0.022], 5, 3, { bone: 'head', color: 0xffc22e, glow: 0.25 });
+      sculpt.blob([side * 0.322, 1.0, 0.07], [0.022, 0.036, 0.022], 5, 3, { bone: 'head', color: TONES.gold, glow: 0.25 });
       lock(sculpt, { points: [[side * 0.3, 1.2, 0.16], [side * 0.335, 1.12, 0.14], [side * 0.325, 1.04, 0.13], [side * 0.35, 0.99, 0.13]], sizes: [0.02, 0.034, 0.026, 0], color: STREAK, tip: HAIR });
     }
-    sculpt.blob([-0.13, 1.06, 0.292], [0.02, 0.013, 0.006], 5, 1, { bone: 'head', color: 0xfffaf0 });
-    sculpt.blob([0.17, 1.23, 0.258], [0.018, 0.012, 0.006], 5, 1, { bone: 'head', color: 0xfffaf0 });
+    sculpt.blob([-0.13, 1.06, 0.292], [0.02, 0.013, 0.006], 5, 1, { bone: 'head', color: TONES.white });
+    sculpt.blob([0.17, 1.23, 0.258], [0.018, 0.012, 0.006], 5, 1, { bone: 'head', color: TONES.white });
   },
   prop() {},
 };

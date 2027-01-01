@@ -14,8 +14,6 @@ export interface Clip {
   at(seconds: number): Pose;
 }
 
-export const TAU = Math.PI * 2;
-
 export const turned = (x: number, y = 0, z = 0): Quaternion => new Quaternion().setFromEuler(new Euler(x, y, z));
 
 export const stillPose = (): Pose => ({ bones: {}, faces: {}, shift: [0, 0, 0], stretch: 1 });

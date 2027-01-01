@@ -1,7 +1,7 @@
+import { dorna } from '../../kit/landmarks/shore';
 import { SEA_LEVEL } from '../../maze/coast';
 import type { WalledLook } from '../index';
 import { farewell } from './landmarks/farewell';
-import { dorna } from './landmarks/praia';
 import { miniature } from './miniature';
 import postcard from './postcard.webp';
 import { zones } from './zones';

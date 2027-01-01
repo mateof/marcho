@@ -2,8 +2,8 @@ import { type BufferGeometry } from 'three';
 import { ShapeBuilder } from '../../../core/ShapeBuilder';
 import { scatter, WALL } from '../../../maze/wallLayout';
 
-const STONES = [0x64705a, 0x56684a, 0x4a5a45, 0x5c6b5e, 0x6d7460];
-const MOSS = [0x5f7a3c, 0x6f8b45];
+export const STONES = [0x64705a, 0x56684a, 0x4a5a45, 0x5c6b5e, 0x6d7460];
+export const MOSS = [0x5f7a3c, 0x6f8b45];
 
 function stone(shape: ShapeBuilder, seed: number, x: number, y: number, z: number, width: number, height: number, depth: number): void {
   const chance = (index: number): number => scatter(seed, index, 3);
@@ -41,7 +41,7 @@ export function corredoiraRun(variant: number): BufferGeometry {
   );
   if (variant === 2) {
     for (const [x, z] of [[0.7, 0.05]]) {
-      shape.cone(0.07, 0.42, 4, 0x5f7a3c, { at: [x, height + 0.16, z], turn: [z * 3, 0, (x - 0.75) * -1.4] });
+      shape.cone(0.07, 0.42, 4, MOSS[0], { at: [x, height + 0.16, z], turn: [z * 3, 0, (x - 0.75) * -1.4] });
       shape.ball(0.075, 0xffd34d, { at: [x + (x - 0.75) * 0.2, height + 0.36, z] }, 5, 3);
     }
   }

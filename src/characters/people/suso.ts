@@ -1,5 +1,5 @@
 import { Color } from 'three';
-import { FaceSculptor, type FaceSpec, onHead } from '../face';
+import { FaceSculptor, type FaceSpec, onHead, pointsOnFace } from '../face';
 import { hairCap, lock } from '../hair';
 import { mix } from '../math';
 import { scraper } from '../wardrobe/scraper';
@@ -57,15 +57,12 @@ export const suso: Person = {
       },
     });
     for (const side of [-1, 1]) {
-      const near = onHead(side * 0.03, -0.27, 0.036, FACE);
-      const middle = onHead(side * 0.2, -0.31, 0.046, FACE);
-      const far = onHead(side * 0.4, -0.26, 0.042, FACE);
-      const tip = onHead(side * 0.52, -0.14, 0.04, FACE);
-      lock(sculpt, { points: [near, middle, far, tip].map(({ x, y, z }) => [x, y, z] as const), sizes: [0.024, 0.034, 0.024, 0], color: STREAK, tip: HAIR, front: [0, 0, 1], sides: 4 });
+      const points = pointsOnFace([[0.03, -0.27, 0.036], [0.2, -0.31, 0.046], [0.4, -0.26, 0.042], [0.52, -0.14, 0.04]], FACE, side);
+      lock(sculpt, { points, sizes: [0.024, 0.034, 0.024, 0], color: STREAK, tip: HAIR, front: [0, 0, 1], sides: 4 });
     }
     for (const [across, reach, thick] of [[-0.3, 0.13, 0.05], [-0.08, 0.17, 0.058], [0.16, 0.15, 0.05]]) {
-      const [root, middle, tip] = [[across, 0.8, 0.02], [across + reach, 0.62, 0.045], [across + reach * 2.6, 0.56, 0.03]].map(([around, up, lift]) => onHead(around, up, lift));
-      lock(sculpt, { points: [root, middle, tip].map(({ x, y, z }) => [x, y, z] as const), sizes: [thick, thick * 0.9, 0], flat: 0.5, color: STREAK, tip: HAIR, front: [0, 0.4, 1] });
+      const points = pointsOnFace([[across, 0.8, 0.02], [across + reach, 0.62, 0.045], [across + reach * 2.6, 0.56, 0.03]]);
+      lock(sculpt, { points, sizes: [thick, thick * 0.9, 0], flat: 0.5, color: STREAK, tip: HAIR, front: [0, 0.4, 1] });
     }
   },
   prop(sculpt) {

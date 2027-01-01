@@ -1,8 +1,9 @@
 import { Color, Vector3 } from 'three';
 import { FaceSculptor, type FaceSpec } from '../face';
 import { hairCap } from '../hair';
-import { arm, belt, FRONT, hand, leg, patch, SIDES, skirtSkin, torso } from '../limbs';
+import { belt, dressedArm, FRONT, leg, patch, SIDES, skirtSkin, torso } from '../limbs';
 import { type Detail, loftSurface, Sculpt, type Station, type Surface } from '../Sculpt';
+import { TONES } from '../tones';
 import { ankle, foot } from '../wardrobe/shoes';
 
 const HAIR = 0xb8703a;
@@ -33,7 +34,7 @@ const skirt = (sculpt: Sculpt): void => {
     return { at: lowered(hanging), morphs: { prop: lowered(open) } };
   };
   const columns = 16;
-  sculpt.grid({ columns, rows: 3, bone: skirtSkin, color: ({ u, v }) => (v < 0.05 ? new Color(0xffd257) : BLUE.clone().lerp(DEEP, (Math.round(u * columns) % 2) * 0.55)), ...layer(0, false) });
+  sculpt.grid({ columns, rows: 3, bone: skirtSkin, color: ({ u, v }) => (v < 0.05 ? new Color(TONES.paleGold) : BLUE.clone().lerp(DEEP, (Math.round(u * columns) % 2) * 0.55)), ...layer(0, false) });
   sculpt.grid({ columns, rows: 3, bone: skirtSkin, shade: 0.4, color: ({ v }) => new Color(v < 0.05 ? 0xffb8c4 : 0xfff6e6), ...layer(0.02, true) });
 };
 
@@ -42,7 +43,7 @@ const braid = (sculpt: Sculpt): void => {
   sculpt.loft({
     sides: 6,
     bone: 'back',
-    color: ({ v }) => new Color(v > 0.8 && v < 0.93 ? 0xffc22e : Math.round(v * beads) % 2 ? HAIR : STREAK),
+    color: ({ v }) => new Color(v > 0.8 && v < 0.93 ? TONES.gold : Math.round(v * beads) % 2 ? HAIR : STREAK),
     stations: Array.from({ length: beads + 1 }, (_, index) => {
       const share = index / beads;
       const size = index === beads ? 0 : (index % 2 ? 0.066 : 0.046) * (1 - share * 0.3);
@@ -61,28 +62,26 @@ export function sculptBalbina(detail?: Detail): Sculpt {
   const sculpt = new Sculpt(detail);
   new FaceSculptor(sculpt, FACE).head().nose().mouths('even');
   hairCap(sculpt, { color: HAIR, streak: STREAK, lift: 0.024, crown: 0.02, columns: 16, rows: 3, line: (around) => Math.max(-0.5, 0.8 - Math.abs(around) * 0.28 - Math.max(0, Math.abs(around) - 0.85) * 1.7) });
-  for (const side of SIDES) sculpt.blob([side * 0.325, 1.01, 0.06], [0.02, 0.034, 0.02], 5, 3, { bone: 'head', color: 0xffd257, glow: 0.2 });
-  sculpt.blob([0.19, 1.07, 0.268], [0.04, 0.02, 0.008], 6, 1, { bone: 'head', color: 0xfffaf0 });
+  for (const side of SIDES) sculpt.blob([side * 0.325, 1.01, 0.06], [0.02, 0.034, 0.02], 5, 3, { bone: 'head', color: TONES.paleGold, glow: 0.2 });
+  sculpt.blob([0.19, 1.07, 0.268], [0.04, 0.02, 0.008], 6, 1, { bone: 'head', color: TONES.white });
   braid(sculpt);
-  torso(sculpt, 0xfffaf0, { from: 2 });
+  torso(sculpt, TONES.white, { from: 2 });
   for (const middle of [FRONT, FRONT + 0.5]) patch(sculpt, [middle - 0.17, middle + 0.17], [0.53, 0.785], 0.016, 4, 3, { color: BLUE.getHex() });
-  belt(sculpt, [0.505, 0.55], 0.022, 0xffd257);
+  belt(sculpt, [0.505, 0.55], 0.022, TONES.paleGold);
   skirt(sculpt);
   sculpt.grid({
     columns: 4,
     rows: 2,
     bone: skirtSkin,
-    color: ({ v, u }) => new Color(v < 0.05 || u < 0.05 || u > 0.95 ? 0xffb8c4 : 0xfffaf0),
+    color: ({ v, u }) => new Color(v < 0.05 || u < 0.05 || u > 0.95 ? 0xffb8c4 : TONES.white),
     at: (u, v) => new Vector3((0.5 - u) * -0.3, 0.52 - (1 - v) * 0.26, 0.168 + (1 - v) * 0.088 - (u - 0.5) ** 2 * 0.16),
     morphs: { prop: (u, v) => new Vector3((0.5 - u) * -0.4, 0.535 - (1 - v) * 0.13, 0.17 + (1 - v) * 0.3 - (u - 0.5) ** 2 * 0.16) },
   });
   for (const side of SIDES) {
     leg(sculpt, side, [[0.44, 0.07], [0.26, 0.066], [0.15, 0.056]], 0xfff6e6);
     ankle(sculpt, side, [[0.05, 0.052], [0.17, 0.057]], () => new Color(0xfff6e6));
-    foot(sculpt, side, [[-0.078, 0.042, 0, 0], [-0.065, 0.042, 0.05, 0.042], [0.07, 0.04, 0.064, 0.04], [0.145, 0.036, 0.046, 0.032], [0.16, 0.034, 0, 0]], ({ y }) => new Color(y < 0.02 ? 0xe9c46a : 0xc4263c));
-    arm(sculpt, side, [0.066, 0.092, 0.092, 0.06], 0xfffaf0);
-    arm(sculpt, side, [0.044, 0.038, 0.034, 0.02], FACE.skin, {}, 3);
-    hand(sculpt, side, FACE.skin, 'fist');
+    foot(sculpt, side, [[-0.078, 0.042, 0, 0], [-0.065, 0.042, 0.05, 0.042], [0.07, 0.04, 0.064, 0.04], [0.145, 0.036, 0.046, 0.032], [0.16, 0.034, 0, 0]], ({ y }) => new Color(y < 0.02 ? TONES.brass : 0xc4263c));
+    dressedArm(sculpt, side, { sleeve: [0.066, 0.092, 0.092, 0.06], cloth: TONES.white, wrist: [0.044, 0.038, 0.034, 0.02], skin: FACE.skin, pose: 'fist' });
     castanets(sculpt, side);
   }
   return sculpt;

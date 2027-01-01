@@ -33,6 +33,8 @@ export const KIND_WARNINGS: Readonly<Record<string, Play>> = {
   necoras: knocks([1700, 1850, 1650, 1900, 1750, 1950], 0.045, 0.03),
   charcos: voice([[300, 620], [360, 760], [320, 700]], 0.11, 0.08, 'sine'),
   marea: together(sweep(300, 1100, 0.5, 0.8), knocks([620, 540], 0.16, 0.08, 'triangle')),
+  vento: together(sweep(260, 1900, 0.8, 2.4), sweep(700, 2600, 0.5, 5), knocks([2900, 2500, 3100, 2700], 0.1, 0.02, 'triangle')),
+  farol: together(knocks([820, 1240], 0.12, 0.05, 'triangle'), voice([[520, 880]], 0.1, 0.32, 'sine')),
   berberechos: knocks([2100, 1500], 0.09, 0.05, 'triangle'),
   percebes: together(voice([[320, 210]], 0, 0.22, 'sine'), sweep(900, 400, 0.25)),
   navallas: voice([[260, 1500]], 0, 0.16, 'triangle'),

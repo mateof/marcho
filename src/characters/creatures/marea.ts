@@ -1,6 +1,7 @@
 import { Color, Vector3 } from 'three';
 import type { BoneSpec, Point } from '../rig';
 import { type Detail, Sculpt } from '../Sculpt';
+import { TONES } from '../tones';
 
 const WATER = new Color(0x3fa4bf);
 const FOAM = new Color(0xf4fdff);
@@ -29,7 +30,7 @@ const spout = (sculpt: Sculpt): void => {
 };
 
 const bucket = (sculpt: Sculpt): void => {
-  sculpt.loft({ sides: 10, bone: 'bucket', color: ({ v }) => new Color(v > 0.35 && v < 0.65 ? 0xfffaf0 : RED), stations: [{ at: [0, 0.02, 0], x: 0, z: 0 }, { at: [0, 0.02, 0], x: 0.12, z: 0.12 }, { at: [0, 0.14, 0], x: 0.145, z: 0.145 }, { at: [0, 0.22, 0], x: 0.16, z: 0.16 }, { at: [0, 0.32, 0], x: 0.185, z: 0.185 }, { at: [0, 0.32, 0], x: 0.16, z: 0.16 }, { at: [0, 0.24, 0], x: 0, z: 0 }] });
+  sculpt.loft({ sides: 10, bone: 'bucket', color: ({ v }) => new Color(v > 0.35 && v < 0.65 ? TONES.white : RED), stations: [{ at: [0, 0.02, 0], x: 0, z: 0 }, { at: [0, 0.02, 0], x: 0.12, z: 0.12 }, { at: [0, 0.14, 0], x: 0.145, z: 0.145 }, { at: [0, 0.22, 0], x: 0.16, z: 0.16 }, { at: [0, 0.32, 0], x: 0.185, z: 0.185 }, { at: [0, 0.32, 0], x: 0.16, z: 0.16 }, { at: [0, 0.24, 0], x: 0, z: 0 }] });
   const handle: Point[] = [[-0.18, 0.32, 0], [-0.13, 0.44, 0.05], [0, 0.5, 0.08], [0.13, 0.44, 0.05], [0.18, 0.32, 0]];
   sculpt.loft({ sides: 4, bone: 'bucket', front: [0, 0, 1], color: 0x4a3a5c, stations: handle.map((at) => ({ at, x: 0.014, z: 0.014 })) });
 };

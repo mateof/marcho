@@ -8,6 +8,7 @@ export interface BlockRules {
 export interface ReliefRules {
   hills: number;
   top: number;
+  zone?: number;
   drops: Record<Difficulty, number>;
 }
 

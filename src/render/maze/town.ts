@@ -18,6 +18,7 @@ export interface Building {
   zone: number;
   coat: number;
   shade: number;
+  pick: number;
 }
 
 const CORNER = 0.75;
@@ -29,7 +30,7 @@ const ROW_HEIGHTS = { x: [1.16, 1.46], z: [1.34, 1.42] } as const;
 const BLOCK_HEIGHTS = { least: 3.15, spread: 0.3 };
 const TOUCHING = 0.35;
 
-type Plot = Omit<Building, 'zone' | 'coat' | 'shade'>;
+type Plot = Omit<Building, 'zone' | 'coat' | 'shade' | 'pick'>;
 
 export function isBeside(one: Plot, other: Plot): boolean {
   return Math.abs(other.x - one.x) < (one.width + other.width) / 2 + TOUCHING && Math.abs(other.z - one.z) < (one.depth + other.depth) / 2 + TOUCHING;
@@ -50,7 +51,7 @@ export function layTown(level: Level, coats: readonly (readonly number[])[]): Bu
     const beside = buildings.filter((other) => isBeside(plot, other));
     const free = coats[zone].filter((coat) => beside.every((other) => other.coat !== coat));
     const choices = free.length > 0 ? free : coats[zone];
-    buildings.push({ ...plot, zone, coat: choices[Math.floor(chanceAt(x, z, 1) * choices.length)], shade: 0.82 + chanceAt(x, z, 8) * 0.36 });
+    buildings.push({ ...plot, zone, coat: choices[Math.floor(chanceAt(x, z, 1) * choices.length)], shade: 0.82 + chanceAt(x, z, 8) * 0.36, pick: chanceAt(x, z, 10) });
   };
 
   const hasWall = (row: number, column: number, along: 'x' | 'z'): boolean => {

@@ -1,13 +1,14 @@
 import { Color, Vector3 } from 'three';
 import { FaceSculptor, type FaceSpec, onHead } from '../face';
-import { arm, belt, FRONT, hand, leg, patch, SIDES, skirtSkin, torso } from '../limbs';
+import { belt, dressedArm, FRONT, leg, patch, SIDES, skirtSkin, torso } from '../limbs';
 import type { Point } from '../rig';
 import { type Detail, Sculpt } from '../Sculpt';
+import { TONES } from '../tones';
 import { ankle, foot } from '../wardrobe/shoes';
 
-const GOLD = 0xffc22e;
+const GOLD = TONES.gold;
 const RED = 0xd23a3a;
-const YARN = [0xff7a4a, 0x5fc8b0, 0xffc22e, 0xe86a9a];
+const YARN = [0xff7a4a, 0x5fc8b0, TONES.gold, 0xe86a9a];
 
 const FACE: FaceSpec = {
   skin: 0xf8d3b0,
@@ -40,7 +41,7 @@ const crab = (sculpt: Sculpt): void => {
   const [y, z] = [1.62, 0.215];
   sculpt.blob([0, y, z], [0.12, 0.09, 0.035], 9, 4, { bone: 'head', color: ({ v }) => new Color(0xf2603a).lerp(new Color(0xffa06a), v > 0.6 ? 0.8 : 0) });
   for (const side of SIDES) {
-    sculpt.blob([side * 0.04, y + 0.03, z + 0.034], [0.02, 0.024, 0.012], 6, 2, { bone: 'head', color: 0x2a1830 });
+    sculpt.blob([side * 0.04, y + 0.03, z + 0.034], [0.02, 0.024, 0.012], 6, 2, { bone: 'head', color: TONES.outline });
     for (const drop of [0, 1, 2]) {
       const points: Point[] = [[side * 0.09, y - drop * 0.03, z], [side * 0.17, y + 0.045 - drop * 0.055, z], [side * 0.2, y - 0.03 - drop * 0.05, z]];
       sculpt.loft({ sides: 3, bone: 'head', front: [0, 0, 1], color: 0xd9482a, stations: points.map((at, index) => ({ at, x: [0.016, 0.014, 0][index], z: [0.014, 0.012, 0][index] })) });
@@ -105,13 +106,13 @@ const bells = (sculpt: Sculpt): void => {
 };
 
 const breeches = (sculpt: Sculpt): void => {
-  const fringes = [0xfffaf0, 0xff8ab0, 0xfffaf0, 0x5fc8b0, 0xfffaf0];
-  sculpt.blob([0, 0.42, 0], [0.19, 0.095, 0.156], 10, 2, { bone: 'hips', color: 0xfffaf0 });
+  const fringes = [TONES.white, 0xff8ab0, TONES.white, 0x5fc8b0, TONES.white];
+  sculpt.blob([0, 0.42, 0], [0.19, 0.095, 0.156], 10, 2, { bone: 'hips', color: TONES.white });
   for (const side of SIDES) {
     leg(sculpt, side, [[0.43, 0.095], [0.385, 0.108], [0.34, 0.098], [0.3, 0.112], [0.25, 0.098], [0.215, 0.1], [0.2, 0.07]], ({ v }) => new Color(fringes[Math.round(v * 6) % 5]));
-    leg(sculpt, side, [[0.21, 0.066], [0.1, 0.056]], 0xfffaf0);
+    leg(sculpt, side, [[0.21, 0.066], [0.1, 0.056]], TONES.white);
     ankle(sculpt, side, [[0.05, 0.056], [0.12, 0.062]], () => new Color(0x2a1a30));
-    foot(sculpt, side, [[-0.078, 0.042, 0, 0], [-0.065, 0.042, 0.05, 0.042], [0.07, 0.042, 0.066, 0.042], [0.145, 0.036, 0.048, 0.032], [0.16, 0.034, 0, 0]], ({ y }) => new Color(y < 0.02 ? 0xe9c46a : 0x2a1a30));
+    foot(sculpt, side, [[-0.078, 0.042, 0, 0], [-0.065, 0.042, 0.05, 0.042], [0.07, 0.042, 0.066, 0.042], [0.145, 0.036, 0.048, 0.032], [0.16, 0.034, 0, 0]], ({ y }) => new Color(y < 0.02 ? TONES.brass : 0x2a1a30));
   }
 };
 
@@ -126,15 +127,13 @@ export function sculptPeliqueiro(detail?: Detail): Sculpt {
   yarnMask(sculpt);
   mitre(sculpt);
   torso(sculpt, 0x3a4fa0, { from: 1, lift: 0.004 });
-  patch(sculpt, [FRONT - 0.09, FRONT + 0.09], [0.56, 0.78], 0.02, 2, 1, { color: 0xfffaf0 });
+  patch(sculpt, [FRONT - 0.09, FRONT + 0.09], [0.56, 0.78], 0.02, 2, 1, { color: TONES.white });
   breeches(sculpt);
   cape(sculpt);
   bells(sculpt);
   sculpt.grid({ columns: 1, rows: 2, bone: skirtSkin, color: ({ v }) => new Color(v < 0.1 ? GOLD : RED), at: (u, v) => new Vector3(0.09 + u * 0.075, 0.25 + v * 0.24, 0.215 - v * 0.02) });
   for (const side of SIDES) {
-    arm(sculpt, side, [0.062, 0.08, 0.078, 0.066, 0.058], ({ v }) => new Color(v > 0.9 ? GOLD : 0x3a4fa0));
-    arm(sculpt, side, [0.05, 0.04, 0.02], 0xfffaf0, {}, 4);
-    hand(sculpt, side, 0xfffaf0, side > 0 ? 'fist' : 'relaxed');
+    dressedArm(sculpt, side, { sleeve: [0.062, 0.08, 0.078, 0.066, 0.058], cloth: ({ v }) => new Color(v > 0.9 ? GOLD : 0x3a4fa0), wrist: [0.05, 0.04, 0.02], skin: TONES.white, pose: side > 0 ? 'fist' : 'relaxed' });
   }
   ribbonWhip(sculpt);
   return sculpt;

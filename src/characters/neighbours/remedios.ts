@@ -1,13 +1,14 @@
 import { Color } from 'three';
 import { FaceSculptor, type FaceSpec } from '../face';
 import { hairCap } from '../hair';
-import { arm, FRONT, hand, patch, SIDES, torso } from '../limbs';
+import { dressedArm, FRONT, patch, SIDES, torso } from '../limbs';
 import type { Point } from '../rig';
 import { type Detail, Sculpt } from '../Sculpt';
+import { TONES } from '../tones';
 
 const HAIR = 0x8a8494;
 const STREAK = 0xb8b0c4;
-const WHITE = 0xfffaf0;
+const WHITE = TONES.white;
 
 const FACE: FaceSpec = {
   skin: 0xf6bc98,
@@ -54,7 +55,7 @@ const oven = (sculpt: Sculpt): void => {
   mouth(0.25, 0.018, 0x3a1826, 0);
   mouth(0.16, 0.022, 0xff8a3a, 0.8);
   for (const side of SIDES) {
-    sculpt.box([side * 0.5, 0.79, FRONT_FACE - 0.16], [0.07, 0.36, 0.07], { bone: 'stand', color: 0x8a5a33 });
+    sculpt.box([side * 0.5, 0.79, FRONT_FACE - 0.16], [0.07, 0.36, 0.07], { bone: 'stand', color: TONES.wood });
     sculpt.blob([side * 0.4, 0.68, FRONT_FACE - 0.02], [0.1, 0.055, 0.075], 7, 4, { bone: 'stand', color: ({ v }) => new Color(0xc97f3a).lerp(new Color(0xf3c67a), v > 0.6 ? 0.6 : 0) });
   }
 };
@@ -85,9 +86,7 @@ export function sculptRemedios(detail?: Detail): Sculpt {
   patch(sculpt, [FRONT - 0.14, FRONT + 0.14], [0.5, 0.77], 0.03, 4, 3, { color: WHITE });
   sculpt.loft({ sides: 8, bone: 'chest', color: WHITE, stations: [{ at: [0, 0.815, 0.004], x: 0.14, z: 0.125 }, { at: [0, 0.862, 0.004], x: 0.1, z: 0.092 }] });
   for (const side of SIDES) {
-    arm(sculpt, side, [0.07, 0.092, 0.092, 0.072], 0xe86a8a);
-    arm(sculpt, side, [0.054, 0.046, 0.04, 0.02], FACE.skin, {}, 3);
-    hand(sculpt, side, FACE.skin);
+    dressedArm(sculpt, side, { sleeve: [0.07, 0.092, 0.092, 0.072], cloth: 0xe86a8a, wrist: [0.054, 0.046, 0.04, 0.02], skin: FACE.skin });
   }
   oven(sculpt);
   peel(sculpt);

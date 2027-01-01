@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { ARM_TURNS } from '../creatures/polbo';
-import { type Clip, type Pose, stillPose, TAU, turned } from './pose';
-import { smooth } from '../math';
+import { type Clip, type Pose, stillPose, turned } from './pose';
+import { smooth, TAU } from '../math';
 
 export const POLBO_CLIPS = ['asleep', 'warning', 'watching'] as const;
 export type PolboClip = (typeof POLBO_CLIPS)[number];

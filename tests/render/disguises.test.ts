@@ -58,6 +58,8 @@ it.each([
   ['redes', 'percebes', 'wave', 'marea'],
   ['redes', 'berberechos', 'sinking', 'charcos'],
   ['redes', 'moncho', 'barLow', 'pintor'],
+  ['coruna', 'percebes', 'wave', 'vento'],
+  ['coruna', 'polbo', 'gaze', 'farol'],
   ['porto', 'percebes', 'wave', 'percebes'],
   ['porto', 'berberechos', 'sinking', 'berberechos'],
   ['porto', 'moncho', 'barLow', 'moncho'],
@@ -67,6 +69,14 @@ it.each([
   const drawn = [...single.mock.calls, ...flock.mock.calls].map(([role]) => role);
   expect(drawn).toContain(model);
   if (model !== kind) expect(drawn).not.toContain(kind);
+  world.dispose();
+});
+
+it.each([['coruna', 'refacho'], ['redes', 'onda'], ['porto', 'onda']] as const)('rolls along the corridor of %s the model of %s', (map, model) => {
+  const [single, flock] = [vi.spyOn(Cloakroom.prototype, 'single'), vi.spyOn(Cloakroom.prototype, 'flock')];
+  const { world } = stageOf(map, 'percebes', 'wave');
+  const drawn: string[] = [...single.mock.calls, ...flock.mock.calls].map(([role]) => role);
+  expect(drawn.filter((role) => role === 'refacho' || role === 'onda')).toEqual([model]);
   world.dispose();
 });
 
@@ -118,5 +128,27 @@ it.each([['redes', 'xabaril', 'suitcase'], ['redes', 'cans', 'paw'], ['porto', '
   const corners = Array.from({ length: spots.count }, (_, index) => index).filter((index) => spots.getX(index) === 0 && spots.getY(index) === 1);
   const kinds = corners.map((index) => DECALS[painted.getX(index)]);
   expect(kinds.filter((kind) => kind === 'paw' || kind === 'suitcase')).toEqual([mark]);
+  world.dispose();
+});
+
+it.each([['coruna', 'beam', 0.5, 2], ['porto', 'arm', 0, 0.5]] as const)('holds on in %s to whoever it catches with its %s', (map, _, least, most) => {
+  const { world, run, watch } = stageOf(map, 'polbo', 'gaze');
+  const shown = (): Set<Mesh> => {
+    const meshes = new Set<Mesh>();
+    world.scene.traverseVisible((child) => {
+      if (child instanceof Mesh) meshes.add(child);
+    });
+    return meshes;
+  };
+  const before = shown();
+  const [player] = run.state.players;
+  Object.assign(player, { x: player.x + 1, heldBy: 0 });
+  watch();
+  const ropes = [...shown()].filter((mesh) => !before.has(mesh));
+  expect(ropes).toHaveLength(1);
+  ropes[0].geometry.computeBoundingBox();
+  const { min, max } = ropes[0].geometry.boundingBox!;
+  expect(max.x - min.x).toBeGreaterThan(least);
+  expect(max.x - min.x).toBeLessThan(most);
   world.dispose();
 });

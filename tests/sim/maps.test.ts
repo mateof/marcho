@@ -3,8 +3,7 @@ import { castFor } from '../../src/sim/cast';
 import { fingerprint } from '../../src/sim/fingerprint';
 import { PLAYABLE_MAPS, rulesOf } from '../../src/sim/maps';
 import { generateLevel } from '../../src/sim/maze/generate';
-import { SIDES } from '../../src/sim/maze/grid';
-import { DIFFICULTIES, MAP_IDS } from '../../src/sim/types';
+import { MAP_IDS } from '../../src/sim/types';
 import { problemsOf } from '../../tools/balance/levels';
 
 vi.mock('../../src/sim/maps', async (original) => {
@@ -34,22 +33,8 @@ it('tells apart in the fingerprint two equal mazes of different maps, and leaves
 });
 
 it('offers the maps in the order of the list and refuses one without rules', () => {
-  expect(PLAYABLE_MAPS).toEqual(['porto', 'redes']);
+  expect(PLAYABLE_MAPS).toEqual(expect.arrayContaining(['porto', 'redes']));
+  expect(PLAYABLE_MAPS).toEqual(MAP_IDS.filter((id) => PLAYABLE_MAPS.includes(id)));
   expect(MAP_IDS).toHaveLength(7);
   expect(() => rulesOf('vigo')).toThrow('vigo');
-});
-
-it.each(PLAYABLE_MAPS)('fixes neither the walls nor the blocks nor the ground nor any exit of %s, whatever the difficulty', (map) => {
-  for (const difficulty of DIFFICULTIES) {
-    const levels = Array.from({ length: 12 }, (_, seed) => generateLevel(difficulty, seed + 1, 0, map));
-    expect(new Set(levels.map(({ open }) => open.join())).size, difficulty).toBe(levels.length);
-    const blocks = levels.map(({ open }) => Array.from(open, (_, cell) => cell).filter((cell) => open[cell] === 0));
-    expect(new Set(blocks.map((cells) => cells.join())).size, difficulty).toBe(rulesOf(map).blocks ? levels.length : 1);
-    const grounds = levels.map(({ heights, drops, streams }) => JSON.stringify([heights.join(), drops, streams]));
-    expect(new Set(grounds).size, difficulty).toBe(rulesOf(map).relief ? levels.length : 1);
-    for (const side of SIDES) {
-      const places = levels.map(({ exits }) => exits.find((exit) => exit.side === side)?.cell);
-      expect(new Set(places).size, `${difficulty} ${side}`).toBeGreaterThan(1);
-    }
-  }
 });

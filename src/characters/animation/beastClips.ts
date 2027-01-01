@@ -1,5 +1,5 @@
-import { smooth } from '../math';
-import { type Clip, over, type Pose, stillPose, TAU, turned } from './pose';
+import { smooth, TAU } from '../math';
+import { type Clip, over, type Pose, stillPose, turned } from './pose';
 import { blinks, held } from './timing';
 
 export const BEAST_WARNS = 0.8;

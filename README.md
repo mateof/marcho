@@ -45,6 +45,7 @@ npm run balance
 - `npm run dev` also serves `/tools/cover/`, which draws `public/cover.png` and `public/icon.png` to download. It is not part of the build either.
 - `npm run dev` also serves `/tools/postcard/`, which draws the postcard of a map to download. It takes `?map=porto&seed=4&radius=9&out=5`. It is not part of the build either.
 - `npm run balance` generates 10,000 mazes per difficulty, checks every rule, walks the routes and races the rivals. `npm run balance 300` is enough while changing things, and `npm run balance 300 porto` studies the map it is given.
+- `npm run art save before.json` writes down what every house, landmark, farewell, floor, wall, boat, garment, character and clip looks like. `npm run art compare before.json` names the ones that have changed since. It does not see lights or shaders.
 - `npm run check` runs types, tests and build.
 
 ### Layout
@@ -59,6 +60,7 @@ npm run balance
 | `src/sim/ai` | Rivals. They decide from what they see and remember, never from the level. After two minutes they recall the map that everybody saw in the overview |
 | `src/render` | The world in 3D. It reads the race and never writes to it |
 | `src/render/maze` | Walls or houses, floors, coast, landmarks and exits, by zone, for any map |
+| `src/render/kit` | The pieces that the maps share: materials, houses, floors, shores and landmarks |
 | `src/render/maps` | The look of each map: its four zones, light, sea, square, farewell, postcard and miniature, its houses if it is a town and who takes the place of whom |
 | `src/render/hazards` | Models of the hazards by `kind`, in `../roles.ts`; if a kind has no model, the one of its mechanic, and if the map has a `guise` for it, that one |
 | `src/game` | `createGameView(canvas)`: the contract with the screens, the steps of the race and the menu scenes |
@@ -69,23 +71,44 @@ npm run balance
 | `src/i18n` | Texts in Galician, Spanish and English |
 | `src/storage` | The saved profile |
 | `src/lettering` | The typeface of the titles, made in code |
-| `tools` | Balance, the map, the world, the flat test view, the cover and the postcards |
+| `tools` | Balance, the map, the world, the flat test view, the cover, the postcards and the look of every piece |
 
 ### Changing the view
 
 `src/main.ts` creates the view in one line. `createGameView` draws the world in 3D and `tools/shell/flatView.ts` is a flat view with the real race, only to try the menus; any other needs to keep `GameView`. The screens tell the view with `setFreeArea` which part they leave free for the backdrop, the overview and the race, and with `setCovered` what the race display and the touch controls cover, so that the marks at the edge of the screen keep clear. During a race every screen shows the same amount of ground, whatever its shape. A neighbour, an event or a garment without its own text or sound does not break anything: it goes unnamed or silent.
 
+### Where to change the look
+
+What several maps or characters share is written once, so one change reaches all of them:
+
+| To change | Go to |
+| --- | --- |
+| A material: lime, glass, stone, wood, tiles | `src/render/kit/materials.ts` |
+| The body of a house, or its windows, balconies and galleries | `src/render/kit/houses.ts` and `facade.ts`. What each map puts on its fronts is in its own `houses.ts` |
+| A dry stone wall, a grassy bank, a granite parapet or a railing | `src/render/kit/walls.ts` |
+| The puddles, grass, waves and slabs of a floor | `src/render/kit/floors.ts`. Their colours are in the `floors.ts` of each map |
+| The outline of a shore | `src/render/kit/shores.ts` |
+| A landmark that appears in more than one place, such as the granary, the boats or the palm tree | `src/render/kit/landmarks/`. The rest are in the `landmarks/` of their map |
+| A tone that several characters wear | `src/characters/tones.ts` |
+| The sleeves and hands of the neighbours | `dressedArm`, in `src/characters/limbs.ts` |
+
+Save the look with `npm run art save before.json` first. `npm run art compare before.json` then names every piece that the change has reached.
+
+A piece goes into `kit` when other maps can use it; what only makes sense in one place stays in the folder of its map. Porto Marchar and Redes still have their own glass, stone, doors and tiles, side by side in `materials.ts`. A Coruña uses the ones of Redes, and adds granite, ironwork and gorse. The colours that only A Coruña repeats are in its `tones.ts`.
+
 ### Maps that are on their way
 
-`UPCOMING_MAPS`, in `src/sim/maps/index.ts`, lists the maps that already have rules and a look but cannot be chosen in the game. It is empty now: Porto Marchar and Redes can be played. The tools open any map, listed or not: `/tools/world/?map=redes&play`, `/tools/mazes/?map=redes`, `/tools/postcard/?map=redes&seed=9&out=3` and `npm run balance 300 redes`. Taking a map out of the list publishes it.
+`UPCOMING_MAPS`, in `src/sim/maps/index.ts`, lists the maps that already have rules and a look but cannot be chosen in the game. It is empty now: Porto Marchar, A Coruña and Redes can be played. The tools open any map, listed or not: `/tools/world/?map=redes&play`, `/tools/mazes/?map=redes`, `/tools/postcard/?map=redes&seed=9&out=3` and `npm run balance 300 redes`. Taking a map out of the list publishes it.
 
 A map with a `town` in its look has houses instead of walls. `layTown` turns the walls and the solid cells of the maze into buildings, always from the seed, and `TownView` draws the nearest ones in detail for as long as the triangles last. `groundOf(level)`, in `src/render/maze/ground.ts`, is the only place that says how high the ground is: everything that is drawn on it, from the houses to the shadows, asks there. `Place.height` is the height above that ground, so a jump is the same on a slope.
+
+The `styles` of a town are its houses, one `HouseStyle` for each of its four zones. Redes repeats the same one; A Coruña has glass galleries in A Mariña, stone houses in A Cidade Vella, dry walls and grassy banks in A Torre and parapets with terraces in O Paseo. A model may have `others`, which take turns with it by the seed: that is why no two terraces in a row of O Paseo need look the same. Two styles may share a model, and every model that differs is one more draw call, so share the ones that look alike.
 
 `ReliefView` draws what the relief adds: the lip and the wall of each drop, with its nets at the foot, and the water, the banks and the crossing of each stream. It does not exist on a level map. A drop is open on one side only, so `isWalled(level, cell, side)`, in `src/render/maze/wallLayout.ts`, is what says whether to draw a wall, and never `passages` alone.
 
 Which way is up has to be clear at a glance: the floor is lighter the higher it is, stairs have dark risers and light treads, and each flight goes from dark at its foot to light at its top. No slope carries an arrow, because it can be walked both ways: only the drops, which have one way, are marked with triangles. A stream to jump has pale stone banks, and the houses that would hide it stay low during the race. `Silhouette` shows the own player, in their colour, through the walls and the relief that cover them; those are drawn first, with `COVERS_ORDER`. The floor skips the pixels the silhouette has painted (`SILHOUETTE_STENCIL`), so the street above a drop does not hide whoever is at its foot.
 
-The `guises` of a look change how a neighbour looks, is called and sounds in that map, and never how it behaves: in Redes the tide takes the place of the barnacles, wet paint of the cockles, Moncho paints and don Evaristo chases instead of the boar. Each one has its own text in `src/i18n/neighbours.ts` and its own card in the guide, which says in which maps every neighbour lives.
+The `guises` of a look change how a neighbour looks, is called and sounds in that map, and never how it behaves: in Redes the tide takes the place of the barnacles, wet paint of the cockles, Moncho paints and don Evaristo chases instead of the boar; in A Coruña the wind of O Orzán takes the place of the barnacles and a nosy lamp of the octopus. A guise of the wave says what rolls along the corridor with `roller`, and one of the gaze says with `grip` whether it holds on with an arm or with a beam of light. Each one has its own text in `src/i18n/neighbours.ts` and its own card in the guide, which says in which maps every neighbour lives.
 
 ### Contract for the drawing
 
@@ -109,7 +132,7 @@ Call `stepMatch` 60 times per second (`TICK_RATE`). The drawing reads `level` an
 
 **Blocks.** The rules of each map include the `MazeRules` of `src/sim/maze/rules.ts`: the length of the long route, the share of dead ends that become loops and how many cells of each remaining dead end are filled. Porto Marchar uses `THIN_WALLS`, which fills nothing. `BLOCKS` fills up to 4 cells, about an eighth of the maze, and `DENSE_BLOCKS` up to 6, about a fifth. `isSolid(level, cell)` tells a filled cell, whose four sides are shut, so a building can take the whole of it and join the solid cells beside it. Nobody and nothing is ever in one, and every other cell can be reached from the centre.
 
-**Relief.** The rules of a map may ask for `relief` (`GENTLE_RELIEF`, `HILLY_RELIEF` or `STEEP_RELIEF`) and `streams` (`BROOK`). Redes uses `GENTLE_RELIEF` with `BROOK`; Porto Marchar has neither, so its `heights` are all 0 and its lists are empty.
+**Relief.** The rules of a map may ask for `relief` (`GENTLE_RELIEF`, `HILLY_RELIEF` or `STEEP_RELIEF`) and `streams` (`BROOK`). Redes and A Coruña use `GENTLE_RELIEF` with `BROOK`, and A Coruña raises its hills from one zone with `zone`, that of the tower; Porto Marchar has neither, so its `heights` are all 0 and its lists are empty.
 
 `level.heights[cell]` is a whole number of levels of `RELIEF.levelHeight` metres, 0 at the plaza and negative below it. Two cells side by side, with or without a wall between them, differ in one level at most, except at a drop. Between two open cells one level is a slope and does not change the pace. The plaza, the territory, the last three cells of each route, the cells of every standing hazard and those of every stream are flat; the `track` of a convoy may climb.
 
@@ -344,6 +367,8 @@ Taking one item out of the fair moves the median by less than 3 %. The ink is th
 
 1. Write its `MapRules` in `src/sim/maps/<map>.ts` and add it to `RULES_BY_MAP` in `src/sim/maps/index.ts`.
 2. Write its `MapLook` in `src/render/maps/<map>/`, with a postcard of 640 by 360, and add it to `LOOKS` in `src/render/maps/index.ts`. The names of its zones go in `src/i18n/bubbles.ts`.
+
+The tests in `tests/maps` study every map in `PLAYABLE_MAPS`, so a new one is measured as soon as it has its rules and its look.
 
 Nothing of the maze may be fixed for a place: not its layout, its exits, its solid blocks or its slopes. All of it comes out of the seed, and every race has a new one, so that knowing a place by heart gives no advantage. What makes a place recognisable is its pieces, its colours and what surrounds the maze. A test draws several mazes of each map and fails if the walls of two are the same or an exit never moves.
 

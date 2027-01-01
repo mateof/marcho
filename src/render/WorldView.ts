@@ -32,6 +32,7 @@ import { isOnTheRoad, MOVER_HEARD, poseOfHazard } from './hazards/clock';
 import { HazardStage } from './hazards/HazardStage';
 import { isInked } from './hazards/InkedOutlines';
 import { journeyAt, shotAt } from './journey';
+import { MATERIALS } from './kit/materials';
 import { isAiming } from './lambona/flight';
 import { RING } from './lambona/FallMarks';
 import { Lambonas } from './lambona/Lambonas';
@@ -221,8 +222,11 @@ export class WorldView {
     this.chatter = new Chatter(level, entrants[0].role, this.vision, this.helpers, speech);
     this.ownMark = speech && this.showcaseRadius === null ? new OwnMark(speech('you')) : null;
     if (this.ownMark) this.scene.add(this.ownMark.sprite);
-    const rope = new ShapeBuilder().box([0.12, 0.12, 1], 0xb06a8f, {}, 0.04).build();
-    this.groundEffects = new GroundEffects(level, entrants.length, toy, rope);
+    const grips = {
+      arm: new ShapeBuilder().box([0.12, 0.12, 1], 0xb06a8f, {}, 0.04).build(),
+      beam: new ShapeBuilder().cone(0.5, 1, 4, MATERIALS.lamp, { turn: [-Math.PI / 2, 0, 0], scale: [1, 1, 0.12], glow: 1 }).build(),
+    };
+    this.groundEffects = new GroundEffects(level, entrants.length, toy, grips);
     this.paintTracks = shownAs(level.map, 'berberechos') === 'charcos' ? new PaintTracks(entrants.length, groundAt) : null;
     if (this.paintTracks) this.scene.add(this.paintTracks.mesh);
     this.strides = entrants.map(() => 0);

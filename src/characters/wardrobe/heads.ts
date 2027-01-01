@@ -3,10 +3,10 @@ import { HEAD, type Point } from '../rig';
 import { type Finish, loftSurface, type Sculpt } from '../Sculpt';
 import { printed } from '../prints';
 import { onHead } from '../face';
-import { mix } from '../math';
+import { mix, TAU } from '../math';
 import type { HeadId, HeadPiece } from './pieces';
+import { TONES } from '../tones';
 
-const TAU = Math.PI * 2;
 const CROWN = { x: 0.345, z: 0.318 };
 
 function worn(back: number, tilt = 0): Matrix4 {
@@ -58,7 +58,7 @@ const straw: HeadPiece = (sculpt) => {
       const turn = (petal / 5) * Math.PI * 2;
       sculpt.blob([at[0] + Math.cos(turn) * 0.032, at[1] + Math.sin(turn) * 0.032, at[2]], [0.026, 0.026, 0.012], 3, 2, { bone: 'head', place, color: 0xf7efff, shade: 0.5 });
     }
-    sculpt.blob([at[0], at[1], at[2] + 0.01], [0.018, 0.018, 0.012], 5, 2, { bone: 'head', place, color: 0xffc22e, shade: 0.3 });
+    sculpt.blob([at[0], at[1], at[2] + 0.01], [0.018, 0.018, 0.012], 5, 2, { bone: 'head', place, color: TONES.gold, shade: 0.3 });
   };
   flower([0.18, 0.2, 0.275]);
 };
@@ -97,7 +97,7 @@ const witch: HeadPiece = (sculpt) => {
   };
   for (const side of [-1, 1]) for (const up of [1, -0.7]) wing(side, up);
   sculpt.blob([0, 0.155, 0.33], [0.011, 0.034, 0.014], 4, 2, { bone: 'head', place, color: 0xf6ecc4 });
-  sculpt.blob([0.51, 0.37, -0.13], [0.045, 0.045, 0.045], 5, 2, { bone: 'head', place, color: 0xffd257, glow: 0.35 });
+  sculpt.blob([0.51, 0.37, -0.13], [0.045, 0.045, 0.045], 5, 2, { bone: 'head', place, color: TONES.paleGold, glow: 0.35 });
 };
 
 const beanie: HeadPiece = (sculpt) => {
@@ -198,7 +198,7 @@ const bun: HeadPiece = (sculpt, { color, streak }) => {
     bone: 'head',
     place,
     front: [0, 0, 1],
-    color: ({ v }) => new Color(v < 0.15 ? 0xff7a8a : v < 0.8 ? 0xffc22e : v < 0.95 ? 0xf3d2a4 : 0x2a1830),
+    color: ({ v }) => new Color(v < 0.15 ? 0xff7a8a : v < 0.8 ? TONES.gold : v < 0.95 ? 0xf3d2a4 : TONES.outline),
     stations: [{ at: [-0.3, 0.28, 0.02], x: 0.022, z: 0.022 }, { at: [-0.25, 0.305, 0.02], x: 0.022, z: 0.022 }, { at: [0.22, 0.545, 0.02], x: 0.022, z: 0.022 }, { at: [0.29, 0.58, 0.02], x: 0, z: 0 }],
   });
 };
@@ -230,7 +230,7 @@ const monteira: HeadPiece = (sculpt) => {
     };
     for (const outside of [true, false]) sculpt.grid({ columns: 6, rows: 1, bone: 'head', place, color: ({ v }) => new Color(outside && v > 0.5 ? 0xe0a92e : 0x2a1a30), at: flap(outside) });
   }
-  sculpt.blob([0, 0.47, 0.2], [0.055, 0.055, 0.055], 6, 4, { bone: 'head', place, color: 0xffc22e });
+  sculpt.blob([0, 0.47, 0.2], [0.055, 0.055, 0.055], 6, 4, { bone: 'head', place, color: TONES.gold });
   sculpt.blob([0, 0.465, -0.17], [0.045, 0.045, 0.045], 6, 3, { bone: 'head', place, color: 0x5fb04a });
 };
 

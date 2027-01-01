@@ -6,6 +6,7 @@ import { clamp, mix } from '../math';
 import { printed } from '../prints';
 import type { Point } from '../rig';
 import { type Detail, Sculpt, type Station } from '../Sculpt';
+import { TONES } from '../tones';
 import { ankle, foot } from '../wardrobe/shoes';
 
 const SHIRT = 0xffffff;
@@ -192,9 +193,9 @@ const trophyBucket = (sculpt: Sculpt): void => {
 const beltBag = (sculpt: Sculpt): void => {
   sculpt.loft({ sides: 10, bone: 'hips', color: 0xd8352f, stations: [{ at: [0, 0.402, 0.004], x: 0.19, z: 0.158, square: 2.3 }, { at: [0, 0.424, 0.004], x: 0.206, z: 0.17, square: 2.3 }, { at: [0, 0.448, 0.006], x: 0.196, z: 0.164, square: 2.3 }] });
   sculpt.blob([0.035, 0.415, 0.18], [0.082, 0.044, 0.045], 8, 4, { bone: 'hips', color: 0xe8483c });
-  sculpt.box([0.035, 0.426, 0.222], [0.09, 0.011, 0.014], { bone: 'hips', color: 0xffd257 });
-  sculpt.loft({ sides: 6, bone: 'hips', front: [0, 1, 0], color: 0xffc22e, stations: [{ at: [-0.09, 0.385, 0.158], x: 0.021, z: 0.021 }, { at: [-0.09, 0.385, 0.188], x: 0.021, z: 0.021 }, { at: [-0.09, 0.385, 0.189], x: 0, z: 0 }] });
-  sculpt.box([-0.112, 0.396, 0.174], [0.04, 0.015, 0.02], { bone: 'hips', color: 0xffc22e });
+  sculpt.box([0.035, 0.426, 0.222], [0.09, 0.011, 0.014], { bone: 'hips', color: TONES.paleGold });
+  sculpt.loft({ sides: 6, bone: 'hips', front: [0, 1, 0], color: TONES.gold, stations: [{ at: [-0.09, 0.385, 0.158], x: 0.021, z: 0.021 }, { at: [-0.09, 0.385, 0.188], x: 0.021, z: 0.021 }, { at: [-0.09, 0.385, 0.189], x: 0, z: 0 }] });
+  sculpt.box([-0.112, 0.396, 0.174], [0.04, 0.015, 0.02], { bone: 'hips', color: TONES.gold });
 };
 
 const bench = (sculpt: Sculpt): void => {

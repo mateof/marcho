@@ -1,6 +1,6 @@
-import { mix, smooth } from '../math';
+import { mix, smooth, TAU } from '../math';
 import { BEAST_WARNS } from './beastClips';
-import { carried, type Clip, over, type Pose, reach, stillPose, TAU, turned } from './pose';
+import { carried, type Clip, over, type Pose, reach, stillPose, turned } from './pose';
 import { blinks, held } from './timing';
 import { strides } from './villagerClips';
 

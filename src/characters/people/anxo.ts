@@ -1,6 +1,7 @@
 import { Color } from 'three';
 import { FaceSculptor, type FaceSpec, onHead } from '../face';
 import { hairCap } from '../hair';
+import { TONES } from '../tones';
 import { pipes } from '../wardrobe/extras';
 import type { Person } from './person';
 
@@ -38,8 +39,8 @@ export const anxo: Person = {
     sculpt.hidden('prop', [0.12, 0.62, 0.05], (piece) => {
       piece.blob([0.13, 0.64, 0.235], [0.16, 0.115, 0.09], 8, 4, { bone: 'chest', color: ({ u, v }) => new Color(0x2f8a55).lerp(new Color(0x1d5a3a), (Math.round(u * 8 + v * 4) % 2) * 0.6) });
       pipes(piece, 'chest', [0.24, 0.7, 0.2], [[0.62, 0.98, 0.1]]);
-      piece.loft({ sides: 5, bone: 'chest', color: 0x3a2430, front: [1, 0, 0], stations: [{ at: [0.05, 0.71, 0.29], x: 0.014, z: 0.014 }, { at: [0.015, 0.93, 0.35], x: 0.012, z: 0.012 }] });
-      piece.loft({ sides: 5, bone: 'chest', color: ({ v }) => new Color(v > 0.8 ? 0xffd98a : 0x3a2430), front: [0, 0, 1], stations: [{ at: [0.02, 0.63, 0.31], x: 0.015, z: 0.015 }, { at: [-0.05, 0.44, 0.36], x: 0.018, z: 0.018 }, { at: [-0.06, 0.41, 0.367], x: 0.03, z: 0.03 }] });
+      piece.loft({ sides: 5, bone: 'chest', color: TONES.leather, front: [1, 0, 0], stations: [{ at: [0.05, 0.71, 0.29], x: 0.014, z: 0.014 }, { at: [0.015, 0.93, 0.35], x: 0.012, z: 0.012 }] });
+      piece.loft({ sides: 5, bone: 'chest', color: ({ v }) => new Color(v > 0.8 ? 0xffd98a : TONES.leather), front: [0, 0, 1], stations: [{ at: [0.02, 0.63, 0.31], x: 0.015, z: 0.015 }, { at: [-0.05, 0.44, 0.36], x: 0.018, z: 0.018 }, { at: [-0.06, 0.41, 0.367], x: 0.03, z: 0.03 }] });
     });
   },
 };

@@ -2,6 +2,7 @@ import { Color, Vector3 } from 'three';
 import type { BoneSpec, Point } from '../rig';
 import { type Detail, loftSurface, Sculpt, type Station } from '../Sculpt';
 import { beadEye } from './eyes';
+import { TONES } from '../tones';
 
 const SHELL = new Color(0xe8593c);
 const LIGHT = new Color(0xffa06a);
@@ -68,11 +69,11 @@ export function sculptCentola(detail?: Detail): Sculpt {
       const direction = new Vector3(Math.sin(turn) * Math.cos(rise), Math.sin(rise), Math.cos(turn) * Math.cos(rise));
       const base = new Vector3(direction.x * 0.38, SEAT + direction.y * 0.19, direction.z * 0.38);
       const tip = base.clone().addScaledVector(direction, tall);
-      body.loft({ sides: 4, bone: 'root', front: [0.3, 0.2, 1], color: ({ v }) => LIGHT.clone().lerp(new Color(0xfff2dc), v), stations: [{ at: [base.x, base.y, base.z], x: 0.04, z: 0.04 }, { at: [tip.x, tip.y, tip.z], x: 0, z: 0 }] });
+      body.loft({ sides: 4, bone: 'root', front: [0.3, 0.2, 1], color: ({ v }) => LIGHT.clone().lerp(new Color(TONES.cream), v), stations: [{ at: [base.x, base.y, base.z], x: 0.04, z: 0.04 }, { at: [tip.x, tip.y, tip.z], x: 0, z: 0 }] });
     }
     for (const side of [-1, 1]) {
       body.loft({ sides: 5, bone: 'root', front: [1, 0, 0], color: SHELL.getHex(), stations: [{ at: [side * 0.12, SEAT + 0.08, 0.33], x: 0.035, z: 0.035 }, { at: [side * 0.14, SEAT + 0.24, 0.41], x: 0.03, z: 0.03 }] });
-      beadEye(body, { bone: 'root', at: [side * 0.14, SEAT + 0.29, 0.42], size: 0.092, lid: 0xc4452f, turn: side * 0.12, tilt: 0.25, iris: 0x2a1830, rest: 0.55 });
+      beadEye(body, { bone: 'root', at: [side * 0.14, SEAT + 0.29, 0.42], size: 0.092, lid: 0xc4452f, turn: side * 0.12, tilt: 0.25, iris: TONES.outline, rest: 0.55 });
       claw(body, side);
     }
     body.loft({ sides: 4, bone: 'root', front: [0, 0, 1], color: 0x6a1a30, stations: Array.from({ length: 5 }, (_, index) => {

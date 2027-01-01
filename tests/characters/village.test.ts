@@ -130,14 +130,14 @@ describe('village folk', () => {
     expect(folkTrinketsAt('xabaril', 'unravel', 0.8).filter(({ kind }) => kind === 'skein').length).toBeGreaterThan(4);
   });
 
-  it.each([['cans', 'shout'], ['faisca', 'shout'], ['roque', 'shout'], ['chelo', 'shout'], ['evaristo', 'shout'], ['necoras', 'shout'], ['polbo', 'puff']] as const)('%s warns with a mark that can be seen without sound and is gone while idle', (id, kind) => {
+  it.each([['cans', 'shout'], ['faisca', 'shout'], ['roque', 'shout'], ['chelo', 'shout'], ['evaristo', 'shout'], ['necoras', 'shout'], ['farol', 'shout'], ['polbo', 'puff']] as const)('%s warns with a mark that can be seen without sound and is gone while idle', (id, kind) => {
     const { warning } = roleOf(id).clips;
     const marked = INSTANTS.filter((share) => folkTrinketsAt(id, 'warning', share * warning.seconds).some((trinket) => trinket.kind === kind && trinket.size > 0.05));
     expect(marked.length).toBeGreaterThanOrEqual(INSTANTS.length / 2);
     expect(folkTrinketsAt(id, 'idle', 0.4)).toEqual([]);
   });
 
-  it.each(['peliqueiro', 'chelo', 'necoras', 'onda', 'xabaril', 'evaristo', 'cans', 'faisca', 'roque'] as const)('%s turns around its own middle because the maze moves it', (id) => {
+  it.each(['peliqueiro', 'chelo', 'necoras', 'onda', 'refacho', 'xabaril', 'evaristo', 'cans', 'faisca', 'roque'] as const)('%s turns around its own middle because the maze moves it', (id) => {
     const { min, max } = boxOf(at(id, 'idle', 0));
     expect(Math.abs(min.x + max.x) / 2).toBeLessThan(0.2);
     expect(Math.abs(min.z + max.z) / 2).toBeLessThan(0.25);
@@ -204,6 +204,45 @@ describe('neighbours of Redes', () => {
     const opening = (share: number): number => poseAt(roleOf('evaristo').clips.warning, share * roleOf('evaristo').clips.warning.seconds).bones.lid.angleTo(poseAt(roleOf('evaristo').clips.idle, 0).bones.lid);
     expect(opening(0)).toBeCloseTo(0);
     expect(opening(0.9)).toBeGreaterThan(1.5);
+  });
+});
+
+describe('neighbours of A Coruña', () => {
+  const poolOf = (clip: string, share: number): Box3 => {
+    const body = at('farol', clip, share);
+    return boxOf({ ...body, triangles: body.triangles.filter((corners) => corners.every((index) => body.points[index].y < 0.1)) });
+  };
+  const lightAt = (clip: string, seconds: number): number => poseAt(roleOf('farol').clips[clip], seconds).faces.light;
+
+  it('opens the light of the lamp in three tenths of a second, once and without flickering', () => {
+    for (const clip of ['idle', 'warning']) for (const share of INSTANTS) expect(lightAt(clip, share * roleOf('farol').clips[clip].seconds), clip).toBe(0);
+    const shares = Array.from({ length: 73 }, (_, tick) => lightAt('watching', tick / 60));
+    expect(shares[0]).toBe(0);
+    shares.forEach((share, tick) => expect(share).toBeGreaterThanOrEqual(shares[Math.max(0, tick - 1)]));
+    expect(shares[9]).toBeGreaterThan(0.4);
+    expect(shares.slice(18).every((share) => share === 1)).toBe(true);
+    expect(roleOf('farol').clips.watching.loops).toBe(false);
+  });
+
+  it('fills the corridor with the light of the lamp and never the walls', () => {
+    const { min, max } = poolOf('watching', 0.6);
+    expect(max.x - min.x).toBeGreaterThan(CORRIDOR * 0.85);
+    expect(max.x - min.x).toBeLessThan(CORRIDOR);
+  });
+
+  it('lifts the papers of every little lamp before the gust comes, and always the way it blows', () => {
+    const furthest = (clip: string, share: number): number => boxOf(part(at('vento', clip, share), (bone) => bone === 'bill' || bone === 'ticket')).max.z;
+    expect(furthest('warning', 0.9)).toBeGreaterThan(furthest('idle', 0) + 0.1);
+    expect(furthest('blow', 0.5)).toBeGreaterThan(furthest('warning', 0.9));
+  });
+
+  it('blows a gust as wide as the corridor that fits between the walls and starts as an eddy', () => {
+    for (const share of INSTANTS) {
+      const { min, max } = boxOf(at('refacho', 'run', share));
+      expect(max.x - min.x, `${share}`).toBeGreaterThan(CORRIDOR * 0.85);
+      expect(max.x - min.x, `${share}`).toBeLessThanOrEqual(CORRIDOR * 1.04);
+    }
+    expect(boxOf(at('refacho', 'idle', 0)).max.y).toBeLessThan(boxOf(at('refacho', 'run', 0)).max.y * 0.65);
   });
 });
 

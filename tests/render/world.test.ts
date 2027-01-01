@@ -12,6 +12,7 @@ import { centreX, centreZ } from '../../src/sim/space';
 import { NO_TRICKS } from '../../src/sim/tricks';
 import { MATCH, RELIEF } from '../../src/sim/tuning';
 import { MatchRun } from '../../src/game/MatchRun';
+import { PLAYABLE_MAPS } from '../../src/sim/maps';
 import { generateLevel } from '../../src/sim/maze/generate';
 import type { SimEvent } from '../../src/sim/types';
 import { stubCanvas } from '../support/blankCanvas';
@@ -84,7 +85,7 @@ it('gives everything back when it is restarted with a gull in the air and somebo
   expect(match.world.scene.children).toEqual([]);
 });
 
-it.each(['porto', 'redes'] as const)('lights %s and paints its sea with its own look, not with that of another place', (map) => {
+it.each(PLAYABLE_MAPS)('lights %s and paints its sea with its own look, not with that of another place', (map) => {
   const { light, sea } = lookOf(map);
   const seaMade = vi.spyOn(Sea.prototype, 'update');
   const match = build({ map });

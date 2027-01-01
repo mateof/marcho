@@ -101,13 +101,13 @@ function castModel(look: KindLook, hazard: Hazard, { cloakroom }: ModelKit): Haz
     singles.push(new StagedClip(model, clips, look.fade));
     release = () => model.dispose();
   }
-  const wave = look.wave ? createWave(cloakroom, hazard) : null;
+  const wave = look.roller ? createWave(look.roller, cloakroom, hazard) : null;
   if (wave) group.add(wave.seat);
   return {
     group,
     rides: look.rides ?? false,
     body: { along: 0, across },
-    reach: Math.max(BODY_REACH, look.wave ? WAVE_RUN + 1 : 0, ...(look.troupe?.spots.map(([along]) => Math.abs(along) + 0.6) ?? [])),
+    reach: Math.max(BODY_REACH, look.roller ? WAVE_RUN + 1 : 0, ...(look.troupe?.spots.map(([along]) => Math.abs(along) + 0.6) ?? [])),
     update({ pose, seconds, delta, gesture, mover }) {
       wave?.update(pose, seconds, delta, mover);
       if (look.turns) {
@@ -147,9 +147,9 @@ interface Wave {
   dispose(): void;
 }
 
-function createWave(cloakroom: Cloakroom, { axis }: Hazard): Wave {
-  const model = cloakroom.single('onda');
-  const clips = clipsOf('onda');
+function createWave(roller: RoleId, cloakroom: Cloakroom, { axis }: Hazard): Wave {
+  const model = cloakroom.single(roller);
+  const clips = clipsOf(roller);
   const clip = new StagedClip(model, clips);
   const seat = new Group();
   seat.add(model.mesh);

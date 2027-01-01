@@ -3,6 +3,7 @@ import { problemsOf } from '../../../tools/balance/levels';
 import { roundOf } from '../../../tools/balance/rounds';
 import { generateLevel } from '../../../src/sim/maze/generate';
 import { settle } from '../../../src/sim/maze/relief';
+import { zoneOfCell, ZONES_PER_MAP } from '../../../src/sim/maze/zones';
 import { DIFFICULTIES } from '../../../src/sim/types';
 
 vi.mock('../../../src/sim/maps', async (original) => {
@@ -12,9 +13,11 @@ vi.mock('../../../src/sim/maps', async (original) => {
     redes: { ...rules.BLOCKS, relief: rules.GENTLE_RELIEF, streams: rules.BROOK },
     corme: { ...rules.DENSE_BLOCKS, relief: rules.HILLY_RELIEF, streams: rules.BROOK },
     castros: { ...rules.BLOCKS, relief: rules.STEEP_RELIEF, streams: rules.BROOK },
+    vigo: { ...rules.BLOCKS, relief: { ...rules.GENTLE_RELIEF, top: 4, zone: HILLY_ZONE }, streams: rules.BROOK },
   });
 });
 
+const HILLY_ZONE = vi.hoisted(() => 2);
 const SIZE = 5;
 const LEVELS = 90;
 const PROFILES = [
@@ -50,6 +53,17 @@ it.each(CASES)(
     expect(new Set(levels.map(({ drops }) => JSON.stringify(drops))).size).toBeGreaterThan(LEVELS * 0.9);
   },
 );
+
+it.each(DIFFICULTIES)('raises the hills only in the zone that the rules name, on whichever side the seed puts it, on %s', (difficulty) => {
+  const highest = Array.from({ length: ZONES_PER_MAP }, () => 0);
+  for (let seed = 1; seed <= 24; seed++) {
+    const level = generateLevel(difficulty, seed, 0, 'vigo');
+    const tops = highest.map((_, zone) => Math.max(...Array.from(level.heights).filter((_height, cell) => zoneOfCell(level, cell) === zone)));
+    tops.forEach((top, zone) => (highest[zone] += top / 24));
+  }
+  const others = highest.filter((_, zone) => zone !== HILLY_ZONE);
+  expect(highest[HILLY_ZONE]).toBeGreaterThan(Math.max(...others) + 1);
+});
 
 it('Porto Marchar stays flat and dry', () => {
   for (const difficulty of DIFFICULTIES) {

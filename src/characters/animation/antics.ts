@@ -1,5 +1,5 @@
-import { mix, smooth } from '../math';
-import { over, type Pose, reach, TAU, turned } from './pose';
+import { mix, smooth, TAU } from '../math';
+import { over, type Pose, reach, turned } from './pose';
 
 export interface Moment {
   seconds: number;

@@ -1,15 +1,16 @@
 import { Color } from 'three';
-import { FaceSculptor, type FaceSpec, onHead } from '../face';
+import { FaceSculptor, type FaceSpec, pointsOnFace } from '../face';
 import { hairCap, lock } from '../hair';
-import { arm, FRONT, hand, patch, SIDES, torso } from '../limbs';
+import { dressedArm, FRONT, patch, SIDES, torso } from '../limbs';
 import type { Point } from '../rig';
 import { type Detail, Sculpt } from '../Sculpt';
+import { TONES } from '../tones';
 import { pipes } from '../wardrobe/extras';
 import { seatedLegs } from './seated';
 
 const HAIR = 0x7a4428;
 const STREAK = 0xa8683c;
-const SHIRT = 0xfff2dc;
+const SHIRT = TONES.cream;
 
 const FACE: FaceSpec = {
   skin: 0xf0a884,
@@ -31,10 +32,10 @@ const bag = (sculpt: Sculpt): void => {
   sculpt.moved('prop', swell, (piece) => {
     piece.blob(BAG, [0.24, 0.15, 0.13], 10, 6, { bone: 'chest', glow: 0.12, color: ({ u, v }) => green.clone().lerp(deep, Math.round(u * 10) % 2 ? 0.5 : v > 0.45 && v < 0.55 ? 0.3 : 0) });
   });
-  for (const x of [-0.13, 0.23]) sculpt.blob([x, 0.6, 0.27], [0.03, 0.05, 0.05], 5, 3, { bone: 'chest', color: 0xffc22e });
+  for (const x of [-0.13, 0.23]) sculpt.blob([x, 0.6, 0.27], [0.03, 0.05, 0.05], 5, 3, { bone: 'chest', color: TONES.gold });
   pipes(sculpt, 'chest', [0.24, 0.66, 0.2], [[0.7, 1.26, 0.02], [0.6, 0.98, 0.2]]);
-  sculpt.loft({ sides: 5, bone: 'chest', color: 0x3a2430, front: [1, 0, 0], stations: [{ at: [0.02, 0.69, 0.32], x: 0.015, z: 0.015 }, { at: [0.0, 0.9, 0.37], x: 0.013, z: 0.013 }] });
-  sculpt.loft({ sides: 5, bone: 'chest', front: [0, 0, 1], color: ({ v }) => new Color(v > 0.7 ? 0xffd98a : 0x3a2430), stations: [{ at: [-0.1, 0.59, 0.33], x: 0.016, z: 0.016 }, { at: [-0.15, 0.42, 0.4], x: 0.02, z: 0.02 }, { at: [-0.156, 0.39, 0.412], x: 0.036, z: 0.036 }] });
+  sculpt.loft({ sides: 5, bone: 'chest', color: TONES.leather, front: [1, 0, 0], stations: [{ at: [0.02, 0.69, 0.32], x: 0.015, z: 0.015 }, { at: [0.0, 0.9, 0.37], x: 0.013, z: 0.013 }] });
+  sculpt.loft({ sides: 5, bone: 'chest', front: [0, 0, 1], color: ({ v }) => new Color(v > 0.7 ? 0xffd98a : TONES.leather), stations: [{ at: [-0.1, 0.59, 0.33], x: 0.016, z: 0.016 }, { at: [-0.15, 0.42, 0.4], x: 0.02, z: 0.02 }, { at: [-0.156, 0.39, 0.412], x: 0.036, z: 0.036 }] });
 };
 
 const barrel = (sculpt: Sculpt): void => {
@@ -55,15 +56,13 @@ export function sculptFarruco(detail?: Detail): Sculpt {
   hairCap(sculpt, { color: HAIR, streak: STREAK, lift: 0.03, columns: 14, rows: 1, flare: (around) => (Math.abs(around) < 1.15 ? -0.05 : 0.01), line: (around) => (Math.abs(around) < 1.15 ? 0.5 : -0.38) });
   sculpt.blob([0, 1.215, -0.02], [0.312, 0.243, 0.292], 14, 6, { bone: 'head', color: 0xf6b896, shade: 0.2 });
   for (const side of SIDES) {
-    const path = [[0.02, -0.28, 0.04], [0.24, -0.38, 0.06], [0.5, -0.34, 0.1], [0.72, -0.12, 0.13], [0.66, 0.08, 0.13], [0.52, 0.02, 0.12]].map(([across, up, lift]) => onHead(side * across, up, lift, FACE)).map(({ x, y, z }) => [x, y, z] as const);
+    const path = pointsOnFace([[0.02, -0.28, 0.04], [0.24, -0.38, 0.06], [0.5, -0.34, 0.1], [0.72, -0.12, 0.13], [0.66, 0.08, 0.13], [0.52, 0.02, 0.12]], FACE, side);
     lock(sculpt, { points: path, sizes: [0.034, 0.06, 0.048, 0.036, 0.024, 0], color: HAIR, tip: STREAK, front: [0, 0, 1], sides: 5 });
   }
   torso(sculpt, SHIRT, { from: 1, lift: 0.008 });
-  patch(sculpt, [FRONT + 0.07, FRONT + 0.93], [0.48, 0.81], 0.018, 10, 2, { color: ({ u, v }) => new Color(u < 0.05 || u > 0.95 || v < 0.05 ? 0xffc22e : 0x8a2f4a) });
+  patch(sculpt, [FRONT + 0.07, FRONT + 0.93], [0.48, 0.81], 0.018, 10, 2, { color: ({ u, v }) => new Color(u < 0.05 || u > 0.95 || v < 0.05 ? TONES.gold : 0x8a2f4a) });
   for (const side of SIDES) {
-    arm(sculpt, side, [0.066, 0.084, 0.086, 0.078, 0.056], SHIRT);
-    arm(sculpt, side, [0.05, 0.038, 0.02], FACE.skin, {}, 4);
-    hand(sculpt, side, FACE.skin);
+    dressedArm(sculpt, side, { sleeve: [0.066, 0.084, 0.086, 0.078, 0.056], cloth: SHIRT, wrist: [0.05, 0.038, 0.02], skin: FACE.skin });
   }
   bag(sculpt);
   seatedLegs(sculpt, 0x3a3a5e, 0x6a3d2c);

@@ -4,6 +4,7 @@ import { arm, belt, FRONT, hand, leg, patch, SIDES, torso } from '../limbs';
 import { MORPHS } from '../morphs';
 import type { Point } from '../rig';
 import { type Detail, Sculpt, type Surface } from '../Sculpt';
+import { TONES } from '../tones';
 import { strap } from '../wardrobe/bodies';
 
 const RUBBER = new Color(0x1f2638);
@@ -106,7 +107,7 @@ const lines = (sculpt: Sculpt): void => {
   sculpt.grid({ columns: 5, rows: 16, relief: 'flat', bone: 'stand', glow: 0.18, color: twist, at: cord(0.38, 0), morphs: { taut: cord(0, 0), tremble: cord(0.38, 0.05) } });
   sculpt.loft({ sides: 4, bone: 'stand', color: twist, stations: Array.from({ length: 5 }, (_, index) => ({ at: [0, FUCO_HANGS + 0.5 + index * ((HOOK_HEIGHT - FUCO_HANGS - 0.5) / 4), -0.24] as const, x: 0.018, z: 0.018 })) });
   sculpt.loft({ sides: 4, bone: 'stand', color: twist, stations: [{ at: [0, FUCO_HANGS + 0.5, -0.24], x: 0.018, z: 0.018 }, { at: [0, ROPE_HEIGHT, -0.24], x: 0.018, z: 0.018 }, { at: [0, ROPE_HEIGHT, ROPE_START], x: 0.018, z: 0.018 }] });
-  sculpt.box([0, HOOK_HEIGHT, -0.3], [0.2, 0.12, 0.3], { bone: 'stand', color: 0x8a5a33 });
+  sculpt.box([0, HOOK_HEIGHT, -0.3], [0.2, 0.12, 0.3], { bone: 'stand', color: TONES.wood });
   for (const z of [-0.24, ROPE_START]) sculpt.blob([0, ROPE_HEIGHT, z], [0.045, 0.06, 0.045], 6, 3, { bone: 'stand', color: 0x9a94b0 });
 };
 

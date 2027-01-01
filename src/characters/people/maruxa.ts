@@ -3,6 +3,7 @@ import { FaceSculptor, type FaceSpec } from '../face';
 import { hairCap } from '../hair';
 import type { Sculpt } from '../Sculpt';
 import type { Person } from './person';
+import { TONES } from '../tones';
 
 const HAIR = 0xa4552a;
 const STREAK = 0x7a3a22;
@@ -58,8 +59,8 @@ export const maruxa: Person = {
   prop(sculpt) {
     sculpt.hidden('prop', [-0.376, 0.44, 0.03], (piece) => {
       piece.blob([-0.385, 0.375, 0.062], [0.072, 0.056, 0.058], 6, 4, { bone: 'foreArmR', color: 0xd9a35c });
-      piece.blob([-0.37, 0.39, 0.115], [0.01, 0.01, 0.006], 4, 2, { bone: 'foreArmR', color: 0x8a5a33 });
-      piece.blob([-0.41, 0.36, 0.11], [0.009, 0.009, 0.006], 4, 2, { bone: 'foreArmR', color: 0x8a5a33 });
+      piece.blob([-0.37, 0.39, 0.115], [0.01, 0.01, 0.006], 4, 2, { bone: 'foreArmR', color: TONES.wood });
+      piece.blob([-0.41, 0.36, 0.11], [0.009, 0.009, 0.006], 4, 2, { bone: 'foreArmR', color: TONES.wood });
     });
   },
 };

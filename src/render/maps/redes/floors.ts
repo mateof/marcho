@@ -1,3 +1,4 @@
+import { puddles, slabRows, tufts } from '../../kit/floors';
 import { blotches, type Chance, everywhere, FLOOR_SIZE, FULL_TURN, type Pen } from '../../maze/floorTextures';
 
 export function pressedSand(pen: Pen, chance: Chance): void {
@@ -18,33 +19,11 @@ export function pressedSand(pen: Pen, chance: Chance): void {
 }
 
 export function wetSlabs(pen: Pen, chance: Chance): void {
-  const rows = 5;
-  const tall = FLOOR_SIZE / rows;
-  for (let row = 0; row < rows; row++) {
-    const shares = Array.from({ length: 4 }, () => 0.7 + chance() * 0.6);
-    const total = shares.reduce((sum, share) => sum + share, 0);
-    let from = (row % 2) * 48;
-    for (const share of shares) {
-      const wide = (share / total) * FLOOR_SIZE;
-      const tone = Math.floor(chance() * 18);
-      everywhere(from, row * tall, wide, (x, y) => {
-        pen.fillStyle = `rgb(${204 + tone},${222 + tone * 0.8},${219 + tone * 0.8})`;
-        pen.beginPath();
-        pen.roundRect(x + 2.5, y + 2.5, wide - 5, tall - 5, 9);
-        pen.fill();
-      });
-      from += wide;
-    }
-  }
-  for (let index = 0; index < 7; index++) {
-    const radius = 24 + chance() * 32;
-    everywhere(chance() * FLOOR_SIZE, chance() * FLOOR_SIZE, radius * 1.6, (x, y) => {
-      pen.fillStyle = 'rgba(178,218,222,.5)';
-      pen.beginPath();
-      pen.ellipse(x, y, radius * 1.4, radius * 0.6, -0.2, 0, FULL_TURN);
-      pen.fill();
-    });
-  }
+  slabRows(pen, chance, 5, () => {
+    const tone = Math.floor(chance() * 18);
+    return `rgb(${204 + tone},${222 + tone * 0.8},${219 + tone * 0.8})`;
+  });
+  puddles(pen, chance, { count: 7, radius: [24, 56], wide: 1.4, flat: 0.6, lean: -0.2, color: 'rgba(178,218,222,.5)' });
 }
 
 export function squareTiles(pen: Pen, chance: Chance): void {
@@ -65,20 +44,7 @@ export function squareTiles(pen: Pen, chance: Chance): void {
 
 export function troddenGrass(pen: Pen, chance: Chance): void {
   blotches(pen, chance, ['rgba(236,232,190,.5)', 'rgba(192,204,130,.28)', 'rgba(228,214,164,.4)'], 60, 22, 76);
-  pen.lineWidth = 3;
-  pen.lineCap = 'round';
-  for (let index = 0; index < 64; index++) {
-    pen.strokeStyle = chance() > 0.5 ? '#b3bf74' : '#c4cb86';
-    const lean = (chance() - 0.5) * 8;
-    everywhere(chance() * FLOOR_SIZE, chance() * FLOOR_SIZE, 14, (x, y) => {
-      for (const side of [-1, 0, 1]) {
-        pen.beginPath();
-        pen.moveTo(x + side * 2, y);
-        pen.lineTo(x + side * 6 + lean, y - 9 + Math.abs(side) * 3);
-        pen.stroke();
-      }
-    });
-  }
+  tufts(pen, chance, { count: 64, colours: ['#b3bf74', '#c4cb86'], height: 9 });
   for (let index = 0; index < 14; index++) {
     const color = chance() > 0.4 ? '#fffdf2' : '#f6d765';
     everywhere(chance() * FLOOR_SIZE, chance() * FLOOR_SIZE, 6, (x, y) => {

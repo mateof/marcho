@@ -51,11 +51,13 @@ const CROPS: Partial<Record<RoleId, Crop>> = {
   lector: { share: 0.52, across: 0.68, down: 0.26 },
   navallas: { share: 0.7, down: 0.32 },
 };
-const POSES: Partial<Record<RoleId, readonly [clip: string, seconds: number]>> = { quico: ['sure', 0.8], herminia: ['idle', 1], polbo: ['watching', 0.5], navallas: ['out', 0.5], charcos: ['burst', 0.12] };
+const POSES: Partial<Record<RoleId, readonly [clip: string, seconds: number]>> = { refacho: ['run', 0.1], quico: ['sure', 0.8], herminia: ['idle', 1], polbo: ['watching', 0.5], navallas: ['out', 0.5], charcos: ['burst', 0.12] };
+
+const STAND_INS: Partial<Record<RoleId, RoleId>> = { vento: 'refacho' };
 
 function roleOf({ id, look }: Sitter): RoleId | null {
   const role = ROLE_IDS.find((known) => known === id);
-  return role ? lookOf(role, look) : null;
+  return role ? lookOf(STAND_INS[role] ?? role, look) : null;
 }
 
 export class PortraitStudio {

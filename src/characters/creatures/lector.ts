@@ -2,6 +2,7 @@ import { Color } from 'three';
 import type { BoneSpec } from '../rig';
 import { type Detail, Sculpt } from '../Sculpt';
 import { beadEye } from './eyes';
+import { TONES } from '../tones';
 
 export const LECTOR_SPAN = 2.4;
 export const LECTOR_BEAMS = { low: 0.36, high: 0.94 } as const;
@@ -50,7 +51,7 @@ export function sculptLector(detail?: Detail): Sculpt {
   tail(sculpt, -0.18, 0.45, -0.06, -1);
   tail(sculpt, 0.17, 0.18, LECTOR_SPAN + 0.04, 1);
   sculpt.loft({ sides: 8, bone: 'root', color: 0x33304a, stations: [{ at: [0, 0.44, 0], x: 0.1, z: 0.1 }, { at: [0, 0.62, 0], x: 0.055, z: 0.055 }] });
-  sculpt.loft({ sides: 10, bone: 'head', front: [0, 1, 0], color: ({ v }) => new Color(v > 0.72 ? 0x33304a : 0xffc22e), stations: [{ at: [0, 0.92, -0.26], x: 0, z: 0 }, { at: [0, 0.92, -0.25], x: 0.15, z: 0.13 }, { at: [0, 0.94, 0.02], x: 0.19, z: 0.17 }, { at: [0, LECTOR_BEAMS.high, 0.18], x: 0.17, z: 0.13 }, { at: [0, LECTOR_BEAMS.high, 0.26], x: 0.18, z: 0.12 }, { at: [0, LECTOR_BEAMS.high, 0.265], x: 0, z: 0 }] });
+  sculpt.loft({ sides: 10, bone: 'head', front: [0, 1, 0], color: ({ v }) => new Color(v > 0.72 ? 0x33304a : TONES.gold), stations: [{ at: [0, 0.92, -0.26], x: 0, z: 0 }, { at: [0, 0.92, -0.25], x: 0.15, z: 0.13 }, { at: [0, 0.94, 0.02], x: 0.19, z: 0.17 }, { at: [0, LECTOR_BEAMS.high, 0.18], x: 0.17, z: 0.13 }, { at: [0, LECTOR_BEAMS.high, 0.26], x: 0.18, z: 0.12 }, { at: [0, LECTOR_BEAMS.high, 0.265], x: 0, z: 0 }] });
   sculpt.loft({ sides: 6, bone: 'head', color: 0xd98a1a, stations: [{ at: [0, 0.58, 0], x: 0.07, z: 0.07 }, { at: [0, 0.82, -0.02], x: 0.08, z: 0.09 }] });
   for (const side of [-1, 1]) {
     beadEye(sculpt, { bone: 'head', at: [side * 0.085, 1.1, 0.08], size: 0.075, lid: 0xd98a1a, iris: 0xc4263c, tilt: 0.3, rest: 0.5 });

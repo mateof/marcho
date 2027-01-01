@@ -1,5 +1,6 @@
 import { type BufferGeometry, Color, Group, type Material, Mesh, Vector3 } from 'three';
 import { TRINKET_KINDS, type Trinket, type TrinketKind } from './animation/trinkets';
+import { TONES } from './tones';
 import { fishAt } from './wardrobe/extras';
 import { Sculpt } from './Sculpt';
 
@@ -11,7 +12,7 @@ const SHAPES: Record<TrinketKind, (sculpt: Sculpt) => void> = {
   },
   potato(sculpt) {
     sculpt.blob([0, 0, 0], [0.078, 0.058, 0.06], 8, 5, { bone: 'root', color: 0xe0ab62, shade: 0.6 });
-    for (const [x, y, z] of [[0.03, 0.02, 0.052], [-0.035, -0.005, 0.054], [0.01, 0.048, -0.03]]) sculpt.blob([x, y, z], [0.009, 0.009, 0.007], 4, 2, { bone: 'root', color: 0x8a5a33 });
+    for (const [x, y, z] of [[0.03, 0.02, 0.052], [-0.035, -0.005, 0.054], [0.01, 0.048, -0.03]]) sculpt.blob([x, y, z], [0.009, 0.009, 0.007], 4, 2, { bone: 'root', color: TONES.wood });
   },
   moth(sculpt) {
     sculpt.blob([0, 0, 0], [0.012, 0.014, 0.05], 5, 3, { bone: 'root', color: 0xfff2c4 });
@@ -30,7 +31,7 @@ const SHAPES: Record<TrinketKind, (sculpt: Sculpt) => void> = {
       columns: 7,
       rows: 5,
       bone: 'root',
-      color: 0xfffaf0,
+      color: TONES.white,
       glow: 0.2,
       shade: 0.3,
       at: (u, v) => {
@@ -47,12 +48,12 @@ const SHAPES: Record<TrinketKind, (sculpt: Sculpt) => void> = {
     for (const side of [-1, 1]) sculpt.blob([0.012, -0.125, side * 0.034], [0.014, 0.014, 0.008], 5, 2, { bone: 'root', color: 0x140a1c });
   },
   note(sculpt) {
-    sculpt.blob([0, 0, 0], [0.062, 0.05, 0.03], 7, 4, { bone: 'root', color: 0xffd257, glow: 0.35 });
-    sculpt.box([0.05, 0.105, 0], [0.022, 0.21, 0.022], { bone: 'root', color: 0xffd257, glow: 0.35 });
-    sculpt.box([0.09, 0.19, 0], [0.09, 0.045, 0.022], { bone: 'root', color: 0xffd257, glow: 0.35 });
+    sculpt.blob([0, 0, 0], [0.062, 0.05, 0.03], 7, 4, { bone: 'root', color: TONES.paleGold, glow: 0.35 });
+    sculpt.box([0.05, 0.105, 0], [0.022, 0.21, 0.022], { bone: 'root', color: TONES.paleGold, glow: 0.35 });
+    sculpt.box([0.09, 0.19, 0], [0.09, 0.045, 0.022], { bone: 'root', color: TONES.paleGold, glow: 0.35 });
   },
   shout(sculpt) {
-    const bright = new Color(0xffd257);
+    const bright = new Color(TONES.paleGold);
     const edge = new Color(0x5a2036);
     sculpt.grid({
       columns: 8,
