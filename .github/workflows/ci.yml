@@ -48,15 +48,34 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm test -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
+      - run: npm test -- --exclude 'tests/maps/routes/**' --shard=${{ matrix.part }}/${{ strategy.job-total }}
+
+  routes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        difficulty: [easy, normal, hard]
+        round: [First, Second, Third]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test -- tests/maps/routes/${{ matrix.difficulty }}${{ matrix.round }}.test.ts
 
   check:
     if: always()
-    needs: [build, tests]
+    needs: [build, tests, routes]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - if: needs.build.result != 'success' || needs.tests.result != 'success'
+      - if: needs.build.result != 'success' || needs.tests.result != 'success' || needs.routes.result != 'success'
         run: exit 1
 
   publish:
