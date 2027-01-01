@@ -30,6 +30,16 @@ describe('the random place', () => {
   });
 });
 
+it.each([
+  [undefined, 1800],
+  ['30', 1800],
+  ['60', 3600],
+  ['45', 1800],
+])('gives the race the time for the others as data: with %s saved, %i ticks', (lastCall, ticks) => {
+  const profile = parseProfile(JSON.stringify({ settings: { lastCall } }), 'gl');
+  expect(planMatch(profile, 'porto', 7, 0).courtesyTicks).toBe(ticks);
+});
+
 it('gives the race its place and its seed as data, so that the same plan is always the same maze', () => {
   const profile = parseProfile(JSON.stringify({ settings: { map: 'random' } }), 'gl');
   const plan = planMatch(profile, 'redes', 7, 2);

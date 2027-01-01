@@ -217,6 +217,8 @@ More about a player:
 
 All the players get their gull at the same tick, chosen by the seed: the first from 20 to 24 seconds in, then one every 23 to 27, four at most. It is lost for whoever is stunned, pulled, held, protected, bitten, stained, chased, in a truce, on a lookout, falling, or two cells or less from a hazard, a drop or a stream to leap. There are none once somebody is out, nor in round 0 on easy. `createMatch(level, { players, round, gulls })` takes `none`, `rare` or `common`, which is the default: each map chooses.
 
+**The last call.** When the first one is out, `state.endsAt` comes forward to `courtesyTicks` later, unless the general limit is nearer; nobody after them moves it again. `createMatch(level, { players, round, courtesyTicks })` takes it from the race settings, 30 or 60 seconds, and is 20 seconds without it. Whoever is still inside at that tick has no `finishedAt`: they keep their order by the cells left, but the results show them with no place.
+
 **The rest.** `level.chaser` is `xabaril` or `cans`. `state.chaser` has a position, a facing and a `mode` (`asleep`, `warning`, `chasing`, `returning`, `defeated` and, for the dogs, `biting` and `sitting`). `state.pack` has the other dogs, which only follow. The chestnut `level.weapons[i]` is there while `state.weapons[i].readyAt <= state.tick`. `standingsOf(level, state)` gives the ranking.
 
 **Events**, valid until the next step:

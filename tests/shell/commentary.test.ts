@@ -5,7 +5,7 @@ import { createMatch } from '../../src/sim/match';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { neighbour, SIDES } from '../../src/sim/maze/grid';
 import { centreX, centreZ } from '../../src/sim/space';
-import { GULLS } from '../../src/sim/tuning';
+import { GULLS, MATCH } from '../../src/sim/tuning';
 import type { ChaserState, Hazard, HazardKind, Level, MapId, PlayerState, SimEvent } from '../../src/sim/types';
 
 const levelWith = (map: MapId, kind: HazardKind): Level => {
@@ -95,6 +95,29 @@ describe('the relief after a gull misses', () => {
   it.each(['warning', 'chasing', 'biting'] as const)('is not for a player with the chaser %s, but it is when it goes for another', (mode) => {
     expect(missedBy(GULLS.radius, {}, { mode, target: 0 })).toBeUndefined();
     expect(missedBy(GULLS.radius, {}, { mode, target: 1 })).toBe('Por un pelo!');
+  });
+});
+
+describe('the last call', () => {
+  const told = (player: number, courtesyTicks: number, modes: readonly PlayerState['mode'][], tick = 3000): string | undefined => {
+    const state = createMatch(level, { players: modes.length, courtesyTicks });
+    Object.assign(state, { tick, endsAt: Math.min(MATCH.limitTicks, tick + courtesyTicks) });
+    modes.forEach((mode, seat) => {
+      state.players[seat].mode = mode;
+    });
+    const notice = new Commentary('gl', () => 'Suso').read({ type: 'finish', player, exit: 0 }, state, level);
+    return notice ? [notice.text, notice.detail].filter(Boolean).join(' ') : undefined;
+  };
+
+  it('tells the time that was chosen, or what is left of the race when it is less', () => {
+    expect(told(1, 1800, ['running', 'out'])).toBe('Suso saíu! Quedan 30 s');
+    expect(told(1, 3600, ['running', 'out'])).toBe('Suso saíu! Quedan 60 s');
+    expect(told(1, 3600, ['running', 'out'], MATCH.limitTicks - 300)).toBe('Suso saíu! Quedan 5 s');
+  });
+
+  it('also tells it to the player who is out first, unless there is nobody left', () => {
+    expect(told(0, 1800, ['out', 'running'])).toBe('Saíches! Os demais teñen 30 segundos');
+    expect(told(0, 1800, ['out'])).toBeUndefined();
   });
 });
 

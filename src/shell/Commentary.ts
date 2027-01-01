@@ -8,7 +8,7 @@ import { neighbourText } from '../i18n/neighbours';
 import { shownAs } from '../render/maps';
 import { lengthOf } from '../sim/math';
 import { sideOfSlide, SLIDES } from '../sim/slides';
-import { GULLS, MATCH, TICK_RATE } from '../sim/tuning';
+import { GULLS, TICK_RATE } from '../sim/tuning';
 import type { Level, MatchState, SimEvent } from '../sim/types';
 import { type GroundAhead, isHunting, kindOf } from './neighbourhood';
 
@@ -42,6 +42,8 @@ const TOLD_TO_THE_THROWER: readonly TrickId[] = ['vieira', 'tinta', 'polbo', 'ch
 const FIRE_SEEN = 6;
 const GROUND_HINTS: Record<GroundAhead, keyof Messages> = { drop: 'dropAhead', uphill: 'uphillAhead', leap: 'streamAhead' };
 const ARROWS = ['→', '↓', '←', '↑'];
+
+const secondsLeft = ({ endsAt, tick }: MatchState): number => Math.ceil((endsAt - tick) / TICK_RATE);
 
 export class Commentary {
   private isChased = false;
@@ -187,8 +189,7 @@ export class Commentary {
       case 'lookout':
         return { text: messages.lookout, tone: 'good' };
       case 'finish':
-        this.someoneIsOut = true;
-        return null;
+        return this.readOwnExit(state);
       default:
         return null;
     }
@@ -224,8 +225,14 @@ export class Commentary {
     const isFirst = !this.someoneIsOut;
     this.someoneIsOut = true;
     if (!isFirst || state.players[PLAYER].mode === 'out') return null;
-    const seconds = Math.ceil(Math.min(MATCH.courtesyTicks, state.endsAt - state.tick) / TICK_RATE);
-    return { text: fill(this.messages.rivalOut, { name: this.nameOf(event.player), seconds }), tone: 'alert' };
+    return { text: fill(this.messages.rivalOut, { name: this.nameOf(event.player), seconds: secondsLeft(state) }), tone: 'alert' };
+  }
+
+  private readOwnExit(state: MatchState): Notice | null {
+    const isFirst = !this.someoneIsOut;
+    this.someoneIsOut = true;
+    if (!isFirst || state.players.every(({ mode }) => mode === 'out')) return null;
+    return { text: this.messages.youOut, detail: fill(this.messages.othersHave, { seconds: secondsLeft(state) }), tone: 'good', isInBubble: true };
   }
 
   private get passDog(): string {

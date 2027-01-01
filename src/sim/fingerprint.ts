@@ -1,4 +1,5 @@
 import type { Effects } from './tricks/types';
+import { MATCH } from './tuning';
 import type { Level, MatchState } from './types';
 
 const OFFSET = 0x811c9dc5;
@@ -26,6 +27,7 @@ const LEFT_OUT: Record<string, (part: unknown) => boolean> = {
   guardTicks: (part) => part === 0,
   tricks: (part) => part === null,
   jumpHeight: () => true,
+  courtesyTicks: (part) => part === MATCH.courtesyTicks,
 };
 
 function partsOf(value: object): unknown[] {

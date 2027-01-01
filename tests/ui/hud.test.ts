@@ -111,6 +111,46 @@ describe('Hud', () => {
     expect(shown()).toBe('Por un pelo!');
   });
 
+  describe('with somebody out', () => {
+    const clock = (): HTMLElement => hud.root.querySelector<HTMLElement>('.hud-clock')!;
+    const spoken = (role: string): string | null | undefined => hud.root.querySelector(`.unseen[role="${role}"]`)?.textContent;
+    const lastCall = (ticksLeft: number, mode = 'running'): void => {
+      const state = createMatch(level, { players: 2, courtesyTicks: 1800 });
+      Object.assign(state, { tick: 5000, endsAt: 5000 + ticksLeft });
+      state.players[0].mode = mode as 'running' | 'out';
+      state.players[1].mode = 'out';
+      hud.update(level, state, [50, 0]);
+    };
+
+    it('counts down in the place of the clock, with its name and another look, and stresses the last ten seconds', () => {
+      show({});
+      expect(clock().matches('.last-call')).toBe(false);
+      const seen = [1800, 1741, 1740, 601, 600, 1, 0].map((ticks) => {
+        lastCall(ticks);
+        return [clock().querySelector('b')?.textContent, clock().matches('.last-call'), clock().matches('.ending')];
+      });
+      expect(seen).toEqual([['30', true, false], ['30', true, false], ['29', true, false], ['11', true, false], ['10', true, true], ['1', true, true], ['0', true, true]]);
+      expect(clock().querySelector('small')?.textContent).toBe('Conta atrás');
+      hud.begin(['Suso']);
+      show({});
+      expect([clock().matches('.last-call'), clock().matches('.ending')]).toEqual([false, false]);
+    });
+
+    it('reads aloud the last ten seconds once, and never every second', () => {
+      expect(clock().getAttribute('aria-live')).toBe('off');
+      const heard: (string | null | undefined)[] = [];
+      for (let ticks = 1800; ticks >= 0; ticks -= 10) {
+        lastCall(ticks);
+        if (spoken('alert')) heard.push(spoken('alert'));
+        hud.root.querySelector('.unseen[role="alert"]')!.textContent = '';
+      }
+      expect(heard).toEqual(['Quedan 10 segundos!']);
+      lastCall(700, 'out');
+      lastCall(600, 'out');
+      expect(spoken('status')).toBe('Quedan 10 segundos!');
+    });
+  });
+
   it('leaves the marks around the circle to the world', () => {
     expect(hud.root.querySelector('.edge-mark')).toBeNull();
   });

@@ -12,6 +12,8 @@ export const HANDS_CHOICES = ['auto', 'one', 'two'] as const;
 export type HandsChoice = (typeof HANDS_CHOICES)[number];
 export const RIVAL_CHOICES = ['1', '2', '3'] as const;
 export type RivalChoice = (typeof RIVAL_CHOICES)[number];
+export const LAST_CALL_CHOICES = ['30', '60'] as const;
+export type LastCallChoice = (typeof LAST_CALL_CHOICES)[number];
 
 export type MapChoice = MapId | 'random';
 export const MAP_CHOICES: readonly MapChoice[] = PLAYABLE_MAPS.length > 1 ? ['random', ...PLAYABLE_MAPS] : PLAYABLE_MAPS;
@@ -21,6 +23,7 @@ export interface Settings {
   map: MapChoice;
   difficulty: Difficulty;
   rivals: RivalChoice;
+  lastCall: LastCallChoice;
   effects: number;
   music: number;
   muted: boolean;
@@ -126,6 +129,7 @@ export function parseProfile(text: string | null, language: Language): Profile {
       map: oneOf<MapChoice>(settings.map, ['random', ...PLAYABLE_MAPS], 'porto'),
       difficulty: oneOf(settings.difficulty, DIFFICULTIES, 'easy'),
       rivals: oneOf(settings.rivals, RIVAL_CHOICES, '2'),
+      lastCall: oneOf(settings.lastCall, LAST_CALL_CHOICES, '30'),
       effects: level(settings.effects, 0.8),
       music: level(settings.music, 0.5),
       muted: settings.muted === true,

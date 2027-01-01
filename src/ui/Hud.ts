@@ -28,6 +28,7 @@ const STATE_ICONS: Record<SeatState, IconName | null> = {
 const NOTICE_SECONDS = 2.2;
 const GO_TICKS = 50;
 const COUNTS = 3;
+const LAST_SECONDS = 10;
 const PLAYER = 0;
 
 const CARRIED: Record<string, string> = {
@@ -84,7 +85,9 @@ export class Hud {
   readonly mapArea = element('div', { class: 'hud-map', 'aria-hidden': 'true' });
   readonly safeArea = element('div', { class: 'hud-safe', 'aria-hidden': 'true' });
   onNotice: () => void = () => {};
-  private readonly clock = element('output', { class: 'hud-clock' });
+  private readonly clock = element('output', { class: 'hud-clock', 'aria-live': 'off' });
+  private readonly clockTitle = element('small', { hidden: true });
+  private readonly clockTime = element('b');
   private readonly seatsRow = element('ul', { class: 'hud-seats' });
   private readonly count = element('strong', { class: 'hud-count', 'aria-hidden': 'true' });
   private readonly noticeText = element('b');
@@ -121,6 +124,7 @@ export class Hud {
   private carried: string | null = null;
   private item: ItemId | null = null;
   private noticeFor = 0;
+  private secondsLeft: number | null = null;
 
   constructor(actions: { pause(): void; skip(): void; results(): void }) {
     this.pause = button('hud-pause', actions.pause, icon(ICONS.pause));
@@ -134,6 +138,7 @@ export class Hud {
     this.bags = element('div', { class: 'hud-bags' }, this.bag, this.hand);
     this.prompt = element('div', { class: 'hud-prompt', hidden: true }, this.promptKey, this.promptText);
     this.bite = element('div', { class: 'hud-bite', hidden: true, role: 'alert' }, this.biteText, ...this.pips);
+    this.clock.append(icon(ICONS.wait), this.clockTitle, this.clockTime);
     this.root = element(
       'section',
       { class: 'hud', hidden: true },
@@ -183,6 +188,7 @@ export class Hud {
     this.language = language;
     const messages = MESSAGES[language];
     this.pause.setAttribute('aria-label', messages.pause);
+    setText(this.clockTitle, messages.countdown);
     setText(this.introTitle, messages.lookWell);
     setText(this.introNote, messages.lookNote);
     setText(this.skipText, messages.skip);
@@ -246,7 +252,7 @@ export class Hud {
   update(level: Level, state: MatchState, stepsLeft: readonly number[]): void {
     const phase = phaseOf(state);
     this.root.dataset.phase = phase;
-    setText(this.clock, formatClock(state.tick / TICK_RATE));
+    this.showClock(state);
     const overview = RULES[level.difficulty].overviewTicks;
     const untilDrop = -(state.tick + MATCH.descentTicks + MATCH.countdownTicks);
     this.introBar.set(untilDrop / overview);
@@ -260,6 +266,24 @@ export class Hud {
     this.showHand(player.item);
     this.showBite(player);
     this.finished.hidden = player.mode !== 'out';
+  }
+
+  private showClock({ tick, endsAt, players }: MatchState): void {
+    const isLastCall = players.some(({ mode }) => mode === 'out');
+    const left = isLastCall ? Math.ceil((endsAt - tick) / TICK_RATE) : null;
+    setText(this.clockTime, left === null ? formatClock(tick / TICK_RATE) : String(left));
+    if (left === this.secondsLeft) return;
+    const isEnding = left !== null && left <= LAST_SECONDS;
+    if (left === LAST_SECONDS && this.secondsLeft !== null) {
+      const region = players[PLAYER].mode === 'out' ? this.polite : this.urgent;
+      setText(region, fill(MESSAGES[this.language].secondsLeft, { seconds: left }));
+    }
+    this.secondsLeft = left;
+    this.clockTitle.hidden = !isLastCall;
+    this.clock.classList.toggle('last-call', isLastCall);
+    this.clock.classList.remove('ending');
+    void this.clock.offsetWidth;
+    this.clock.classList.toggle('ending', isEnding);
   }
 
   private showCount(tick: number): void {

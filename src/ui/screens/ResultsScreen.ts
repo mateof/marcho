@@ -139,7 +139,7 @@ export class ResultsScreen {
         return element(
           'tr',
           { class: player === PLAYER ? 'own' : undefined },
-          element('td', { class: 'place' }, String(place)),
+          element('td', { class: 'place' }, finishedAt === null ? '·' : String(place)),
           name,
           element('td', { class: 'time' }, time),
           element('td', { class: 'way' }, way ? element('span', {}, element('i', { class: `knots knots-${way.knots}`, 'aria-hidden': 'true' }), messages[WAYS[way.kind]]) : '·'),

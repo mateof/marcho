@@ -152,7 +152,7 @@ export class FakeElement extends EventTarget {
   }
 
   blur(): void {
-    (document as unknown as FakeDocument).activeElement = null;
+    (document as unknown as FakeDocument).activeElement = (document as unknown as FakeDocument).body;
   }
 
   click(): void {

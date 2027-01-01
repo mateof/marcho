@@ -53,7 +53,7 @@ class FlatView implements GameView {
   async prepare(setup: MatchSetup, onProgress: (share: number) => void): Promise<void> {
     onProgress(0.2);
     const level = generateLevel(setup.difficulty, setup.seed, setup.round, setup.map);
-    const state = createMatch(level, { players: setup.seats.length, round: setup.round, rules: setup.rules });
+    const state = createMatch(level, { players: setup.seats.length, round: setup.round, courtesyTicks: setup.courtesyTicks, rules: setup.rules });
     const seats = setup.seats.map(({ skill }, seat) => (skill ? createBot(level, skill, seat) : null));
     onProgress(0.7);
     drawMazeMap(this.map, level, MAP_PIXELS);
