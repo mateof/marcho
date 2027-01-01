@@ -1,9 +1,9 @@
 import type { ShapeBuilder, Triple } from '../../../core/ShapeBuilder';
+import { dorna } from '../../../kit/landmarks/shore';
+import { garland } from '../../../kit/landmarks/street';
 import { MATERIALS } from '../../../kit/materials';
 import type { Spot } from '../../index';
 import { SEA_LEVEL } from '../../../maze/coast';
-import { dorna } from './praia';
-import { garland } from './praza';
 
 const QUAY_FROM = 9.2;
 const PLANKS = 9;

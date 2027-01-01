@@ -1,4 +1,4 @@
-import type { ShapeBuilder, Triple } from '../../../core/ShapeBuilder';
+import type { ShapeBuilder } from '../../../core/ShapeBuilder';
 import { MATERIALS } from '../../../kit/materials';
 
 export function townHouse(shape: ShapeBuilder, x: number, z: number, color: number, height: number): void {
@@ -38,19 +38,4 @@ export function bus(shape: ShapeBuilder, x: number, z: number): void {
     shape.cylinder(0.38, 0.38, 1.86, 10, MATERIALS.tyre, { at: [x + side, 0.38, z], turn: [Math.PI / 2, 0, 0] });
     shape.cylinder(0.17, 0.17, 1.9, 8, MATERIALS.steel, { at: [x + side, 0.38, z], turn: [Math.PI / 2, 0, 0] });
   }
-}
-
-export function garland(shape: ShapeBuilder, [fromX, fromZ]: readonly [number, number], [toX, toZ]: readonly [number, number], height: number, flags: number): void {
-  const colours = [0xff6b3d, 0x5fe3c0, 0xffd34d, 0xb79bff];
-  const at = (share: number): Triple => [fromX + (toX - fromX) * share, height - Math.sin(share * Math.PI) * 0.7, fromZ + (toZ - fromZ) * share];
-  for (const [x, z] of [[fromX, fromZ], [toX, toZ]]) shape.rod([x, 0, z], [x, height, z], 0.08, 6, MATERIALS.lime);
-  for (let flag = 0; flag < flags; flag++) {
-    shape.rod(at(flag / flags), at((flag + 1) / flags), 0.02, 3, MATERIALS.cord);
-    const [x, y, z] = at((flag + 0.5) / flags);
-    shape.cone(0.24, 0.5, 4, colours[flag % 4], { at: [x, y - 0.24, z], turn: [Math.PI, 0, 0], scale: [1, 1, 0.2] });
-  }
-}
-
-export function bunting(shape: ShapeBuilder, x: number, z: number, width: number, height: number): void {
-  garland(shape, [x - width / 2, z], [x + width / 2, z], height, 10);
 }

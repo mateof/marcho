@@ -23,17 +23,3 @@ export function boulder(shape: ShapeBuilder, x: number, z: number, size: number)
     shape.cone(0.07, 0.13, 4, 0xfff1da, { at: [x + Math.cos(turn) * size * 0.58, size * 0.92 + 0.2, z + Math.sin(turn) * size * 0.46], turn: lean });
   }
 }
-
-export function dorna(shape: ShapeBuilder, x: number, y: number, z: number, turn: number, color: number, hasSail = false): void {
-  const cos = Math.cos(turn);
-  const sin = Math.sin(turn);
-  const put = (along: number, up: number, across: number): Triple => [x + along * cos + across * sin, y + up, z - along * sin + across * cos];
-  shape.dome(1, color, { at: put(0, 0.62, 0), turn: [Math.PI, -turn, 0], scale: [2, 0.8, 0.82] }, 12, 4);
-  shape.ring(0.94, 0.09, MATERIALS.lime, { at: put(0, 0.66, 0), turn: [Math.PI / 2, 0, turn], scale: [2.02, 0.83, 1] }, 14, 4);
-  shape.cylinder(0.9, 0.9, 0.05, 12, MATERIALS.plank, { at: put(0, 0.5, 0), turn: [0, turn, 0], scale: [1.95, 1, 0.8] });
-  for (const along of [-0.7, 0.5]) shape.box([0.28, 0.08, 1.35], MATERIALS.bench, { at: put(along, 0.6, 0), turn: [0, turn, 0] }, 0.02);
-  if (!hasSail) return;
-  shape.rod(put(0.2, 0.4, 0), put(0.2, 3.4, 0), 0.07, 5, 0x7a4f35);
-  shape.panel(2.1, 2.3, 0xc8553d, { at: put(-0.35, 2.2, 0.06), turn: [0, turn, 0.12] });
-  shape.panel(2.1, 2.3, 0xc8553d, { at: put(-0.35, 2.2, -0.06), turn: [0, turn + Math.PI, -0.12] });
-}

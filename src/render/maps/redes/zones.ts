@@ -1,17 +1,19 @@
-import type { ShapeBuilder } from '../../core/ShapeBuilder';
+import { landmark } from '../../kit/landmark';
+import { gabledHouse } from '../../kit/landmarks/buildings';
+import { haystack } from '../../kit/landmarks/farm';
+import { netRacks, rowingBoat } from '../../kit/landmarks/shore';
+import { bunting, laundry } from '../../kit/landmarks/street';
+import { palm } from '../../kit/landmarks/trees';
 import { CLOTHES, MATERIALS } from '../../kit/materials';
 import { shore } from '../../kit/shores';
-import { haystack } from '../porto/landmarks/corredoira';
-import { bunting } from '../porto/landmarks/praza';
 import type { Landmark, ZoneLook, ZoneLooks } from '../index';
 import { pressedSand, squareTiles, troddenGrass, wetSlabs } from './floors';
-import { boathouse, emigrantHouse, gabledHouse, palm, threeTallHouses } from './landmarks/buildings';
+import { boathouse, emigrantHouse, threeTallHouses } from './landmarks/buildings';
 import { cabbages, granaryWithLaundry, pines } from './landmarks/gardens';
-import { laundry, netRacks, pots, rowingBoat } from './landmarks/shore';
+import { pots } from './landmarks/shore';
 
 const [white, red, blue, yellow] = CLOTHES;
 
-const landmark = (width: number, out: number, draw: (shape: ShapeBuilder) => void, turn = 0): Landmark => ({ width, out, build: (shape, x, z) => shape.placed([x, 0, z], turn, draw) });
 const house = (coat: number, tiles: number, floors: number, hasGallery = false): Landmark => landmark(2.8, 5.8, (shape) => gabledHouse(shape, 0, { width: 2.5, depth: 2.1, floors, coat, tiles, hasGallery }));
 const drying = (colours: readonly number[]): Landmark => landmark(4.2, 5, (shape) => laundry(shape, [-1.9, 0], [1.9, 0], 2.1, colours));
 const beached = (color: number, turn: number): Landmark => landmark(3.8, 5.6, (shape) => rowingBoat(shape, color, false), turn);

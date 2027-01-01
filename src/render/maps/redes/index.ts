@@ -1,9 +1,9 @@
+import { rowingBoat } from '../../kit/landmarks/shore';
 import { SEA_LEVEL } from '../../maze/coast';
 import type { Troupe } from '../../roles';
 import type { TownMapLook } from '../index';
 import { houses } from './houses';
 import { farewell } from './landmarks/farewell';
-import { rowingBoat } from './landmarks/shore';
 import { miniature } from './miniature';
 import postcard from './postcard.webp';
 import { zones } from './zones';
