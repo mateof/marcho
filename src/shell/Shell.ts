@@ -628,7 +628,7 @@ export class Shell {
 
   private noteTime(state: MatchState): void {
     const { finishedAt } = state.players[this.own];
-    if (finishedAt === null || !this.setup || this.isKnownMaze) return;
+    if (finishedAt === null || !this.setup || this.setup.link || this.isKnownMaze) return;
     this.isRecord = this.store.addTime(this.setup.difficulty, finishedAt / TICK_RATE, this.setup.map, this.setup.rules.slaps || this.setup.rules.items);
   }
 
