@@ -293,3 +293,81 @@ const ondaWarning: Clip = { seconds: ONDA_WARNS, loops: false, at: (now) => roll
 const ondaRun: Clip = { seconds: 0.7, loops: true, at: (now) => roll(now, 0.7, 0, 1) };
 
 export const ondaClips = { idle: ondaIdle, warning: ondaWarning, run: ondaRun } satisfies Record<string, Clip>;
+
+export const VENTO_WARNS = 1.2;
+
+const flapping = (now: number, seconds: number, lift: number, lively: number): Pose => {
+  const phase = (now / seconds) * TAU;
+  return posed(
+    {
+      lamp: turned(lift * 0.22 + Math.sin(phase * 2) * 0.05 * lively, 0, Math.sin(phase) * 0.05 * lively),
+      bill: turned(-lift * 1.45 + Math.sin(phase * 3) * 0.16 * lively, 0, Math.sin(phase * 2) * 0.08 * lively),
+      ticket: turned(-lift * 1.3 + Math.cos(phase * 3) * 0.2 * lively, 0, Math.cos(phase * 2) * 0.1 * lively),
+    },
+    { lift },
+  );
+};
+
+const ventoIdle: Clip = { seconds: 2.4, loops: true, at: (now) => flapping(now, 2.4, 0.06, 0.35) };
+
+const ventoWarning: Clip = { seconds: VENTO_WARNS, loops: false, at: (now) => flapping(now, VENTO_WARNS / 3, 0.06 + smooth(0, 0.9, now) * 0.55, 0.35 + smooth(0, 0.3, now) * 0.65) };
+
+const ventoBlow: Clip = { seconds: 0.6, loops: true, at: (now) => flapping(now, 0.6, 1, 1) };
+
+export const ventoClips = { idle: ventoIdle, warning: ventoWarning, blow: ventoBlow } satisfies Record<string, Clip>;
+
+const gust = (now: number, seconds: number, calm: number, turns: number): Pose => {
+  const phase = (now / seconds) * TAU;
+  const lively = 1 - calm * 0.7;
+  return posed(
+    {
+      root: turned(Math.sin(phase) * 0.06 * lively),
+      swirl: turned(phase * turns),
+      papers: turned(phase * turns),
+      hat: turned(Math.sin(phase) * 0.5 * lively, phase, Math.cos(phase) * 0.35 * lively),
+      umbrella: turned(0.5 * lively + Math.sin(phase) * 0.35 * lively, -phase, -0.3 * lively),
+    },
+    { calm, blink: blinks(now, [seconds * 0.5]) },
+    { shift: [0, (1 + Math.sin(phase * 2)) * 0.02 * lively - calm * 0.4, 0] },
+  );
+};
+
+const refachoIdle: Clip = { seconds: 2.4, loops: true, at: (now) => gust(now, 2.4, 1, 1) };
+
+const refachoWarning: Clip = { seconds: VENTO_WARNS, loops: false, at: (now) => gust(now, VENTO_WARNS, 1 - smooth(0, VENTO_WARNS * 0.9, now), 2) };
+
+const refachoRun: Clip = { seconds: 0.8, loops: true, at: (now) => gust(now, 0.8, 0, 1) };
+
+export const refachoClips = { idle: refachoIdle, warning: refachoWarning, run: refachoRun } satisfies Record<string, Clip>;
+
+export const FAROL_OPENS = 0.3;
+
+const farolIdle: Clip = {
+  seconds: 2.4,
+  loops: true,
+  at(now) {
+    const breath = Math.sin((now / 2.4) * TAU);
+    return posed({ head: turned(0.16 + breath * 0.04, 0, 0.1), cap: turned(0.12 + breath * 0.03) }, { blink: 1, light: 0 }, { stretch: 1 + breath * 0.008 });
+  },
+};
+
+const farolWarning: Clip = {
+  seconds: 0.7,
+  loops: false,
+  at(now) {
+    const wake = smooth(0, 0.5, now);
+    const rattle = Math.sin(now * TAU * 7) * held(0.05, 0.65, now, 0.12);
+    return posed({ head: turned(0.16 * (1 - wake), rattle * 0.08, 0.1 * (1 - wake) + rattle * 0.05), cap: turned(0.12 - wake * 0.3, 0, rattle * 0.1) }, { blink: 1 - wake * 0.55, light: 0 }, { stretch: 1 + wake * 0.03 });
+  },
+};
+
+const farolWatching: Clip = {
+  seconds: 1.2,
+  loops: false,
+  at(now) {
+    const open = smooth(0, FAROL_OPENS, now);
+    return posed({ head: turned(-0.04 * open, Math.sin((now / 1.2) * TAU) * 0.22, 0), cap: turned(-0.18 - open * 0.12) }, { blink: 0.45 * (1 - open), light: open }, { stretch: 1.03 });
+  },
+};
+
+export const farolClips = { idle: farolIdle, warning: farolWarning, watching: farolWatching } satisfies Record<string, Clip>;

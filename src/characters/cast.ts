@@ -1,6 +1,6 @@
 import type { Material } from 'three';
 import { dogClips, xabarilClips } from './animation/beastClips';
-import { berberechoClips, centolaClips, charcosClips, lectorClips, mareaClips, navallaClips, necoraClips, ondaClips, pementosClips, percebesClips } from './animation/creatureClips';
+import { berberechoClips, centolaClips, charcosClips, farolClips, lectorClips, mareaClips, navallaClips, necoraClips, ondaClips, pementosClips, percebesClips, refachoClips, ventoClips } from './animation/creatureClips';
 import { evaristoClips } from './animation/evaristoClips';
 import { folkTrinketsAt } from './animation/folkTrinkets';
 import { herminiaClips, quicoClips } from './animation/neighbourClips';
@@ -17,6 +17,7 @@ import { CharacterModel, sculptPerson } from './CharacterModel';
 import { BERBERECHO_BONES, BERBERECHO_MORPHS, sculptBerberecho } from './creatures/berberecho';
 import { CENTOLA_BONES, CENTOLA_MORPHS, sculptCentola } from './creatures/centola';
 import { CHARCOS_BONES, CHARCOS_MORPHS, sculptCharcos } from './creatures/charcos';
+import { FAROL_BONES, FAROL_MORPHS, sculptFarol } from './creatures/farol';
 import { LECTOR_BONES, LECTOR_MORPHS, sculptLector } from './creatures/lector';
 import { MAREA_BONES, MAREA_MORPHS, sculptMarea } from './creatures/marea';
 import { NAVALLA_BONES, NAVALLA_MORPHS, sculptNavalla } from './creatures/navalla';
@@ -25,6 +26,8 @@ import { ONDA_BONES, ONDA_MORPHS, sculptOnda } from './creatures/onda';
 import { PEMENTOS_BONES, PEMENTOS_MORPHS, sculptPementos } from './creatures/pementos';
 import { PERCEBES_BONES, PERCEBES_MORPHS, sculptPercebes } from './creatures/percebes';
 import { POLBO_BONES, sculptPolbo } from './creatures/polbo';
+import { REFACHO_BONES, REFACHO_MORPHS, sculptRefacho } from './creatures/refacho';
+import { sculptVento, VENTO_BONES, VENTO_MORPHS } from './creatures/vento';
 import { Flock } from './Flock';
 import { MORPHS, PLAYER_MORPHS } from './morphs';
 import { sculptAvelino } from './neighbours/avelino';
@@ -119,11 +122,14 @@ export const CAST = {
   pementos: creature('creature', 'Os pementos', sculptPementos, pementosClips, PEMENTOS_BONES, PEMENTOS_MORPHS),
   lector: creature('creature', 'O lector de prezos', sculptLector, lectorClips, LECTOR_BONES, LECTOR_MORPHS),
   onda: creature('creature', 'A onda', sculptOnda, ondaClips, ONDA_BONES, ONDA_MORPHS),
+  refacho: creature('creature', 'O refacho', sculptRefacho, refachoClips, REFACHO_BONES, REFACHO_MORPHS),
+  farol: creature('creature', 'O farol cotián', sculptFarol, farolClips, FAROL_BONES, FAROL_MORPHS),
   necoras: creature('flock', 'A nécora', sculptNecora, necoraClips, NECORA_BONES, NECORA_MORPHS),
   percebes: creature('flock', 'Os percebes', sculptPercebes, percebesClips, PERCEBES_BONES, PERCEBES_MORPHS),
   berberechos: creature('flock', 'O berberecho', sculptBerberecho, berberechoClips, BERBERECHO_BONES, BERBERECHO_MORPHS),
   marea: creature('flock', 'A marea', sculptMarea, mareaClips, MAREA_BONES, MAREA_MORPHS),
   charcos: creature('flock', 'A pintura fresca', sculptCharcos, charcosClips, CHARCOS_BONES, CHARCOS_MORPHS),
+  vento: creature('flock', 'O vento do Orzán', sculptVento, ventoClips, VENTO_BONES, VENTO_MORPHS),
   navallas: creature('flock', 'As navallas', sculptNavalla, navallaClips, NAVALLA_BONES, NAVALLA_MORPHS),
 } satisfies Record<string, Role>;
 
