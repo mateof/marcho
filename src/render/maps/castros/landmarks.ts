@@ -7,7 +7,7 @@ import { MATERIALS } from '../../kit/materials';
 import { crate } from '../../kit/solids';
 import { SEA_LEVEL } from '../../maze/coast';
 import type { Spot } from '../index';
-import { bastion, boulder, engravedSlab, hut, inOne } from './stonework';
+import { boulder, engravedSlab, hut, inOne, rampart, ruin, STONES } from './stonework';
 import { TONES } from './tones';
 
 const RED = 0xe0463f;
@@ -15,34 +15,29 @@ const OX = 0xc98a4a;
 const PATHS = [[0x9a929f, 0xcdc6cc], [0xa89a86, 0xdccfb4], [0xb89a6c, 0xe8d3a4], [0x8fa3a8, 0xcfd9d8]] as const;
 
 function smokingHut(shape: ShapeBuilder, x: number, y: number, radius: number, top: number, roof: number): void {
-  hut(inOne(shape), [x, y, 0], radius, radius * 0.9, top, 12, 0xa39a90, roof);
+  hut(inOne(shape), [x, y, 0], [radius, radius], top * 0.45, top, 14, STONES, roof);
   for (const puff of [0, 1, 2, 3]) shape.ball(0.17 + puff * 0.05, MATERIALS.lime, { at: [x + puff * puff * 0.09, y + top + 0.1 + puff * 0.45, 0], glow: 0.3 }, 6, 3);
 }
 
 export function greatHut(shape: ShapeBuilder): void {
   shape.dome(3.2, 0xa9c060, { at: [0, -0.35, 0], scale: [1.1, 0.4, 0.86] }, 14, 3);
-  smokingHut(shape, 0, 0.8, 1.9, 4.3, TONES.slab);
+  smokingHut(shape, 0, 0.8, 2.1, 3.2, TONES.slab);
 }
 
 export function village(shape: ShapeBuilder): void {
-  for (const [x, radius, top] of [[-2.4, 1.15, 3], [0.1, 1.4, 3.7], [2.5, 1.05, 2.8]]) smokingHut(shape, x, 0, radius, top, TONES.thatch);
+  for (const [x, radius, top] of [[-2.4, 1.15, 2], [0.1, 1.4, 2.4], [2.5, 1.05, 1.9]]) smokingHut(shape, x, 0, radius, top, TONES.thatch);
 }
 
-export function watchtower(shape: ShapeBuilder, x = 0, height = 2.6): void {
-  bastion(inOne(shape), [x, 0, 0], 1.35, height, 0x8f8794, TONES.darkSlab);
-  for (let stone = 0; stone < 12; stone++) {
-    const turn = ((stone % 4) - 1.5) * 0.6;
-    shape.panel(0.6, height / 4, stone % 3 ? 0xa9a0a8 : TONES.paleStone, { at: [x + Math.sin(turn) * 1.35, (Math.floor(stone / 4) + 0.6) * height * 0.3, Math.cos(turn) * 1.35], turn: [0, turn, 0] });
-  }
+export function houseRuins(shape: ShapeBuilder): void {
+  ruin(inOne(shape), [-0.3, 0, 0.5], [1.7, 1.5], 1, 12, STONES, [TONES.darkSlab, TONES.slab], TONES.bareEarth);
+  ruin(inOne(shape), [0.9, 0, -1.9], [1.1, 0.9], 0.8, 12, STONES, [TONES.slab, TONES.darkSlab], 0x9dba66, false);
 }
 
 export function fortGate(shape: ShapeBuilder): void {
-  for (const x of [-2.3, 2.3]) watchtower(shape, x, 3.1);
-  crate(shape, [2.7, 0.8, 1.3], TONES.dryStone, [0, 2.8, 0]);
-  for (let slab = 0; slab < 5; slab++) crate(shape, [0.44, 0.5 + (slab % 2) * 0.16, 0.16], TONES.darkSlab, [(slab - 2) * 0.5, 3.4, 0.4]);
-  shape.panel(2, 2.4, TONES.hollow, { at: [0, 1.2, -0.3] });
-  for (let plank = 0; plank < 7; plank++) crate(shape, [1.5, 0.1, 0.34], plank % 2 ? MATERIALS.plank : MATERIALS.bench, [0, 0.5 - plank * 0.06, 0.7 + plank * 0.37]);
-  crate(shape, [6.6, 0.06, 0.9], 0x5f8f9c, [0, 0.03, 1.9]);
+  for (const x of [-2.25, 2.25]) rampart(shape, [x, 0, -0.4], [1.5, 0.9], 1.7);
+  crate(shape, [1.9, 1.2, 0.2], MATERIALS.wood, [0, 0.6, -0.9]);
+  for (let plank = 0; plank < 9; plank++) crate(shape, [1.5, 0.1, 0.34], plank % 2 ? MATERIALS.plank : MATERIALS.bench, [0, 0.58 - plank * 0.06, -0.5 + plank * 0.37]);
+  crate(shape, [7, 0.06, 0.9], 0x5f8f9c, [0, 0.03, 1.7]);
 }
 
 export function standingSlabs(shape: ShapeBuilder): void {
@@ -63,13 +58,13 @@ export function shoreRocks(shape: ShapeBuilder): void {
 }
 
 export function digSite(shape: ShapeBuilder): void {
-  crate(shape, [3.4, 0.06, 2], 0xa8815a, [0, 0.03, 0]);
-  for (const x of [-1.7, 0, 1.7]) {
-    crate(shape, [0.1, 0.5, 0.1], RED, [x, 0.25, 1]);
-    crate(shape, [0.1, 2.3, 0.1], MATERIALS.lime, [x, 1.15, -1.4]);
+  crate(shape, [4, 0.06, 3.2], TONES.bareEarth, [0, 0.03, 0]);
+  ruin(inOne(shape), [0, 0.06, 0.1], [1.6, 1.35], 0.6, 12, STONES, [TONES.slab, TONES.darkSlab], TONES.bareEarth);
+  for (const x of [-1.9, 1.9]) {
+    crate(shape, [0.1, 0.5, 0.1], RED, [x, 0.25, 1.5]);
+    crate(shape, [0.1, 2, 0.1], MATERIALS.lime, [x, 1, -1.5]);
   }
-  shape.cylinder(0.2, 0.34, 0.5, 9, MATERIALS.clay, { at: [-0.85, 0.22, 0.1], turn: [0.5, 0, 0.7] });
-  crate(shape, [4.2, 0.07, 1.3], MATERIALS.lime, [0, 2.3, -1]);
+  crate(shape, [4.2, 0.07, 1.1], MATERIALS.lime, [0, 2, -1.3]);
 }
 
 function paraglider(shape: ShapeBuilder): void {

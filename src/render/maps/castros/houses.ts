@@ -6,65 +6,66 @@ import { MATERIALS } from '../../kit/materials';
 import { crate, side, strip } from '../../kit/solids';
 import { distantDryWall, dryWall } from '../../kit/walls';
 import type { HouseModel, HouseStyle } from '../../maze/TownView';
-import { bastion, boulder, drum, engravedSlab, hut } from './stonework';
+import { boulder, COURSES, engravedSlab, hut, loft, type Plan, ruin } from './stonework';
 import { TONES } from './tones';
 
 type Size = HouseModel['size'];
 type Axis = 'x' | 'z';
+type Ground = typeof GRASS;
 type Wall = (size: Size, along: Axis) => PaintedShape;
 type Piece = (shape: PaintedShape, place: (spot: Triple) => Triple, run: number, width: number, index: number) => void;
 
 const YARD = 1.1;
-const COURSES = [0xffffff, 0xd2d2d6, 0xe6e6e8] as const;
+const GRASS = { yard: 0x9dba66, inside: 0x86a04e };
+const EARTH = { yard: 0xc2a274, inside: TONES.bareEarth };
 
-const blockOf = (draw: (shape: PaintedShape, top: number) => void, yard = YARD): HouseModel =>
-  houseModel(SIZES.manor, ({ width, depth, height }) => {
+const blockOf = (size: Size, draw: (shape: PaintedShape) => void, yard = YARD): HouseModel =>
+  houseModel(size, ({ width, depth }) => {
     const shape = new PaintedShape();
     crate(shape.coat, [width, yard, depth], 0xb4b4bc, [0, yard / 2, 0], COAT.glow);
-    draw(shape, height);
+    draw(shape);
     return shape;
   }, BLOCK);
 
-const masonry = ({ coat, roof }: PaintedShape): void => {
-  for (let stone = 0; stone < 9; stone++) coat.panel(1.1, 0.3, COURSES[(stone * 2) % 3], { at: [((stone % 3) - 1) * 1.17, (Math.floor(stone / 3) + 0.5) * 0.36, 1.912], ...COAT });
-  crate(roof, [3.68, 0.1, 0.34], SHADE, [0, YARD + 0.04, 1.77]);
-};
+const terrace = (size: Size, ground: Ground, draw: (shape: PaintedShape) => void): HouseModel =>
+  blockOf(size, (shape) => {
+    const { coat, fixed, roof } = shape;
+    const columns = Math.round(size.width / 1.2);
+    const wide = size.width / columns;
+    for (let stone = 0; stone < columns * 3; stone++) coat.panel(wide - 0.08, 0.3, COURSES[(stone * 2) % 3], { at: [((stone % columns) + 0.5) * wide - size.width / 2, (Math.floor(stone / columns) + 0.5) * 0.36, 1.912], ...COAT });
+    fixed.panel(size.width, size.depth, ground.yard, { at: [0, YARD + 0.01, 0], turn: [-Math.PI / 2, 0, 0] });
+    crate(roof, [size.width + 0.04, 0.12, 0.3], SHADE, [0, YARD + 0.05, 1.79]);
+    draw(shape);
+  });
 
-const oneHut = blockOf((shape, top) => {
-  masonry(shape);
-  hut(shape, [0, YARD, -0.12], 1.36, 0.95, top - YARD, 10);
-});
-const twoHuts = blockOf((shape, top) => {
-  masonry(shape);
-  hut(shape, [-0.72, YARD, 0.5], 0.86, 0.75, 1.75, 7);
-  hut(shape, [0.7, YARD, -0.66], 0.92, 0.9, top - YARD, 7);
-});
-const coveredRuin = blockOf((shape, top) => {
-  masonry(shape);
-  drum(shape.coat, [0, YARD, -0.1], 1.4, 1.35, 0.62, 10, SHADE, COAT.glow);
-  drum(shape.fixed, [0, YARD + 0.5, -0.1], 1.35, 0, 0.04, 10, MATERIALS.straw);
-  for (const x of [-1.3, 1.3]) crate(shape.fixed, [0.1, top - YARD - 0.4, 0.1], MATERIALS.pole, [x, (top + YARD - 0.4) / 2, 0.7]);
-  crate(shape.fixed, [3.2, 0.08, 1.9], MATERIALS.lime, [0, top - 0.36, -0.1]);
-});
-const tower = blockOf((shape, top) => {
-  masonry(shape);
-  bastion(shape, [0, YARD, 0], 1.58, top - YARD - 0.55);
-});
-const rocks = blockOf(({ roof }) => {
+const hutOn = (size: Size, ground: Ground, plan: Plan, eaves: number, top: number): HouseModel => terrace(size, ground, (shape) => hut(shape, [0, YARD, -0.1], plan, eaves, top, 12, COURSES, SHADE));
+const ruinOn = (size: Size, ground: Ground, plan: Plan, height: number, hasHearth = true): HouseModel => terrace(size, ground, (shape) => ruin(shape, [0, YARD, -0.15], plan, height, 12, COURSES, COURSES, ground.inside, hasHearth));
+
+const roundHut = (ground: Ground): HouseModel => hutOn(SIZES.manor, ground, [1.5, 1.5], 1, 2.2);
+const ovalHut = hutOn(SIZES.manor, EARTH, [1.56, 1.2], 0.95, 1.95);
+const longHut = (ground: Ground): HouseModel => hutOn(SIZES.deep, ground, [0.78, 1.35], 0.95, 1.65);
+const roundRuin = (ground: Ground): HouseModel => ruinOn(SIZES.manor, ground, [1.5, 1.5], 0.85);
+const ovalRuin = ruinOn(SIZES.manor, EARTH, [1.6, 1.15], 0.7, false);
+const longRuin = (ground: Ground): HouseModel => ruinOn(SIZES.deep, ground, [0.8, 1.5], 0.75, false);
+const shortRuin = ruinOn(SIZES.deep, EARTH, [0.8, 1.05], 0.9);
+
+const rocks = blockOf(SIZES.manor, ({ roof }) => {
   for (const [x, z, radius, tall] of [[-0.85, 0.75, 1.05, 1.1], [0.85, 0.7, 1, 0.9], [0.1, -0.55, 1.35, 1.65]]) boulder(roof, [x, 0.5 + tall * 0.7, z], [radius, tall, radius], COURSES[x > 0.5 ? 0 : 2], x * 3);
 }, 0.7);
-const engravedRock = blockOf((shape) => {
+const engravedRock = blockOf(SIZES.manor, (shape) => {
   boulder(shape.roof, [0, 1.5, -0.7], [1.7, 1.5, 1.1], COURSES[2], 0.5);
   engravedSlab(shape, [0, 1.65, 0.25], 2.7, SHADE, [[-0.19, 0.11, 0.24], [0.26, -0.11, 0.17]]);
 }, 0.7);
 
-const farHut = blockOf(({ coat, roof }, top) => {
-  drum(coat, [0, YARD, 0], 1.37, 1.3, 0.6, 6);
-  drum(roof, [0, YARD + 0.5, 0], 1.65, 0, top - YARD - 0.6, 7);
+const farHut = (yard: number): HouseModel => blockOf(SIZES.manor, ({ coat, fixed, roof }) => {
+  fixed.panel(3.6, 3.8, yard, { at: [0, YARD + 0.01, 0], turn: [-Math.PI / 2, 0, 0] });
+  loft(coat, [0, YARD, 0], 7, [1.45, 1.5, 0], [1.45, 1.5, 0.95], COURSES, COAT.glow, [-1, 2]);
+  loft(roof, [0, YARD, 0], 7, [1.54, 1.6, 0.9], [0, 0.6, 1.55], [SHADE, COURSES[2]]);
 });
-const farTower = blockOf(({ coat, fixed }, top) => {
-  drum(coat, [0, YARD, 0], 1.58, 1.5, top - YARD - 0.5, 6);
-  drum(fixed, [0, top - 0.5, 0], 1.5, 0, 0.05, 6, TONES.rampartWalk);
+const farRuin = blockOf(SIZES.manor, ({ coat, fixed, roof }) => {
+  fixed.panel(3.6, 3.8, EARTH.yard, { at: [0, YARD + 0.01, 0], turn: [-Math.PI / 2, 0, 0] });
+  loft(coat, [0, YARD, 0], 6, [1.6, 1.6, 0], [1.6, 1.6, 0.75, 0.55], COURSES, COAT.glow, [-1, 2]);
+  loft(roof, [0, YARD, 0], 6, [1.6, 1.6, 0.75, 0.55], [1.15, 1.15, 0.75, 0.55], [SHADE]);
 });
 
 const wallOf = (base: number, gap: number, piece: Piece): Wall => ({ width, depth }, along) => {
@@ -76,9 +77,9 @@ const wallOf = (base: number, gap: number, piece: Piece): Wall => ({ width, dept
   return shape;
 };
 
-const slabWall = wallOf(0.84, 0.38, ({ roof }, place, run, width, index) => {
-  const tall = 0.9 - [0, 0.16, 0.06, 0.22][index % 4];
-  crate(roof, place([width - 0.05, tall, 0.2]), COURSES[index % 3], place([run, 0.5 + tall / 2, 0]));
+const slabWall = wallOf(1.02, 0.5, ({ roof }, place, run, width, index) => {
+  const tall = [0.26, 0.36, 0.3, 0.2][index % 4];
+  crate(roof, place([width, tall, 0.64 + (index % 2) * 0.08]), COURSES[index % 3], place([run, 1 + tall / 2, 0]));
 });
 const rockWall = wallOf(0.5, 0.64, ({ roof }, place, run, width, index) => {
   const tall = 0.73 - (index % 2) * 0.13;
@@ -94,22 +95,26 @@ const thatchedWall: Wall = (size, along) => {
   return shape;
 };
 
-const turret = houseModel(SIZES.corner, ({ height }) => {
+const stub = houseModel(SIZES.corner, () => {
   const shape = new PaintedShape();
-  const { coat, fixed, roof } = shape;
-  drum(coat, [0, 0, 0], 0.52, 0.5, height, 9, SHADE, COAT.glow);
-  drum(roof, [0, height - 0.12, 0], 0.59, 0, 0.36, 9);
-  fixed.panel(0.16, 0.34, TONES.hollow, { at: [0, height * 0.62, 0.54] });
+  loft(shape.coat, [0, 0, 0], 8, [0.56, 0.54, 0], [0.5, 0.48, 1.16, 1.06, 1.12], COURSES, COAT.glow);
+  loft(shape.roof, [0, 0, 0], 8, [0.58, 0.56, 1.1, 1, 1.06], [0.52, 0.5, 1.3, 1.2, 1.26], [SHADE]);
+  loft(shape.roof, [0, 0, 0], 8, [0.52, 0.5, 1.3, 1.2, 1.26], [0, 0, 1.24], [COURSES[2]]);
   return shape;
 });
 const plain = houseModel(SIZES.narrow, distantDryWall);
 
-function styleOf(wall: Wall, block: HouseModel, other: HouseModel | null, plainBlock: HouseModel): HouseStyle {
+const choiceOf = ([first, ...others]: readonly HouseModel[]): HouseModel => ({ ...first, others });
+
+function styleOf(wall: Wall, manors: readonly HouseModel[], deeps: readonly HouseModel[], plainBlock: HouseModel): HouseStyle {
   const model = (size: Size, along: Axis): HouseModel => houseModel(size, () => wall(size, along));
   const [row, column, corner] = [model(SIZES.wide, 'x'), model(SIZES.side, 'z'), model(SIZES.corner, 'x')];
-  corner.others = [corner, turret];
-  const deep = other ? { ...block, others: [other] } : block;
-  return { corner, narrow: row, wide: row, side: column, yard: column, deep, manor: deep, plain, plainSide: plain, plainBlock };
+  return { corner: choiceOf([corner, stub]), narrow: row, wide: row, side: column, yard: column, deep: choiceOf(deeps), manor: choiceOf(manors), plain, plainSide: plain, plainBlock };
 }
 
-export const styles = [styleOf(dryWall, coveredRuin, oneHut, farHut), styleOf(slabWall, tower, null, farTower), styleOf(thatchedWall, twoHuts, oneHut, farHut), styleOf(rockWall, rocks, engravedRock, farHut)] as const;
+export const styles = [
+  styleOf(dryWall, [roundHut(GRASS), roundRuin(GRASS)], [longHut(GRASS), longRuin(GRASS)], farHut(GRASS.yard)),
+  styleOf(slabWall, [roundRuin(EARTH), ovalRuin], [longRuin(EARTH), shortRuin], farRuin),
+  styleOf(thatchedWall, [roundHut(EARTH), ovalHut], [longHut(EARTH)], farHut(EARTH.yard)),
+  styleOf(rockWall, [rocks, engravedRock], [rocks, engravedRock], farHut(TONES.wetRock)),
+] as const;

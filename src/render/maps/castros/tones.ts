@@ -7,6 +7,7 @@ export const TONES = {
   dryStone: 0x9a8f8c,
   paleStone: 0xcfc4b4,
   rampartWalk: 0x8f8178,
+  bareEarth: 0xa8815a,
   hollow: 0x3a2f42,
   hide: 0x9a5f38,
 } as const;
