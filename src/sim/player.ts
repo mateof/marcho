@@ -6,10 +6,14 @@ import { cellAt, centreX, centreZ } from './space';
 import { meetHazards, paceOf } from './neighbours';
 import { INPUT_RANGE, LOOKOUT, MAZE, PENALTY, PLAYER } from './tuning';
 import { isExposed, placeInHazard, punish, release } from './setbacks';
+import { RIDES } from './slides';
+import { gripOf, isHelpless, noEffects } from './tricks/effects';
+import { zigzag } from './tricks/sway';
 import type { Level, MatchState, PlayerInput, PlayerState } from './types';
 import { hasPassage, keepInsideWalls } from './walls';
 
 const SNUG = MAZE.corridor / 2 - PLAYER.radius - 0.05;
+const FREE_WIDTH = MAZE.corridor / 2 - PLAYER.radius;
 const NEAR_GAP = 0.6;
 const CENTRING = 1.5;
 const STRONGEST_CENTRING = 0.35;
@@ -40,6 +44,7 @@ export function createPlayer(size: number, place: number): PlayerState {
     jumpMemory: 0,
     jumpHeld: false,
     actHeld: false,
+    itemHeld: false,
     armed: false,
     stillTicks: 0,
     lookoutTicks: 0,
@@ -72,6 +77,11 @@ export function createPlayer(size: number, place: number): PlayerState {
     adviceHeard: null,
     fall: null,
     dryBank: 0,
+    slide: null,
+    sips: [],
+    item: null,
+    effects: noEffects(),
+    guardTicks: 0,
   };
 }
 
@@ -80,7 +90,7 @@ export function heightOf(airTicks: number): number {
   return PLAYER.jumpHeight * 4 * share * (1 - share);
 }
 
-function steer(level: Level, x: number, z: number, wantX: number, wantZ: number): { x: number; z: number } {
+function steer(level: Level, { x, z, effects }: PlayerState, wantX: number, wantZ: number): { x: number; z: number } {
   const strength = lengthOf(wantX, wantZ);
   if (strength === 0) return { x: 0, z: 0 };
   const scale = strength > 1 ? 1 / strength : 1;
@@ -95,6 +105,7 @@ function steer(level: Level, x: number, z: number, wantX: number, wantZ: number)
   const push = Math.abs(major);
   const ahead = alongX ? (major > 0 ? EAST : WEST) : major > 0 ? SOUTH : NORTH;
   let correction = minor;
+  if (effects.herbs > 0 && Math.abs(lateral) <= FREE_WIDTH) return wanted;
   if (hasPassage(level, cell, ahead)) {
     correction =
       Math.abs(lateral) > SNUG
@@ -139,11 +150,12 @@ function followReel(level: Level, state: MatchState, index: number): void {
   state.events.push({ type: 'reelEnd', player: index });
 }
 
-function moveBody(level: Level, state: MatchState, index: number): void {
+function moveBody(level: Level, state: MatchState, index: number, isSteering = false): void {
   const player = state.players[index];
   const beforeX = player.x;
   const beforeZ = player.z;
   const from = cellAt(level.size, beforeX, beforeZ);
+  if (isSteering) zigzag(level, player);
   player.x += player.vx;
   player.z += player.vz;
   const drop = dropAt(level, beforeX, beforeZ, player.x, player.z);
@@ -151,6 +163,7 @@ function moveBody(level: Level, state: MatchState, index: number): void {
     fallDown(level, state, index, drop, heightOf(player.airTicks));
     return;
   }
+  if (RIDES.startsSliding(level, state, index, beforeX, beforeZ)) return;
   keepInsideWalls(level, player, PLAYER.radius);
   for (const hazardIndex of level.hazardsNear[from]) {
     const hazard = level.hazards[hazardIndex];
@@ -232,11 +245,14 @@ function escape(level: Level, state: MatchState, index: number): void {
   state.events.push({ type: 'finish', player: index, exit });
 }
 
-export function stepPlayer(level: Level, state: MatchState, index: number, input: PlayerInput): void {
+export function stepPlayer(level: Level, state: MatchState, index: number, input: PlayerInput, mostSpeed = Infinity): void {
   const player = state.players[index];
   if (player.mode === 'out') return;
   if (player.fall) {
     keepFalling(player);
+    leaveThread(level, player);
+  } else if (player.slide) {
+    RIDES.keepSliding(level, state, index, input);
     leaveThread(level, player);
   } else if (player.mode === 'reeled') {
     followReel(level, state, index);
@@ -269,19 +285,20 @@ export function stepPlayer(level: Level, state: MatchState, index: number, input
     if (player.danceTicks > 0) player.danceTicks -= 1;
     if (player.shoutTicks > 0) player.shoutTicks -= 1;
     if (player.throwTicks > 0) player.throwTicks -= 1;
-    const isDancing = player.danceTicks > 0;
-    jumpOrFall(state, index, isDancing ? { ...input, jump: false } : input);
-    const push = isDancing ? 0 : 1 / INPUT_RANGE;
-    const wanted = steer(level, player.x, player.z, input.x * push, input.z * push);
-    const speed = PLAYER.speed * paceOf(level, player);
-    player.vx = approach(player.vx, wanted.x * speed, PLAYER.acceleration);
-    player.vz = approach(player.vz, wanted.z * speed, PLAYER.acceleration);
+    const isBusy = player.danceTicks > 0 || isHelpless(player);
+    jumpOrFall(state, index, isBusy ? { ...input, jump: false } : input);
+    const push = isBusy ? 0 : 1 / INPUT_RANGE;
+    const wanted = steer(level, player, input.x * push, input.z * push);
+    const speed = Math.min(PLAYER.speed * paceOf(level, player), mostSpeed);
+    const acceleration = PLAYER.acceleration * gripOf(player);
+    player.vx = approach(player.vx, wanted.x * speed, acceleration);
+    player.vz = approach(player.vz, wanted.z * speed, acceleration);
     const strength = lengthOf(wanted.x, wanted.z);
     if (strength > 0 && player.throwTicks === 0) {
       player.facingX = wanted.x / strength;
       player.facingZ = wanted.z / strength;
     }
-    moveBody(level, state, index);
+    moveBody(level, state, index, strength > 0);
     if (isOutside(level, player)) {
       escape(level, state, index);
       return;
@@ -293,4 +310,5 @@ export function stepPlayer(level: Level, state: MatchState, index: number, input
   }
   player.jumpHeld = input.jump;
   player.actHeld = input.act;
+  player.itemHeld = input.item;
 }

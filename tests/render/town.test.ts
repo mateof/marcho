@@ -11,7 +11,7 @@ import { WALL, layWalls } from '../../src/render/maze/wallLayout';
 import { WallView } from '../../src/render/maze/WallView';
 import { isSolid } from '../../src/sim/maze/blocks';
 import { generateLevel } from '../../src/sim/maze/generate';
-import { isPlaza, neighbour, SIDES, STEP_X, STEP_Z } from '../../src/sim/maze/grid';
+import { isPlaza, neighbour, opposite, SIDES, type Side, STEP_X, STEP_Z } from '../../src/sim/maze/grid';
 import { centreX, centreZ } from '../../src/sim/space';
 import { MAZE } from '../../src/sim/tuning';
 import { DIFFICULTIES, type Level } from '../../src/sim/types';
@@ -30,6 +30,11 @@ const BULGE = 0.1;
 const ALONG_THE_SIDE = [-1.1, -0.6, 0, 0.6, 1.1];
 
 const covers = ({ x, z, width, depth }: Building, atX: number, atZ: number, slack = 0): boolean => Math.abs(atX - x) <= width / 2 + slack && Math.abs(atZ - z) <= depth / 2 + slack;
+const isUnderASlide = ({ slides }: Level, cell: number): boolean => slides.some(({ path }) => path.slice(1, -1).includes(cell));
+const isWayThrough = (level: Level, cell: number, side: Side): boolean => {
+  const next = neighbour(level.size, cell, side);
+  return hasPassage(level, cell, side) || (next >= 0 && hasPassage(level, next, opposite(side)));
+};
 const isBlock = ({ shape }: Building): boolean => shape === 'deep' || shape === 'manor';
 const weight = (geometry: BufferGeometry): number => geometry.getAttribute('position').count / 3;
 const outline = (buildings: readonly Building[]): string => buildings.map(({ x, z, coat, shape }) => [x.toFixed(1), z.toFixed(1), coat, shape].join()).join(' ');
@@ -84,13 +89,13 @@ describe.each(DIFFICULTIES)('the town of Redes on %s', (difficulty) => {
     }
   });
 
-  it('fills every solid cell with a building and leaves every street free', () => {
+  it('fills every solid cell with a building, but for those under a slide, and leaves every street free', () => {
     for (const { level, buildings } of towns) {
       const inside = MAZE.corridor / 2 - BULGE;
       const blocks = buildings.filter(isBlock);
       const wrong = Array.from(level.open, (_, cell) => cell).filter((cell) => {
         const [x, z] = [centreX(level.size, cell), centreZ(level.size, cell)];
-        if (isSolid(level, cell)) return !blocks.some((building) => covers(building, x, z, 0.01));
+        if (isSolid(level, cell) && !isUnderASlide(level, cell)) return !blocks.some((building) => covers(building, x, z, 0.01));
         return buildings.some((building) => Math.abs(building.x - x) < inside + building.width / 2 && Math.abs(building.z - z) < inside + building.depth / 2);
       });
       expect(wrong).toEqual([]);
@@ -103,8 +108,7 @@ describe.each(DIFFICULTIES)('the town of Redes on %s', (difficulty) => {
         SIDES.filter((side) => {
           const [x, z] = [centreX(level.size, cell) + (STEP_X[side] * MAZE.cell) / 2, centreZ(level.size, cell) + (STEP_Z[side] * MAZE.cell) / 2];
           const isBuilt = ALONG_THE_SIDE.map((along) => buildings.some((building) => covers(building, x + STEP_Z[side] * along, z + STEP_X[side] * along, 0.01)));
-          const isFootOfDrop = level.drops.some(({ from, to }) => to === cell && from === neighbour(level.size, cell, side));
-          return isBuilt.some((built) => built === (hasPassage(level, cell, side) || isFootOfDrop));
+          return isBuilt.some((built) => built === isWayThrough(level, cell, side));
         }).map((side) => `${cell} ${side}`),
       );
       expect(wrong).toEqual([]);

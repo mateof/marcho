@@ -1,5 +1,6 @@
 import { clamp } from '../../sim/math';
 import { type Side, SIDES, STEP_X, STEP_Z, neighbour } from '../../sim/maze/grid';
+import { isUnderSlide } from '../../sim/slides';
 import { cellAt, centreX, centreZ } from '../../sim/space';
 import { MAZE, RELIEF } from '../../sim/tuning';
 import type { Level } from '../../sim/types';
@@ -13,6 +14,8 @@ export interface Lie {
   alongZ: number;
 }
 
+export type LieAt = (x: number, z: number) => Lie;
+
 export const SLOPE_FROM = 0.5;
 export const SHORE_FROM = 4.6;
 export const CLIFF = RELIEF.levelHeight * 0.75;
@@ -22,9 +25,10 @@ const INSIDE = HALF * 0.9999;
 
 export const isHilly = ({ heights }: Pick<Level, 'heights'>): boolean => heights.some((height) => height !== 0);
 
-function heightAtSide(level: Level, cell: number, side: Side): number | null {
-  if (!hasPassage(level, cell, side)) return null;
+export function heightAtSide(level: Level, cell: number, side: Side): number | null {
   const beyond = neighbour(level.size, cell, side);
+  if (isUnderSlide(level, cell, beyond)) return Math.max(level.heights[cell], level.heights[beyond]);
+  if (!hasPassage(level, cell, side)) return null;
   const isDrop = level.drops.some(({ from, to }) => from === cell && to === beyond);
   return beyond < 0 || isDrop ? level.heights[cell] : (level.heights[cell] + level.heights[beyond]) / 2;
 }

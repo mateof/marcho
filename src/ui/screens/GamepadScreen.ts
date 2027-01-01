@@ -26,6 +26,7 @@ const ACTION_NAMES: Record<PadAction, keyof Messages> = {
   right: 'padRight',
   jump: 'jump',
   act: 'use',
+  item: 'useItem',
   pause: 'pause',
   accept: 'padAccept',
   back: 'back',

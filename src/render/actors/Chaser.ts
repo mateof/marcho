@@ -1,7 +1,10 @@
 import { Group } from 'three';
+import { coveringMuzzle } from '../../characters/animation/antics';
+import { mixPoses, type Pose } from '../../characters/animation/pose';
 import { clipsOf, lookOf, type RoleId, trinketsOf } from '../../characters/cast';
 import type { CharacterModel } from '../../characters/CharacterModel';
 import { TrinketModels } from '../../characters/TrinketModels';
+import { GARLIC } from '../../sim/tricks/tables';
 import { CHASER, TICK_RATE } from '../../sim/tuning';
 import type { ChaserMode, Level, MatchState, PackMember, SimEvent } from '../../sim/types';
 import { BODY_ROOM, type Vision } from '../core/Vision';
@@ -21,6 +24,9 @@ const SPREAD = [
 ];
 const BITE_REACH = 0.6;
 const BITE_ASIDE = 0.8;
+
+const SMELLS_BEYOND = 1.5;
+const COVER_SECONDS = 0.2;
 
 interface Beast {
   role: RoleId;
@@ -58,6 +64,7 @@ export class Chaser {
   private seconds = 0;
   private mode: ChaserMode = 'asleep';
   private hasTrophy = false;
+  private covering = 0;
 
   constructor(
     level: Level,
@@ -77,7 +84,7 @@ export class Chaser {
       holder.scale.setScalar(guise?.size ?? CHASER_SIZE);
       holder.add(model.mesh, trinkets.group);
       this.group.add(holder);
-      return { role, model, trinkets, holder, staged: new StagedClip(model, clipsOf(role)), aside: { x: 0, z: 0 }, spot: { x: 0, z: 0 }, still: 0 };
+      return { role, model, trinkets, holder, staged: new StagedClip({ show: (pose) => model.show(this.covered(pose, model)) }, clipsOf(role)), aside: { x: 0, z: 0 }, spot: { x: 0, z: 0 }, still: 0 };
     });
   }
 
@@ -85,7 +92,11 @@ export class Chaser {
     if (event.type === 'letGo') this.hasTrophy = true;
   }
 
-  update({ chaser }: MatchState, places: readonly PackMember[], delta: number): void {
+  private covered(pose: Pose, { bones }: CharacterModel): Pose {
+    return this.covering > 0 ? mixPoses(pose, coveringMuzzle(pose, bones.has('foreArmR')), this.covering) : pose;
+  }
+
+  update({ chaser, players }: MatchState, places: readonly PackMember[], delta: number): void {
     if (chaser.mode !== this.mode) {
       this.mode = chaser.mode;
       this.seconds = 0;
@@ -93,6 +104,8 @@ export class Chaser {
     if (this.mode !== 'returning') this.hasTrophy = false;
     this.seconds += delta;
     const ease = Math.min(1, delta * 7);
+    const smells = players.some(({ x, z, effects }) => effects.garlic > 0 && Math.hypot(x - chaser.x, z - chaser.z) < GARLIC.keepsAway + SMELLS_BEYOND);
+    this.covering = Math.min(1, Math.max(0, this.covering + (smells ? delta : -delta) / COVER_SECONDS));
     this.beasts.forEach((beast, index) => {
       const { role, holder, staged, trinkets, aside, spot } = beast;
       const { x, z, facingX, facingZ } = places[index];

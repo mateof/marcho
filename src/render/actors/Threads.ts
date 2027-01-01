@@ -1,5 +1,5 @@
 import { Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
-import { neighbour, SIDES } from '../../sim/maze/grid';
+import { EAST, neighbour, opposite, SOUTH } from '../../sim/maze/grid';
 import type { Level, MatchState } from '../../sim/types';
 import { INK_HEAD, inkUniform } from '../core/ink';
 import { Owned } from '../core/Owned';
@@ -89,15 +89,18 @@ export class Threads {
   private used: number;
 
   constructor(level: Level, players: number) {
-    const { size, open } = level;
+    const { size, passages } = level;
     this.trails = Array.from({ length: players }, (_, player) => new ThreadTrail(size, laneOf(player)));
     this.slots = this.trails.map(() => []);
     this.groundAt = groundOf(level);
     this.spansPerEnd = isHilly(level) ? MOST_SPANS : 1;
     this.used = players * LOOSE_ENDS * this.spansPerEnd;
     let edges = 0;
-    open.forEach((sides, cell) => {
-      for (const side of SIDES) if ((sides >> side) & 1 && neighbour(size, cell, side) > cell) edges += 1;
+    passages.forEach((sides, cell) => {
+      for (const side of [EAST, SOUTH]) {
+        const next = neighbour(size, cell, side);
+        if (next >= 0 && ((sides >> side) | (passages[next] >> opposite(side))) & 1) edges += 1;
+      }
     });
     const most = this.used + edges * players * this.spansPerEnd;
     const plane = new PlaneGeometry(1, 1);

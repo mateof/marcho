@@ -3,6 +3,8 @@ import { createCharacterMaterial } from '../characters/characterMaterial';
 import { lengthOf } from '../sim/math';
 import { centreX, centreZ } from '../sim/space';
 import { LOOKOUT, MATCH, MAZE, RELIEF, RULES } from '../sim/tuning';
+import { isComingAt, isStillHarmlessTo } from '../sim/tricks/shells';
+import type { TrickBody } from '../sim/tricks/types';
 import type { Gull, Level, MatchState, Mover, PackMember, SimEvent } from '../sim/types';
 import { Chaser } from './actors/Chaser';
 import { Helpers } from './actors/Helpers';
@@ -19,6 +21,7 @@ import type { Speech } from './effects/Bubbles';
 import { Chatter } from './effects/Chatter';
 import { type EdgeMark, EdgeMarks } from './effects/EdgeMarks';
 import { GroundEffects } from './effects/GroundEffects';
+import { InkLayer } from './effects/InkLayer';
 import { markPixels, OwnMark } from './effects/OwnMark';
 import { PaintTracks } from './effects/PaintTracks';
 import { CONFETTI, CREAM, DUST, KNOCK, Particles, SPLASH, WOOL } from './effects/Particles';
@@ -27,6 +30,7 @@ import { Vignette } from './effects/Vignette';
 import { Cloakroom } from './hazards/Cloakroom';
 import { isOnTheRoad, MOVER_HEARD, poseOfHazard } from './hazards/clock';
 import { HazardStage } from './hazards/HazardStage';
+import { isInked } from './hazards/InkedOutlines';
 import { journeyAt, shotAt } from './journey';
 import { isAiming } from './lambona/flight';
 import { RING } from './lambona/FallMarks';
@@ -40,6 +44,7 @@ import { buildLandmarks } from './maze/landmarks';
 import { type GroundAt, groundOf } from './maze/ground';
 import { Gulls } from './maze/Gulls';
 import { ReliefView } from './maze/ReliefView';
+import { RideStage } from './maze/RideStage';
 import { Sea } from './maze/Sea';
 import { Signpost } from './maze/Signpost';
 import { layTown } from './maze/town';
@@ -48,11 +53,13 @@ import type { Standing } from './maze/WallLowering';
 import { layWalls } from './maze/wallLayout';
 import { WallView } from './maze/WallView';
 import { zoneAt } from './maze/zones';
+import { TrickStage } from './tricks/TrickStage';
 
 const SUN_FROM = new Vector3(-0.62, 1, 0.5).normalize();
 const OVERVIEW_MARGIN = 7;
 const DETAIL_WITHIN = 130;
 const LEAD = 1.1;
+const LEAD_ON_A_SLIDE = 2.2;
 const SHADOW_ROOM = 3;
 const SHADOW_OUT = 13;
 const TALLEST = 4;
@@ -75,6 +82,7 @@ export interface Snapshot {
   pack: readonly PackMember[];
   movers: readonly Mover[];
   gulls: readonly Gull[];
+  bodies: readonly TrickBody[];
 }
 
 export interface WorldOptions {
@@ -138,8 +146,11 @@ export class WorldView {
   private readonly ownMark: OwnMark | null;
   private readonly groundEffects: GroundEffects;
   private readonly paintTracks: PaintTracks | null;
-  private readonly edges = new EdgeMarks();
+  private readonly tricks: TrickStage;
+  private readonly rides: RideStage;
+  private readonly edges: EdgeMarks;
   private readonly vignette = new Vignette();
+  private readonly ink = new InkLayer();
   private readonly veil: Mesh<PlaneGeometry, ShaderMaterial>;
   private readonly level: Level;
   private readonly look: MapLook;
@@ -203,7 +214,10 @@ export class WorldView {
     this.chaser = new Chaser(level, cloakroom, this.vision);
     this.helpers = new Helpers(level, cloakroom, this.vision);
     this.pickups = new Pickups(level, entrants.length, toy, this.vision);
+    this.edges = new EdgeMarks(groundAt);
     this.particles = new Particles(toy);
+    this.rides = new RideStage(level, entrants.length, toy, this.vision, this.particles, groundAt);
+    this.tricks = new TrickStage(level, toy, this.vision, groundAt, this.rides.lieAt);
     this.chatter = new Chatter(level, entrants[0].role, this.vision, this.helpers, speech);
     this.ownMark = speech && this.showcaseRadius === null ? new OwnMark(speech('you')) : null;
     if (this.ownMark) this.scene.add(this.ownMark.sprite);
@@ -217,7 +231,7 @@ export class WorldView {
     if (this.relief) this.scene.add(this.relief.group);
     this.scene.add(
       ...coast, ...landmarks, this.sea.mesh, this.gulls.mesh, this.lambonas.group, this.floor.mesh, this.walls.group, this.signpost.group, this.exits.group, this.decals.mesh, this.guide.mesh, this.hazards.group, this.threads.mesh,
-      this.players.group, this.chaser.group, this.helpers.group, this.pickups.group, this.particles.mesh, this.chatter.group, this.groundEffects.group, this.vignette.mesh, this.edges.mesh, this.veil,
+      this.players.group, this.chaser.group, this.helpers.group, this.pickups.group, this.particles.mesh, this.chatter.group, this.groundEffects.group, this.tricks.group, this.rides.group, this.vignette.mesh, this.ink.mesh, this.edges.mesh, this.veil,
     );
   }
 
@@ -259,6 +273,8 @@ export class WorldView {
     this.chatter.react(event, snapshot);
     const { places, chaser, gulls } = snapshot;
     this.lambonas.react(event, gulls);
+    this.tricks.react(event, snapshot);
+    this.rides.react(event, snapshot);
     const spot = (player: number, height = 0.1): { x: number; y: number; z: number; floor: number } => this.above(places[player], height);
     if (event.type === 'land') this.puff(event.player, 1.4);
     else if (event.type === 'splash') this.particles.burst({ ...SPLASH, ...spot(event.player), count: SPLASH.count * SOAKING, rise: 3.6 });
@@ -280,7 +296,8 @@ export class WorldView {
     }
   }
 
-  update(snapshot: Snapshot, delta: number): void {
+  update(seen: Snapshot, delta: number): void {
+    const snapshot = this.rides.lifted(seen);
     this.last = snapshot;
     this.seconds += delta;
     const { state, tick, places, chaser, pack, movers, gulls } = snapshot;
@@ -291,6 +308,7 @@ export class WorldView {
     this.ground = this.ground === 0 ? wanted : this.ground + (wanted - this.ground) * Math.min(1, delta * (this.isReduced ? 60 : 4));
     this.aim(snapshot, journey, delta);
     this.vision.look(this.rig.camera);
+    this.hazards.isInked = isInked(state, 0);
     const bodies: Standing[] = [
       ...this.leaps,
       ...places.filter(({ x, z }, index) => index === 0 || this.vision.sees(x, z)),
@@ -307,6 +325,7 @@ export class WorldView {
     this.walls.update(isOverview ? [] : bodies, delta, { x: me.x, z: me.z, reach: this.rig.shot.distance < DETAIL_WITHIN ? DETAIL_REACH : -Infinity, camera: this.rig.camera, tilt: this.rig.shot.tilt });
     this.relief?.update(me, this.seconds, this.isReduced);
     this.land(state);
+    this.players.isStill = this.isReduced;
     this.players.update(state, places, delta);
     this.lambonas.isStill = this.isReduced;
     this.lambonas.update(gulls, state, this.players.messes(), this.seconds);
@@ -316,6 +335,10 @@ export class WorldView {
     this.groundEffects.update(state, places, this.seconds);
     this.paintTracks?.update(state, places, this.seconds);
     this.walk(state, delta);
+    this.tricks.isStill = this.isReduced;
+    this.tricks.update(snapshot, this.players.bodies(), this.seconds, delta);
+    this.rides.isStill = this.isReduced;
+    this.rides.update(snapshot, this.seconds, delta, isOverview);
     this.particles.update(delta);
     this.chatter.isStill = this.isReduced;
     this.chatter.update(snapshot, this.seconds, delta);
@@ -328,6 +351,8 @@ export class WorldView {
     this.gulls.mesh.visible = !isOverview;
     this.gulls.update(this.isReduced ? 0 : this.seconds);
     this.edges.update(me, this.rig, isOverview || this.showcaseRadius !== null ? [] : this.marks(snapshot));
+    this.ink.isStill = this.isReduced;
+    this.ink.update(state, this.above(me, 0), this.rig, delta);
     this.vignette.share = this.showcaseRadius === null ? easeJourney(journey.descent) : 0;
     this.veil.visible = journey.fade > 0;
     this.veil.material.uniforms.share.value = journey.fade;
@@ -351,8 +376,8 @@ export class WorldView {
   }
 
   private aim({ state, places }: Snapshot, journey: ReturnType<typeof journeyAt>, delta: number): void {
-    const { facingX, facingZ, mode } = state.players[0];
-    const pull = mode === 'running' && state.tick >= 0 && !this.isReduced ? LEAD : 0;
+    const { facingX, facingZ, mode, slide } = state.players[0];
+    const pull = mode === 'running' && state.tick >= 0 && !this.isReduced ? (slide ? LEAD_ON_A_SLIDE : LEAD) : 0;
     const ease = Math.min(1, delta * 2.6);
     this.lead.x += (facingX * pull - this.lead.x) * ease;
     this.lead.z += (facingZ * pull - this.lead.z) * ease;
@@ -399,7 +424,7 @@ export class WorldView {
     this.hasFarShadow = isFar;
   }
 
-  private marks({ state, chaser, movers, gulls, places: [me] }: Snapshot): EdgeMark[] {
+  private marks({ state, chaser, movers, gulls, bodies, places: [me, ...rivals] }: Snapshot): EdgeMark[] {
     const marks: EdgeMark[] = [];
     if (state.chaser.target === 0 && (state.chaser.mode === 'warning' || state.chaser.mode === 'chasing')) marks.push({ x: chaser.x, z: chaser.z, kind: 'chaser' });
     for (const mover of movers) {
@@ -409,6 +434,8 @@ export class WorldView {
     }
     const lambona = gulls[0].phase === 'following' ? this.lambonas.whereOwnIs() : null;
     if (lambona) marks.push({ x: lambona.x, z: lambona.z, kind: 'gull' });
+    for (const shell of bodies) if (shell.trick === 'vieira' && isComingAt(this.level, shell, me) && !isStillHarmlessTo(shell, 0)) marks.push({ x: shell.x, z: shell.z, kind: 'shell' });
+    for (const { trick, by, victim } of state.tricks?.threats ?? []) if (trick === 'orballo' && victim === 0) marks.push({ x: rivals[by - 1].x, z: rivals[by - 1].z, kind: 'cloud' });
     if (state.tick >= BEACONS_LIT_AT) marks.push(...this.level.exits.map((exit): EdgeMark => ({ ...exitPlace(this.level, exit, 0), kind: 'exit' })));
     return marks.filter(({ x, z }) => !this.vision.sees(x, z));
   }
@@ -421,8 +448,8 @@ export class WorldView {
   }
 
   private walk({ players }: MatchState, delta: number): void {
-    players.forEach(({ vx, vz, airTicks, fall, mode }, index) => {
-      if (mode !== 'running' || fall || airTicks > 0 || Math.abs(vx) + Math.abs(vz) < 0.05) return;
+    players.forEach(({ vx, vz, airTicks, fall, mode, slide }, index) => {
+      if (mode !== 'running' || fall || slide || airTicks > 0 || Math.abs(vx) + Math.abs(vz) < 0.05) return;
       this.strides[index] += delta;
       if (this.strides[index] < STEP_SECONDS) return;
       this.strides[index] = 0;
@@ -466,7 +493,7 @@ export class WorldView {
 
   dispose(): void {
     for (const part of [
-      this.walls, this.signpost, this.floor, this.sea, this.gulls, this.lambonas, this.exits, this.decals, this.guide, this.hazards, this.players, this.threads, this.chaser, this.helpers, this.pickups, this.particles, this.chatter, this.groundEffects, this.vignette, this.edges, this.owned,
+      this.walls, this.signpost, this.floor, this.sea, this.gulls, this.lambonas, this.exits, this.decals, this.guide, this.hazards, this.players, this.threads, this.chaser, this.helpers, this.pickups, this.particles, this.chatter, this.groundEffects, this.tricks, this.rides, this.vignette, this.ink, this.edges, this.owned,
     ]) part.dispose();
     this.relief?.dispose();
     this.ownMark?.dispose();

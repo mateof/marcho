@@ -1,3 +1,4 @@
+import type { Effects } from './tricks/types';
 import type { Level, MatchState } from './types';
 
 const OFFSET = 0x811c9dc5;
@@ -15,6 +16,15 @@ const LEFT_OUT: Record<string, (part: unknown) => boolean> = {
   streams: (part) => (part as unknown[]).length === 0,
   fall: (part) => part === null,
   dryBank: (part) => part === 0,
+  slides: (part) => (part as unknown[]).length === 0,
+  turbos: (part) => (part as unknown[]).length === 0,
+  slide: (part) => part === null,
+  sips: (part) => (part as unknown[]).length === 0,
+  item: (part) => part === null,
+  itemHeld: (part) => part === false,
+  effects: (part) => Object.values(part as Effects).every((ticks) => ticks === 0),
+  guardTicks: (part) => part === 0,
+  tricks: (part) => part === null,
   jumpHeight: () => true,
 };
 

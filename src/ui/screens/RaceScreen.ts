@@ -31,6 +31,7 @@ export class RaceScreen {
   private readonly difficulty: Choice<Difficulty>;
   private readonly difficultyNote = element('p', { class: 'note', 'aria-hidden': 'true' });
   private readonly rivals: Choice<RivalChoice>;
+  private readonly withSlaps = element('p', { class: 'note with-slaps', hidden: true });
   private readonly play: TextButton;
 
   constructor(actions: RaceActions) {
@@ -43,7 +44,7 @@ export class RaceScreen {
     this.sheet.body.append(
       this.postcard.root,
       element('div', { class: 'map-words' }, this.name, this.best, this.nickname, this.line, this.newMaze),
-      createScrollArea('race-options', element('div', { class: 'race-fields' }, ...(this.strip ? [this.strip.root] : []), element('div', { class: 'level-field' }, this.difficulty.root, this.difficultyNote), this.rivals.root)),
+      createScrollArea('race-options', element('div', { class: 'race-fields' }, ...(this.strip ? [this.strip.root] : []), element('div', { class: 'level-field' }, this.difficulty.root, this.difficultyNote), this.rivals.root, this.withSlaps)),
     );
     this.sheet.foot.append(this.play.root);
   }
@@ -58,25 +59,29 @@ export class RaceScreen {
     this.rivals.translate(messages.rivals, { '1': '1', '2': '2', '3': '3' });
     this.play.say(messages.play);
     setText(this.newMaze, messages.newMaze);
+    setText(this.withSlaps, messages.withSlaps);
   }
 
-  show({ map, difficulty, rivals, language }: Settings, bestTime: (map: MapId) => number | null): void {
+  show({ map, difficulty, rivals, language, slaps, items }: Settings, bestTime: (map: MapId) => number | null): void {
     const messages = MESSAGES[language];
     const { name, nickname, line } = mapText(map, language);
+    const hasTricks = slaps || items;
+    const noBest = hasTricks ? messages.noBestWithTricks : messages.noBest;
     const bestOf = (id: MapId): string | null => {
       const time = bestTime(id);
-      return time === null ? null : fill(messages.bestOn, { difficulty: messages[difficulty], time: formatTime(time) });
+      return time === null ? null : fill(hasTricks ? messages.bestWithTricks : messages.bestOn, { difficulty: messages[difficulty], time: formatTime(time) });
     };
     this.postcard.show(map);
     setText(this.name, name);
     setText(this.nickname, nickname);
     this.nickname.hidden = nickname === '';
     setText(this.line, line);
-    setText(this.best, map === 'random' ? messages.bestPerPlace : (bestOf(map) ?? messages.noBest));
-    this.strip?.show(map, language, bestOf);
+    setText(this.best, map === 'random' ? messages.bestPerPlace : (bestOf(map) ?? noBest));
+    this.strip?.show(map, language, bestOf, noBest);
     this.difficulty.set(difficulty);
     setText(this.difficultyNote, messages[`${difficulty}Note`]);
     this.rivals.set(rivals);
+    this.withSlaps.hidden = !slaps;
   }
 
   retryPostcard(): void {

@@ -1,27 +1,38 @@
 import { Group, type Material } from 'three';
 import { Animator } from '../../characters/animation/Animator';
 import { DIZZY_SECONDS, JUMP_SECONDS } from '../../characters/animation/playerClips';
-import { clipsOf, createCharacter, type RoleId, trinketsOf } from '../../characters/cast';
+import { STARTLE_SECONDS, startled, YAWN_SECONDS, yawning } from '../../characters/animation/sprint';
+import type { Pose } from '../../characters/animation/pose';
+import { clipsOf, createCharacter, isPlayer, type RoleId, trinketsOf } from '../../characters/cast';
 import type { CharacterModel } from '../../characters/CharacterModel';
+import { PEOPLE } from '../../characters/people';
 import { TrinketModels } from '../../characters/TrinketModels';
 import type { Outfit } from '../../characters/wardrobe/pieces';
 import { heightOf } from '../../sim/player';
+import { shieldLeft } from '../../sim/setbacks';
+import { hopHeightOf } from '../../sim/slides';
 import { GULLS, PENALTY, PLAYER, RELIEF, STREAM, TICK_RATE } from '../../sim/tuning';
 import type { Level, MatchState, PlayerState, SimEvent } from '../../sim/types';
+import { PALETTE } from '../core/palette';
 import { BODY_ROOM, type Vision } from '../core/Vision';
 import { Mess } from '../lambona/Mess';
 import { type GroundAt, groundOf, lieOf } from '../maze/ground';
 import { showTrinkets } from '../shadelessTrinkets';
+import { Antics } from './Antics';
 import { clipOfPlayer } from './playerClip';
-import { Silhouette } from './Silhouette';
-import { Tokens } from './Tokens';
+import { COVERS_ORDER, Silhouette } from './Silhouette';
+import { type Footing, Tokens } from './Tokens';
 
 export const PLAYER_SIZE = 1.5;
+export const TOKEN_SIZE = PLAYER_SIZE * 0.62;
 const TURN_SPEED = 14;
 const GESTURE_SECONDS = 2.6;
 const SUNK = 0.34;
 const FINISH_STEP = 1.15;
 const SPIN_SPEED = Math.PI * 5;
+const RUSH_LEAN = 0.34;
+const RUSH_STEPS = 2;
+const SLIDING_LEAN = 0.12;
 const LEAN = 0.9;
 const LEAN_SPEED = 9;
 const SQUASH = { seconds: 0.14, share: 0.24 };
@@ -36,17 +47,28 @@ export interface Place {
   x: number;
   z: number;
   height: number;
+  footing?: Footing;
+}
+
+export interface Body {
+  model: CharacterModel;
+  antics: Antics;
+  skin: number;
 }
 
 interface Actor {
   role: RoleId;
   model: CharacterModel;
   mess: Mess;
+  antics: Antics;
   animator: Animator<string>;
   trinkets: TrinketModels;
   heading: number;
-  gesture: number;
   lean: number;
+  gesture: number;
+  sinceRushBegan: number;
+  sinceRushEnded: number;
+  isRushing: boolean;
   squash: number;
   isFalling: boolean;
   clips: ReturnType<typeof clipsOf>;
@@ -70,14 +92,16 @@ export function finishSpot(player: PlayerState, index: number): { x: number; z: 
   return { x: player.x + outX * 2.3 + outZ * aside, z: player.z + outZ * 2.3 + outX * aside };
 }
 
-function paceOf({ fall, stainTicks }: PlayerState, clip: string): number {
+function paceOf({ fall, stainTicks, effects }: PlayerState, clip: string): number {
   if (fall) return (JUMP_SECONDS * TICK_RATE) / (fall.into === 'drop' ? RELIEF.fallTicks : STREAM.outTicks);
-  return clip === 'run' && stainTicks > 0 ? GULLS.stainedPace : (CLIP_PACE[clip] ?? 1);
+  if (clip === 'run' && stainTicks > 0) return GULLS.stainedPace;
+  return clip === 'run' && effects.rush > 0 ? RUSH_STEPS : (CLIP_PACE[clip] ?? 1);
 }
 
 export class Players {
   readonly group = new Group();
   readonly tokens: Tokens;
+  isStill = false;
   private readonly actors: Actor[];
   private readonly silhouette: Silhouette;
   private readonly groundAt: GroundAt;
@@ -90,35 +114,48 @@ export class Players {
   ) {
     this.groundAt = groundOf(level);
     this.tokens = new Tokens(entrants.length);
-    this.actors = entrants.map(({ role, outfit }) => {
+    this.actors = entrants.map(({ role, outfit }, index) => {
       const model = createCharacter(role, material, outfit);
       const clips = clipsOf(role, outfit);
       const trinkets = new TrinketModels(material);
       const holder = new Group();
       holder.add(model.mesh, trinkets.group);
       holder.scale.setScalar(PLAYER_SIZE);
+      holder.rotation.order = 'YXZ';
       model.mesh.receiveShadow = true;
+      if (index > 0) model.mesh.renderOrder = COVERS_ORDER;
       this.group.add(holder);
       const mess = new Mess(model);
-      const animator = new Animator({ show: (pose) => model.show(mess.posed(pose)) }, clips, 'idle');
-      return { role, model, mess, clips, trinkets, animator, heading: 0, gesture: 0, lean: 0, squash: 0, isFalling: false };
+      const antics = new Antics(index);
+      const actor = { role, model, mess, antics, clips, trinkets, heading: 0, lean: 0, gesture: 0, sinceRushBegan: Infinity, sinceRushEnded: Infinity, isRushing: false, squash: 0, isFalling: false };
+      const show = (pose: Pose): void => {
+        const posed = antics.posed(mess.posed(pose));
+        if (actor.sinceRushBegan < STARTLE_SECONDS) model.show(startled(posed, actor.sinceRushBegan));
+        else model.show(actor.sinceRushEnded < YAWN_SECONDS && !mess.isWiping ? yawning(posed, actor.sinceRushEnded) : posed);
+      };
+      return Object.assign(actor, { animator: new Animator({ show }, clips, 'idle') });
     });
     this.silhouette = new Silhouette(this.actors[0].model);
     this.group.add(this.tokens.mesh);
   }
 
   react(event: SimEvent): void {
+    for (const { antics } of this.actors) antics.react(event);
     if (event.type === 'gesture' || event.type === 'greet' || event.type === 'shout') this.actors[event.player].gesture = GESTURE_SECONDS;
   }
 
-  update({ players }: MatchState, places: readonly Place[], delta: number): void {
+  update(state: MatchState, places: readonly Place[], delta: number): void {
+    const { players } = state;
     this.actors.forEach((actor, index) => {
       const player = players[index];
       const { x, z, height } = places[index];
       const { sinkTicks, isPatched, heldBy } = player;
       const holder = actor.model.mesh.parent as Group;
+      this.feelRush(actor, player, delta);
       actor.gesture = Math.max(0, actor.gesture - delta);
       actor.mess.update(player, delta);
+      actor.antics.isStill = this.isStill;
+      actor.antics.update(state, delta);
       actor.squash = actor.isFalling && player.fall === null ? SQUASH.seconds : Math.max(0, actor.squash - delta);
       actor.isFalling = player.fall?.into === 'drop';
       const isVisible = index === 0 || this.vision.sees(x, z, BODY_ROOM);
@@ -132,30 +169,47 @@ export class Players {
       actor.heading = isDancing ? actor.heading + SPIN_SPEED * delta : turnTowards(actor.heading, wanted, TURN_SPEED * delta);
       const { y, alongX, alongZ } = lieOf(this.groundAt, x, z);
       const climb = height > 0 || player.mode === 'out' ? 0 : alongX * Math.sin(actor.heading) + alongZ * Math.cos(actor.heading);
-      actor.lean += (climb * LEAN - actor.lean) * Math.min(1, delta * LEAN_SPEED);
+      const isRushing = clip === 'run' && player.effects.rush > 0;
+      const leaning = climb * LEAN + (isRushing ? RUSH_LEAN : player.slide ? SLIDING_LEAN : 0);
+      actor.lean += (leaning - actor.lean) * Math.min(1, delta * LEAN_SPEED);
       holder.position.set(x, y + height - Math.min(1, sinkTicks / 20) * SUNK, z);
       holder.rotation.set(actor.lean, actor.heading, 0, 'YXZ');
       holder.scale.y = PLAYER_SIZE * (1 - SQUASH.share * Math.sin((actor.squash / SQUASH.seconds) * Math.PI));
       if (actor.model.isPatched !== isPatched) actor.model.isPatched = isPatched;
       actor.animator.update(delta * paceOf(player, clip));
+      const { lift, turn } = actor.antics.hat();
+      actor.model.liftHat(lift, turn);
       const { loops, seconds } = actor.clips[clip];
       showTrinkets(actor.trinkets, trinketsOf(actor.role, clip, loops ? actor.animator.time % seconds : actor.animator.time));
     });
     this.tokens.update(
-      places.map(({ x, z, height }, index) => ({
+      places.map(({ x, z, height, footing }, index) => ({
         x,
         z,
-        height,
-        lie: lieOf(this.groundAt, x, z),
-        isShielded: players[index].shieldTicks > 0,
+        height: height - (footing?.lift ?? 0),
+        lie: footing ?? lieOf(this.groundAt, x, z),
+        lift: footing?.lift ?? 0,
+        isShielded: shieldLeft(players[index]) > 0,
         isVisible: index === 0 || this.vision.sees(x, z, BODY_ROOM),
       })),
-      PLAYER_SIZE * 0.62,
+      TOKEN_SIZE,
     );
+  }
+
+  private feelRush(actor: Actor, { effects, mode }: PlayerState, delta: number): void {
+    const isRushing = effects.rush > 0;
+    actor.sinceRushBegan = isRushing && !actor.isRushing ? 0 : actor.sinceRushBegan + delta;
+    actor.sinceRushEnded = !isRushing && actor.isRushing && mode === 'running' ? 0 : actor.sinceRushEnded + delta;
+    if (isRushing || mode !== 'running') actor.sinceRushEnded = Infinity;
+    actor.isRushing = isRushing;
   }
 
   messes(): (Mess | null)[] {
     return this.actors.map(({ model, mess }) => (model.mesh.parent?.visible ? mess : null));
+  }
+
+  bodies(): (Body | null)[] {
+    return this.actors.map(({ role, model, antics }) => (model.mesh.parent?.visible ? { model, antics, skin: isPlayer(role) ? PEOPLE[role].skin : PALETTE.cal } : null));
   }
 
   dispose(): void {
@@ -180,5 +234,5 @@ function fallHeight({ into, ticksLeft, jumpHeight = 0 }: NonNullable<PlayerState
 
 export function placeOf(player: PlayerState, index: number): Place {
   const { x, z } = finishSpot(player, index);
-  return { x, z, height: player.fall ? fallHeight(player.fall) : heightOf(player.airTicks) };
+  return { x, z, height: player.fall ? fallHeight(player.fall) : player.slide ? hopHeightOf(player.slide) : heightOf(player.airTicks) };
 }

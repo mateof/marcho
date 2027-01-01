@@ -6,20 +6,26 @@ import { exitPlace } from '../../src/render/maze/Exits';
 import { CLIFF, groundOf } from '../../src/render/maze/ground';
 import { buildLedges, ledgeOf } from '../../src/render/maze/ledges';
 import { buildCrossings, channelOf, Water } from '../../src/render/maze/streams';
+import type { ShapeId } from '../../src/render/tricks/Props';
 import type { Building } from '../../src/render/maze/town';
 import { type Snapshot, WorldView } from '../../src/render/WorldView';
 import { isSolid } from '../../src/sim/maze/blocks';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { neighbour, SIDES, STEP_X, STEP_Z } from '../../src/sim/maze/grid';
+import { placeOnSlide } from '../../src/sim/slides';
 import { centreX, centreZ, nearestCell } from '../../src/sim/space';
+import { NO_TRICKS } from '../../src/sim/tricks';
+import { SLAP } from '../../src/sim/tricks/tables';
 import { MAZE, RELIEF, STREAM } from '../../src/sim/tuning';
 import type { Level, StreamKind } from '../../src/sim/types';
 import { stubCanvas } from '../support/blankCanvas';
+import { drawnProps } from '../support/drawnTricks';
+import { ALL_TRICKS } from '../support/trickArena';
 
 const HALF = MAZE.cell / 2;
 const FRAME = 1 / 60;
 const SEATS = ['maruxa', 'suso', 'pura', 'anxo'] as const;
-const level = generateLevel('easy', 26, 2, 'redes');
+const level = generateLevel('easy', 630, 2, 'redes');
 const groundAt = groundOf(level);
 const spotOf = (cell: number): { x: number; z: number } => ({ x: centreX(level.size, cell), z: centreZ(level.size, cell) });
 const high = Array.from(level.open.keys()).filter((cell) => !isSolid(level, cell) && level.heights[cell] >= 1);
@@ -52,13 +58,18 @@ describe('in the hills of Redes, on top of the ground', () => {
     while (!step.done) step = steps.next();
     world = step.value;
     vi.spyOn(world.vision, 'sees').mockReturnValue(true);
-    const run = new MatchRun(level, { map: 'redes', difficulty: 'easy', seed: 26, round: 2, seats: SEATS.map((character) => ({ character, skill: 'easy' })) });
+    const run = new MatchRun(level, { map: 'redes', difficulty: 'easy', seed: 630, round: 2, rules: ALL_TRICKS, seats: SEATS.map((character) => ({ character, skill: 'easy' })) });
     run.skipOverview();
     run.state.tick = 100;
     run.state.players.forEach((player, index) => Object.assign(player, { ...spotOf(forPlayers[index]), carries: index % 2 ? 'loaf' : 'chestnut' }));
     run.state.players[1].sinkTicks = 1;
     run.state.players[2].heldBy = polbo;
     run.state.truces.push({ helper: null, ...spotOf(forPlayers[0]), radius: 4, endsAt: 1000 });
+    run.state.players.forEach((player) => {
+      player.item = 'vieira';
+      player.effects.flame = 60;
+    });
+    run.state.tricks!.slaps.push({ by: 1, victim: 0, ticksLeft: SLAP.warnTicks });
     const seen = run.snapshot();
     snapshot = {
       ...seen,
@@ -66,6 +77,7 @@ describe('in the hills of Redes, on top of the ground', () => {
       places: forPlayers.map((cell, index) => ({ ...spotOf(cell), height: index === 3 ? 0.5 : 0 })),
       chaser: { ...seen.chaser, ...spotOf(forPack) },
       movers: travellers.map((hazard) => ({ hazard, ...spotOf(forMover), facingX: 1, facingZ: 0, isActive: true })),
+      bodies: [{ id: 0, trick: 'vieira', by: 2, ...spotOf(forMover), vx: 0.1, vz: 0, ticksLeft: 60, bouncesLeft: 1, warned: [], passed: [] }],
       gulls: forPlayers.map((cell, target) => ({ target, phase: 'falling', ticksLeft: 0, ...spotOf(cell) })),
     };
     world.update({ ...snapshot, gulls: snapshot.gulls.map((gull) => ({ ...gull, phase: 'following', ticksLeft: 1 })) }, FRAME);
@@ -166,6 +178,35 @@ describe('in the hills of Redes, on top of the ground', () => {
     });
   });
 
+  it('stand the baskets of the fair, what each hand holds, the flames, the slap and the rolling scallop', () => {
+    const stage = world['tricks'];
+    const props = drawnProps(stage);
+    const those = (id: ShapeId): Vector3[] => props.filter((prop) => prop.id === id).map(({ at }) => at);
+    const baskets = those('basket');
+    const laid = snapshot.state.tricks!.baskets;
+    const cells = laid.map(({ cell }) => cell);
+    const raised = cells.filter((cell, index) => !laid[index].ride && groundAt(spotOf(cell).x, spotOf(cell).z) > 0.4);
+    expect(raised.length).toBeGreaterThan(0);
+    for (const cell of raised) expectOnGround(baskets[cells.indexOf(cell)].y, spotOf(cell), 0);
+    const onSlides = laid.flatMap(({ ride }, index) => (ride ? [{ ride, at: baskets[index] }] : []));
+    expect(onSlides.length).toBe(level.slides.length);
+    for (const { ride, at } of onSlides) {
+      const { x, z } = placeOnSlide(level, level.slides[ride.slide], ride.along, ride.lane);
+      expect([at.x, at.z]).toEqual([expect.closeTo(x), expect.closeTo(z)]);
+      expect(at.y - world['rides'].lieAt(x, z).y).toBeCloseTo(0);
+      expect(at.y - groundAt(x, z)).toBeGreaterThan(0.1);
+    }
+    const [items, shells] = [those('vieira').slice(0, SEATS.length), those('vieira').slice(SEATS.length)];
+    expect([items.length, shells.length, those('pot').length, those('hand').length]).toEqual([4, 1, 4, 1]);
+    snapshot.places.forEach((place, index) => {
+      expectOnGround(items[index].y, items[index], place.height + 2.75, 0.051);
+      expectOnGround(those('pot')[index].y, place, place.height + 1.17, 0.15);
+      for (const flame of those('flame').slice(index * 3, index * 3 + 3)) expectOnGround(flame.y, place, place.height + 1.26, 0.15);
+    });
+    expectOnGround(those('hand')[0].y, snapshot.places[1], 1.4, 0.6);
+    expectOnGround(shells[0].y, spotOf(forMover), 0.6);
+  });
+
   it('float the words over whoever says them', () => {
     const sprites = world['chatter'].group.children;
     expect(sprites.length).toBeGreaterThan(0);
@@ -256,7 +297,7 @@ it.each([
   let step = steps.next();
   while (!step.done) step = steps.next();
   const world = step.value;
-  const run = new MatchRun(level, { map: 'redes', difficulty: 'normal', seed, round, seats: SEATS.map((character) => ({ character, skill: 'easy' })) });
+  const run = new MatchRun(level, { map: 'redes', difficulty: 'normal', seed, round, rules: NO_TRICKS, seats: SEATS.map((character) => ({ character, skill: 'easy' })) });
   const { buildings, lowering } = world['walls'] as unknown as { buildings: readonly Building[]; lowering: { dips: Float32Array } };
   const leaps = level.streams.filter(({ kind, axis }) => kind === 'leap' && axis === 'x').map(({ cell }) => ({ x: centreX(level.size, cell), z: centreZ(level.size, cell) }));
   const inFront = [...buildings.keys()].filter((index) => {

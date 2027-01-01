@@ -3,6 +3,7 @@ import { createMatch, IDLE_INPUT, skipOverview, stepMatch } from '../sim/match';
 import { generateLevel } from '../sim/maze/generate';
 import { reelSpot } from '../sim/player';
 import { TICK_RATE } from '../sim/tuning';
+import type { TrickBody } from '../sim/tricks/types';
 import type { ChaserState, Gull, Level, MatchState, Mover, PackMember, PlayerInput, PlayerState, SimEvent } from '../sim/types';
 import { type Place, placeOf } from '../render/actors/Players';
 import { CLIFF, type GroundAt, groundOf } from '../render/maze/ground';
@@ -20,6 +21,7 @@ interface Moment {
   pack: PackMember[];
   movers: Mover[];
   gulls: Gull[];
+  bodies: TrickBody[];
 }
 
 type Spot = Pick<PackMember, 'x' | 'z'>;
@@ -41,12 +43,12 @@ function liftOnThread(level: Level, player: PlayerState, groundAt: GroundAt): nu
   return highest - ground;
 }
 
-function momentOf(level: Level, { players, chaser, pack, movers, gulls }: MatchState, groundAt: GroundAt): Moment {
+function momentOf(level: Level, { players, chaser, pack, movers, gulls, tricks }: MatchState, groundAt: GroundAt): Moment {
   const places = players.map((player, index) => {
     const place = placeOf(player, index);
     return player.mode === 'reeled' && level.drops.length > 0 ? { ...place, height: liftOnThread(level, player, groundAt) } : place;
   });
-  return { places, chaser: { ...chaser }, pack: pack.map((dog) => ({ ...dog })), movers: [...movers], gulls: gulls.map((gull) => ({ ...gull })) };
+  return { places, chaser: { ...chaser }, pack: pack.map((dog) => ({ ...dog })), movers: [...movers], gulls: gulls.map((gull) => ({ ...gull })), bodies: (tricks?.bodies ?? []).map((body) => ({ ...body })) };
 }
 
 function onTheWay<Body extends Spot>(from: Spot | undefined, to: Body, share: number): Body {
@@ -83,10 +85,10 @@ export class MatchRun {
 
   constructor(
     readonly level: Level,
-    { seats, round }: MatchSetup,
+    { seats, round, rules }: MatchSetup,
   ) {
     this.groundAt = groundOf(level);
-    this.state = createMatch(level, { players: seats.length, round });
+    this.state = createMatch(level, { players: seats.length, round, rules });
     this.seats = seats.map(({ skill }, seat) => (skill === null ? null : createBot(level, skill, seat)));
     this.isShowcase = seats.every(({ skill }) => skill !== null);
     this.after = momentOf(level, this.state, this.groundAt);
@@ -120,6 +122,7 @@ export class MatchRun {
       pack: this.after.pack.map((dog, index) => onTheWay(this.before.pack[index], dog, share)),
       movers: this.after.movers.map((mover, index) => onTheWay(this.before.movers[index], mover, share)),
       gulls: this.after.gulls.map((gull, index) => gullOnTheWay(this.before.gulls[index], gull, share)),
+      bodies: this.after.bodies.map((body) => onTheWay(this.before.bodies.find(({ id }) => id === body.id), body, share)),
     };
   }
 }

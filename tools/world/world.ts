@@ -25,6 +25,7 @@ const setupFor = (): MatchSetup => ({
   difficulty: difficulty.value as Difficulty,
   seed: Number(seed.value),
   round: Number(params.get('round') ?? 0),
+  rules: { slaps: params.has('slaps'), items: params.has('items') },
   seats: CAST.map((character, seat) => ({ character, skill: seat === 0 && !auto.checked ? null : (difficulty.value as Difficulty) })),
 });
 
@@ -80,7 +81,7 @@ addEventListener('resize', () => view?.resize());
 const held = new Set<string>();
 const steer = (): void => {
   const axis = (more: string, less: string): number => (Number(held.has(more)) - Number(held.has(less))) * INPUT_RANGE;
-  view?.setInput({ x: axis('ArrowRight', 'ArrowLeft'), z: axis('ArrowDown', 'ArrowUp'), jump: held.has(' '), act: held.has('e') });
+  view?.setInput({ x: axis('ArrowRight', 'ArrowLeft'), z: axis('ArrowDown', 'ArrowUp'), jump: held.has(' '), act: held.has('e'), item: held.has('q') });
 };
 addEventListener('keydown', ({ key }) => {
   held.add(key);

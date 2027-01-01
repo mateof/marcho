@@ -31,7 +31,7 @@ export class MapStrip {
     this.root = element('div', { class: 'map-strip' }, this.choice.root, this.count);
   }
 
-  show(map: MapChoice, language: Language, bestOf: (map: MapId) => string | null): void {
+  show(map: MapChoice, language: Language, bestOf: (map: MapId) => string | null, noBest: string): void {
     const messages = MESSAGES[language];
     const countOf = (id: MapChoice): string =>
       id === 'random' ? '' : fill(messages.mapCount, { position: PLAYABLE_MAPS.indexOf(id) + 1, total: PLAYABLE_MAPS.length });
@@ -41,7 +41,7 @@ export class MapStrip {
       const { name, nickname } = mapText(id, language);
       const best = id === 'random' ? null : bestOf(id);
       names[id] = name;
-      notes[id] = [nickname, best ?? (id === 'random' ? messages.bestPerPlace : messages.noBest), countOf(id)].filter(Boolean).join('. ');
+      notes[id] = [nickname, best ?? (id === 'random' ? messages.bestPerPlace : noBest), countOf(id)].filter(Boolean).join('. ');
       this.flags.get(id)!.hidden = best === null;
     }
     this.choice.translate(messages.map, names as Record<MapChoice, string>, notes as Record<MapChoice, string>);

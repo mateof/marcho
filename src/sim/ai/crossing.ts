@@ -2,12 +2,14 @@ import { HAZARD_VARIANTS, hazardPhase, hazardTouches, isHazardActive, mechanicOf
 import { heightOf } from '../player';
 import { PLAYER } from '../tuning';
 import type { Hazard } from '../types';
+import type { Pace } from './pace';
 
 export interface Approach {
   hazard: Hazard;
   tick: number;
   distance: number;
   speed: number;
+  pace: Pace;
   heading: 1 | -1;
   across: number;
   calmUntil: number;
@@ -20,11 +22,11 @@ const ARRIVING_TICKS = 6;
 const BEYOND = 0.05;
 
 function isCrossedSafely(approach: Approach, clockError: number, jumpAfter: number | null): boolean {
-  const { hazard, tick, heading, across, calmUntil } = approach;
+  const { hazard, tick, heading, across, calmUntil, pace } = approach;
   const reach = mechanicOf(hazard.variant).reach + BEYOND;
   let { distance, speed } = approach;
   for (let ticks = 1; ticks < LONGEST_CROSSING; ticks++) {
-    speed = Math.min(PLAYER.speed, speed + PLAYER.acceleration);
+    speed = Math.min(PLAYER.speed * (ticks <= pace.lasts ? pace.share : 1), speed + PLAYER.acceleration);
     distance -= speed;
     if (distance <= -reach) return true;
     if (distance >= reach || tick + ticks < calmUntil) continue;
@@ -39,10 +41,10 @@ export function canRunThrough(approach: Approach, clockError: number, caution: n
   return [0, -caution, caution].every((margin) => isCrossedSafely(approach, clockError + margin, null));
 }
 
-export function isFlungAhead({ hazard, tick, distance, heading }: Approach, clockError: number): boolean {
+export function isFlungAhead({ hazard, tick, distance, heading, pace }: Approach, clockError: number): boolean {
   const { flings, reach } = mechanicOf(hazard.variant);
   if (!flings) return false;
-  const arrival = tick + clockError + Math.round((distance - reach) / PLAYER.speed) + ARRIVING_TICKS;
+  const arrival = tick + clockError + Math.round((distance - reach) / (PLAYER.speed * pace.share)) + ARRIVING_TICKS;
   return (
     isHazardActive(hazard, arrival) &&
     flings(hazardPhase(hazard, arrival) / HAZARD_VARIANTS[hazard.variant].period) === heading
@@ -50,11 +52,11 @@ export function isFlungAhead({ hazard, tick, distance, heading }: Approach, cloc
 }
 
 export function bestJump(approach: Approach, clockError: number, caution: number): number | null {
-  const { hazard, distance } = approach;
+  const { hazard, distance, pace } = approach;
   if (!HAZARD_VARIANTS[hazard.variant].jumpable) return null;
   const { isAlwaysThere } = mechanicOf(hazard.variant);
   const margins = isAlwaysThere ? [0, -caution, caution] : [0];
-  const latest = Math.ceil((distance + mechanicOf(hazard.variant).reach) / PLAYER.speed) + PLAYER.jumpTicks / 2;
+  const latest = Math.ceil((distance + mechanicOf(hazard.variant).reach) / (PLAYER.speed * Math.min(1, pace.share))) + PLAYER.jumpTicks / 2;
   let best: number | null = null;
   let longest = (isAlwaysThere ? FEWEST_JUMPS_OVER_BODIES : FEWEST_SAFE_JUMPS) - 1;
   let run = 0;

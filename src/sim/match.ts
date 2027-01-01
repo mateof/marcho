@@ -8,17 +8,24 @@ import { createPlayer, stepPlayer } from './player';
 import { cellAt } from './space';
 import { hearAdvice } from './advice';
 import { createGulls, createSky, stepGulls } from './gulls';
+import { isCarried } from './setbacks';
+import { RIDES } from './slides';
+import { createTricks, NO_TRICKS, stepTricks } from './tricks';
+import { isHelpless, wearOff } from './tricks/effects';
+import { mostSpeedBehindVictim } from './tricks/slaps';
+import type { Ask, TrickRules } from './tricks/types';
 import { stepTruces } from './truces';
 import { MATCH, RULES } from './tuning';
-import type { GullFrequency, Level, MatchPhase, MatchState, PlayerInput } from './types';
-import { collectWeapons, useWeapon } from './weapons';
+import type { GullFrequency, Level, MatchPhase, MatchState, PlayerInput, PlayerState } from './types';
+import { collectWeapons, throwAtChaser } from './weapons';
 
-export const IDLE_INPUT: PlayerInput = { x: 0, z: 0, jump: false, act: false };
+export const IDLE_INPUT: PlayerInput = { x: 0, z: 0, jump: false, act: false, item: false };
 
 export interface MatchOptions {
   players: number;
   round?: number;
   gulls?: GullFrequency;
+  rules?: TrickRules;
 }
 
 const DROP_AT = -(MATCH.descentTicks + MATCH.countdownTicks);
@@ -41,6 +48,7 @@ export function createMatch(level: Level, options: MatchOptions): MatchState {
     helpersReadyAt: level.helpers.map(() => tick),
     sky: createSky(level, options.gulls ?? 'common'),
     gulls: createGulls(players),
+    tricks: createTricks(level, options.players, options.rules ?? NO_TRICKS),
     events: [],
   };
 }
@@ -56,10 +64,17 @@ export function phaseOf(state: MatchState): MatchPhase {
   return state.tick >= DROP_AT ? 'descent' : 'overview';
 }
 
-function act(level: Level, state: MatchState, index: number): void {
-  if (state.players[index].bittenTicks > 0 && shoutAtDogs(level, state, index)) return;
-  if (greet(level, state, index) || askForMusic(level, state, index) || shoutAtDogs(level, state, index)) return;
-  useWeapon(state, index);
+function hasFreeHands(player: PlayerState): boolean {
+  return player.mode === 'running' && !isCarried(player);
+}
+
+function actOnTheStreet(level: Level, state: MatchState, index: number): boolean {
+  if (state.players[index].bittenTicks > 0 && shoutAtDogs(level, state, index)) return true;
+  if (greet(level, state, index) || askForMusic(level, state, index) || shoutAtDogs(level, state, index)) return true;
+  if (throwAtChaser(state, index)) return true;
+  if (state.tricks !== null) return false;
+  state.events.push({ type: 'gesture', player: index });
+  return true;
 }
 
 export function stepMatch(level: Level, state: MatchState, inputs: readonly PlayerInput[]): void {
@@ -68,21 +83,33 @@ export function stepMatch(level: Level, state: MatchState, inputs: readonly Play
   state.tick += 1;
   if (state.tick < 0) {
     state.players.forEach((player, index) => {
-      const { jump, act: isActing } = inputs[index] ?? IDLE_INPUT;
+      const { jump, act, item } = inputs[index] ?? IDLE_INPUT;
       player.jumpHeld = jump;
-      player.actHeld = isActing;
+      player.actHeld = act;
+      player.itemHeld = item;
     });
     return;
   }
   if (state.tick === 0) state.events.push({ type: 'go' });
   stepTruces(level, state);
+  const asks: Ask[] = [];
+  const mostSpeeds = state.players.map((_, index) => mostSpeedBehindVictim(level, state, index));
   state.players.forEach((player, index) => {
     const input = inputs[index] ?? IDLE_INPUT;
-    const acts = input.act && !player.actHeld && player.mode === 'running' && player.fall === null;
-    stepPlayer(level, state, index, input);
-    if (acts && player.mode === 'running' && player.heldBy === null && player.fall === null) act(level, state, index);
+    const isFree = hasFreeHands(player) && !isHelpless(player);
+    const acts = isFree && input.act && !player.actHeld;
+    const usesItem = isFree && input.item && !player.itemHeld;
+    stepPlayer(level, state, index, input, mostSpeeds[index]);
+    if (hasFreeHands(player) && player.heldBy === null) {
+      if (acts) {
+        if (!actOnTheStreet(level, state, index)) asks.push({ player: index, button: 'act' });
+      } else if (usesItem) asks.push({ player: index, button: 'item' });
+    }
     hearAdvice(level, state, index);
   });
+  wearOff(state);
+  RIDES.meetTurbos(level, state);
+  stepTricks(level, state, asks, inputs);
   stepMovers(
     level,
     state,

@@ -57,14 +57,14 @@ function isFair(routes: readonly Route[], costs: readonly RouteCosts[]): boolean
   );
 }
 
-export function placeHazards(
+export function* placeHazards(
   grid: Grid,
   routes: readonly Route[],
   territory: Territory,
   difficulty: Difficulty,
   cast: readonly NeighbourKind[],
   random: RandomSource,
-): PlacedHazards | null {
+): Generator<void, PlacedHazards | null> {
   const fromCentre = distancesFrom(grid, [centreCell(grid.size)]).steps;
   const zone = new Set(territory.cells);
   const fromZone = distancesFrom(grid, territory.cells).steps;
@@ -167,12 +167,14 @@ export function placeHazards(
     const route = routes[aimed.indexOf(lowest)];
     return add(route, pathOf(route), missing * OVERSHOOT);
   };
-  while (evenOut(directCosts(), ({ path }) => path));
+  while (evenOut(directCosts(), ({ path }) => path)) yield;
   for (let detour = 0; detour < MOST_DETOURS; detour++) {
+    yield;
     const search = cheapestRoutes(maze, 'normal');
     const costs = routes.map(({ path }) => search.cost[path[path.length - 1]]);
     if (!evenOut(costs, ({ path }) => pathTo(search, path[path.length - 1]))) break;
   }
+  yield;
   const searches = DIFFICULTIES.map((skill) => cheapestRoutes(maze, skill).cost);
   const costs = routes.map(({ path }): RouteCosts => {
     const [easy, normal, hard] = searches.map((cost) => Math.round(cost[path[path.length - 1]]));

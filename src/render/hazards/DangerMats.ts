@@ -9,7 +9,7 @@ import { Owned } from '../core/Owned';
 import { type GroundAt, SLOPE_FROM } from '../maze/ground';
 
 const HEIGHT = 0.025;
-const DEPTH = MAZE.corridor - 0.12;
+export const DEPTH = MAZE.corridor - 0.12;
 const LONGEST = 9.4;
 const RISE_TICKS = 9;
 const LEVEL_REACH = MAZE.cell + SLOPE_FROM;
@@ -56,6 +56,8 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+export const lengthOfMat = ({ variant }: Pick<Hazard, 'variant'>): number => Math.min(LONGEST, Math.max(0.7, mechanicOf(variant).reach * 2));
+
 export function threatOf({ stage, progress, ticksLeft }: HazardPose, activeTicks: number): readonly [grown: number, solid: number] {
   if (stage === 'warning') return [progress, 0];
   if (stage === 'idle') return [0, Math.max(0, 1 - progress * 4)];
@@ -80,11 +82,12 @@ export class DangerMats {
     this.mesh = this.owned.keep(new InstancedMesh(geometry, material, Math.max(1, hazards.length)));
     this.mesh.count = hazards.length;
     const matrix = new Matrix4();
-    hazards.forEach(({ cell, axis, variant }, index) => {
+    hazards.forEach((hazard, index) => {
+      const { cell, axis } = hazard;
       const [x, z] = [centreX(size, cell), centreZ(size, cell)];
       const y = groundAt(x, z);
       const riseAt = (end: number): number => (axis === 'x' ? groundAt(x + end, z) : groundAt(x, z - end)) - y;
-      const length = Math.min(LONGEST, Math.max(0.7, mechanicOf(variant).reach * 2));
+      const length = lengthOfMat(hazard);
       matrix
         .makeRotationY(axis === 'x' ? 0 : Math.PI / 2)
         .scale(new Vector3(length, 1, DEPTH))

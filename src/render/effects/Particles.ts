@@ -44,6 +44,7 @@ export const CONFETTI: Omit<Burst, 'x' | 'y' | 'z'> = { count: 70, speed: 3.4, r
 export const SPLASH: Omit<Burst, 'x' | 'y' | 'z'> = { count: 8, speed: 1.6, rise: 2.4, size: 0.13, lasts: 0.5, weight: 1, colours: [0xeafcff, 0x8fd4e6] };
 
 export const CREAM: Omit<Burst, 'x' | 'y' | 'z'> = { count: 9, speed: 2, rise: 2.6, size: 0.15, lasts: 0.55, weight: 1, colours: [0xfff6e3, 0xffffff] };
+export const STEAM: Omit<Burst, 'x' | 'y' | 'z'> = { count: 2, speed: 0.35, rise: 1.3, size: 0.2, lasts: 0.8, weight: 0, colours: [0xfffaf0, 0xe9e2f2] };
 
 export class Particles {
   readonly mesh: InstancedMesh;

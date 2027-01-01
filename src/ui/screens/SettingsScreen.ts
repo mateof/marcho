@@ -20,6 +20,13 @@ export class SettingsScreen {
   private readonly language: Choice<Language>;
   private readonly hands: Choice<HandsChoice>;
   private readonly handsNote = element('p', { class: 'note' });
+  private readonly mischiefTitle = element('h3');
+  private readonly slaps = createToggle('slaps', (slaps) => this.actions.change({ slaps }));
+  private readonly slapsNote = element('p', { class: 'note' });
+  private readonly items = createToggle('items', (items) => this.actions.change({ items }));
+  private readonly itemsNote = element('p', { class: 'note' });
+  private readonly bestsApart = element('p', { class: 'note' });
+  private readonly fromNextRace = element('p', { class: 'note', role: 'status', hidden: true });
   private readonly motion: Choice<MotionChoice>;
   private readonly soundTitle = element('h3');
   private readonly effects = createSlider('effects', (effects) => this.actions.change({ effects }));
@@ -57,6 +64,7 @@ export class SettingsScreen {
           this.language.root,
           element('section', { class: 'group' }, this.soundTitle, this.effects.root, this.music.root, this.mute.root),
           element('section', { class: 'group' }, this.hands.root, this.handsNote, this.leftHanded.root, this.vibration.root),
+          element('section', { class: 'group' }, this.mischiefTitle, this.slaps.root, this.slapsNote, this.items.root, this.itemsNote, this.bestsApart, this.fromNextRace),
           this.motion.root,
           this.screenGroup,
           this.padGroup,
@@ -78,13 +86,23 @@ export class SettingsScreen {
     this.mute.translate(messages.mute);
     this.leftHanded.translate(messages.leftHanded);
     this.vibration.translate(messages.vibration);
+    setText(this.mischiefTitle, messages.mischief);
+    this.slaps.translate(messages.slapsOption);
+    setText(this.slapsNote, messages.slapsNote);
+    this.items.translate(messages.itemsOption);
+    setText(this.itemsNote, messages.itemsNote);
+    setText(this.bestsApart, messages.bestsApart);
+    setText(this.fromNextRace, messages.fromNextRace);
     setText(this.screenTitle, messages.screen);
     setText(this.padTitle, messages.gamepad);
     this.pad.say(messages.setUpGamepad);
     this.done.say(messages.done);
   }
 
-  show(settings: Settings): void {
+  show(settings: Settings, isRaceOn: boolean): void {
+    this.fromNextRace.hidden = !isRaceOn;
+    this.slaps.set(settings.slaps);
+    this.items.set(settings.items);
     this.language.set(settings.language);
     this.hands.set(settings.hands);
     this.motion.set(settings.motion);

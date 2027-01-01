@@ -1,7 +1,7 @@
 import type { PlayerInput } from '../sim/types';
 import { type GamepadSnapshot, leaned, type MenuCommand } from './controls';
 
-export const PAD_ACTIONS = ['up', 'down', 'left', 'right', 'jump', 'act', 'pause', 'accept', 'back'] as const;
+export const PAD_ACTIONS = ['up', 'down', 'left', 'right', 'jump', 'act', 'item', 'pause', 'accept', 'back'] as const;
 export type PadAction = (typeof PAD_ACTIONS)[number];
 
 export type Binding =
@@ -44,6 +44,7 @@ export function inputFromBindings(bindings: Bindings, pad: GamepadSnapshot, asle
     ...leaned(level('right') - level('left'), level('down') - level('up')),
     jump: level('jump') > PRESSED,
     act: level('act') > PRESSED,
+    item: level('item') > PRESSED,
   };
 }
 

@@ -8,14 +8,14 @@ export interface StainSpot {
 }
 
 interface Aim {
-  bone: BodyBone;
+  bones: readonly BodyBone[];
   from: Point;
   to: Point;
 }
 
 const AIMS = {
-  hat: { bone: 'head', from: [0.12, 3, 0.02], to: [0.08, 1.2, -0.04] },
-  shoulder: { bone: 'upperArmL', from: [1, 1.7, 0.25], to: [0.24, 0.68, 0] },
+  hat: { bones: ['hat', 'head'], from: [0.12, 3, 0.02], to: [0.08, 1.2, -0.04] },
+  shoulder: { bones: ['upperArmL'], from: [1, 1.7, 0.25], to: [0.24, 0.68, 0] },
 } as const satisfies Record<string, Aim>;
 
 export type StainPlace = keyof typeof AIMS;
@@ -23,14 +23,16 @@ const MOSTLY = 0.5;
 const UP = new Vector3(0, 1, 0);
 
 export function stainSpot(geometry: BufferGeometry, place: StainPlace): StainSpot {
-  const { bone, from, to } = AIMS[place];
+  const { bones: wanted, from, to } = AIMS[place];
   const positions = geometry.getAttribute('position');
   const bones = geometry.getAttribute('skinIndex');
   const weights = geometry.getAttribute('skinWeight');
   const index = geometry.getIndex();
   if (!index) throw new Error('The body has no faces to stain');
-  const wanted = BODY_BONES.findIndex(({ name }) => name === bone);
-  const hangsFromIt = (vertex: number): boolean => [0, 1, 2, 3].some((slot) => bones.getComponent(vertex, slot) === wanted && weights.getComponent(vertex, slot) >= MOSTLY);
+  const boneUnder = (vertex: number): BodyBone | undefined => {
+    const slot = [0, 1, 2, 3].find((candidate) => weights.getComponent(vertex, candidate) >= MOSTLY);
+    return slot === undefined ? undefined : wanted.find((name) => BODY_BONES[bones.getComponent(vertex, slot)].name === name);
+  };
   const start = new Vector3(...from);
   const ray = new Ray(start, new Vector3(...to).sub(start).normalize());
   const corners = [new Vector3(), new Vector3(), new Vector3()] as const;
@@ -39,7 +41,8 @@ export function stainSpot(geometry: BufferGeometry, place: StainPlace): StainSpo
   let nearest = Infinity;
   for (let face = 0; face < index.count; face += 3) {
     const found = [0, 1, 2].map((corner) => index.getX(face + corner));
-    if (!found.some(hangsFromIt)) continue;
+    const bone = found.map(boneUnder).find((name) => name !== undefined);
+    if (!bone) continue;
     corners.forEach((corner, which) => corner.fromBufferAttribute(positions, found[which]));
     if (!ray.intersectTriangle(...corners, true, hit)) continue;
     const distance = hit.distanceTo(start);

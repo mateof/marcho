@@ -1,5 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute, Mesh, MeshLambertMaterial, NotEqualStencilFunc } from 'three';
-import { neighbour, SIDES, STEP_X, STEP_Z } from '../../sim/maze/grid';
+import { SIDES, STEP_X, STEP_Z } from '../../sim/maze/grid';
 import { centreX, centreZ } from '../../sim/space';
 import { MAZE, RELIEF } from '../../sim/tuning';
 import type { Level } from '../../sim/types';
@@ -8,7 +8,7 @@ import { SILHOUETTE_STENCIL } from '../actors/Silhouette';
 import { Owned } from '../core/Owned';
 import type { ZoneLooks } from '../maps';
 import { paintFloors } from './floorTextures';
-import { groundOf, isHilly, SHORE_FROM, SLOPE_FROM } from './ground';
+import { groundOf, heightAtSide, isHilly, SHORE_FROM, SLOPE_FROM } from './ground';
 import { channelOf } from './streams';
 import { zoneOfCell } from './zones';
 
@@ -52,10 +52,10 @@ if (vSteep > 0.5) {
 diffuseColor.rgb = ground * mix(vec3(1.0), vec3(0.56, 0.46, 0.66), contact * 0.62);
 `;
 
-function cutsOf({ size, heights }: Level, cell: number, closed: readonly number[]): { x: readonly number[]; z: readonly number[] } {
+function cutsOf(level: Level, cell: number): { x: readonly number[]; z: readonly number[] } {
   const slopes = SIDES.map((side) => {
-    const beyond = neighbour(size, cell, side);
-    return closed[side] === 0 && beyond >= 0 && heights[beyond] !== heights[cell];
+    const height = heightAtSide(level, cell, side);
+    return height !== null && height !== level.heights[cell];
   });
   const [x, z] = [slopes[0] || slopes[2], slopes[1] || slopes[3]];
   if (x && z) return { x: CURVED, z: CURVED };
@@ -98,7 +98,7 @@ export class Floor {
         const edge = channelOf(stream) / 2;
         for (const bank of [[-HALF, -edge], [edge, HALF]]) lay(stream.axis === 'x' ? bank : WHOLE, stream.axis === 'x' ? WHOLE : bank);
       } else {
-        const cuts = cutsOf(level, cell, closed);
+        const cuts = cutsOf(level, cell);
         lay(cuts.x, cuts.z);
       }
       const exit = level.heights[cell] === 0 ? undefined : level.exits.find((candidate) => candidate.cell === cell);

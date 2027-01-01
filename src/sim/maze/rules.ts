@@ -23,6 +23,8 @@ export interface MazeRules {
   blocks: BlockRules | null;
   relief: ReliefRules | null;
   streams: StreamRules | null;
+  hasTurbos: boolean;
+  slides: Record<Difficulty, number> | null;
 }
 
 export const THIN_WALLS: MazeRules = {
@@ -31,6 +33,8 @@ export const THIN_WALLS: MazeRules = {
   blocks: null,
   relief: null,
   streams: null,
+  hasTurbos: false,
+  slides: null,
 };
 export const BLOCKS: MazeRules = {
   ...THIN_WALLS,
@@ -44,7 +48,8 @@ export const DENSE_BLOCKS: MazeRules = {
   blocks: { longest: 6 },
 };
 
-export const GENTLE_RELIEF: ReliefRules = { hills: 6, top: 3, drops: { easy: 1, normal: 2, hard: 3 } };
+export const GENTLE_RELIEF: ReliefRules = { hills: 6, top: 3, drops: { easy: 2, normal: 2, hard: 3 } };
 export const HILLY_RELIEF: ReliefRules = { hills: 8, top: 4, drops: { easy: 2, normal: 3, hard: 4 } };
 export const STEEP_RELIEF: ReliefRules = { hills: 7, top: 6, drops: { easy: 2, normal: 3, hard: 5 } };
-export const BROOK: StreamRules = { leaps: { easy: 1, normal: 2, hard: 3 }, fords: 1, bridges: 1 };
+export const PLAYGROUND: Record<Difficulty, number> = { easy: 2, normal: 2, hard: 3 };
+export const BROOK: StreamRules = { leaps: { easy: 2, normal: 2, hard: 3 }, fords: 1, bridges: 1 };

@@ -1,8 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../../src/shell/Shell';
+import { mapText } from '../../src/i18n/maps';
+import { MESSAGES } from '../../src/i18n/messages';
 import { stepMatch } from '../../src/sim/match';
+import { generateLevel } from '../../src/sim/maze/generate';
+import { centreX, centreZ } from '../../src/sim/space';
+import { PLAYABLE_MAPS, rulesOf } from '../../src/sim/maps';
+import { fairOf } from '../../src/sim/tricks/fair';
+import { ITEM_IDS } from '../../src/sim/tricks/types';
 import { GULLS, TICK_RATE } from '../../src/sim/tuning';
-import { DIFFICULTIES, type SimEvent } from '../../src/sim/types';
+import { TURBOS } from '../../src/sim/turbos';
+import { DIFFICULTIES, MAP_IDS, type SimEvent } from '../../src/sim/types';
 import { type KeyValueStore, ProfileStore } from '../../src/storage/profile';
 import { arenaWith, EASTWARDS, STILL } from '../support/arena';
 import { FakeAudioContext, installFakeAudio } from '../support/fakeAudio';
@@ -163,7 +171,7 @@ describe('Shell', () => {
     expect(view.paused).toBe(true);
   });
 
-  it('offers to try again when the maze cannot be prepared', async () => {
+  it('offers to try again when the maze cannot be prepared, with another seed so that it does not fail again', async () => {
     const complaint = vi.spyOn(console, 'error').mockImplementation(() => {});
     view.failing = new Error('no maze');
     press('.home .primary');
@@ -174,7 +182,8 @@ describe('Shell', () => {
     press('.loading .primary');
     await vi.advanceTimersByTimeAsync(5000);
     expect(screen()).toBe('playing');
-    expect(view.setups[1]).toEqual(view.setups[0]);
+    expect(view.setups[1]).toEqual({ ...view.setups[0], seed: expect.any(Number) });
+    expect(view.setups[1].seed).not.toBe(view.setups[0].seed);
     expect(complaint).toHaveBeenCalledOnce();
     complaint.mockRestore();
   });
@@ -356,6 +365,26 @@ describe('Shell', () => {
     expect(tell('gullMisses', 0)).toBe('Por un pelo!');
   });
 
+  it('explains the controls of a slide the first three times that the player rides one, and says when it was a clean run', async () => {
+    view.level = generateLevel('normal', 5, 0, 'redes');
+    await race();
+    const notice = (): string => overlay.querySelector('.hud-notice b')?.textContent ?? '';
+    const ride = (player: number, isClean = false): string[] => {
+      pass(12);
+      const said = (event: SimEvent): string => {
+        view.hear([event], view.state, view.level);
+        return notice();
+      };
+      return [said({ type: 'slideStarts', player, slide: 0 }), said({ type: 'slideEnds', player, slide: 0, isClean })];
+    };
+    const before = notice();
+    expect(ride(1, true)).toEqual([before, before]);
+    for (let time = 0; time < 3; time++) expect(ride(0)[0]).toMatch(/^Tobogán/);
+    expect(store.profile.hintsSeen.filter((hint) => hint.startsWith('slide'))).toHaveLength(3);
+    Object.assign(overlay.querySelector('.hud-notice b')!, { textContent: '' });
+    expect(ride(0, true)).toEqual(['', 'Baixada limpa!']);
+  });
+
   it.each(DIFFICULTIES)('never says to brake on %s unless braking within a human reaction dodges the gull', async (difficulty) => {
     await race();
     const notice = overlay.querySelector('.hud-notice b')!;
@@ -421,6 +450,7 @@ describe('Shell', () => {
   });
 
   it('shows the results after the end and keeps the best time', async () => {
+    store.profile.settings.items = false;
     await race();
     getOut(0, 1800);
     view.state.over = true;
@@ -459,6 +489,7 @@ describe('Shell', () => {
   });
 
   it('does not count a time in a maze that was already known, and says why', async () => {
+    store.profile.settings.items = false;
     await race();
     getOut(0, 1800);
     press('.hud-results');
@@ -478,6 +509,7 @@ describe('Shell', () => {
   });
 
   it('counts the time of a maze that needed a second try to load', async () => {
+    store.profile.settings.items = false;
     const complaint = vi.spyOn(console, 'error').mockImplementation(() => {});
     view.failing = new Error('no maze');
     press('.home .primary');
@@ -487,6 +519,30 @@ describe('Shell', () => {
     await vi.advanceTimersByTimeAsync(5000);
     getOut(0, 1800);
     expect(store.profile.records.easy).toBe(30);
+    complaint.mockRestore();
+  });
+
+  it('counts the time when a known maze fails and another takes its place, and not when that one is repeated', async () => {
+    store.profile.settings.items = false;
+    const complaint = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const repeat = async (): Promise<void> => {
+      press('.hud-results');
+      press('.trio button', 0);
+      await vi.advanceTimersByTimeAsync(5000);
+    };
+    await race();
+    getOut(0, 1800);
+    view.failing = new Error('no maze');
+    await repeat();
+    view.failing = null;
+    press('.loading .primary');
+    await vi.advanceTimersByTimeAsync(5000);
+    getOut(0, 1200);
+    expect(store.profile.records.easy).toBe(20);
+    await repeat();
+    getOut(0, 600);
+    expect(view.setups[3]).toEqual(view.setups[2]);
+    expect(store.profile.records.easy).toBe(20);
     complaint.mockRestore();
   });
 
@@ -556,7 +612,182 @@ describe('Shell', () => {
   it('goes on when it hears about something it does not know', async () => {
     await race();
     expect(() => happen({ type: 'eclipse', player: 0 } as unknown as SimEvent)).not.toThrow();
-    stepMatch(view.level, view.state, view.state.players.map(() => ({ x: 0, z: 0, jump: false, act: false })));
+    stepMatch(view.level, view.state, view.state.players.map(() => ({ x: 0, z: 0, jump: false, act: false, item: false })));
     expect(() => view.follow(view.state, view.level)).not.toThrow();
+  });
+
+  const toggle = (name: string): void => {
+    const input = overlay.querySelector(`input[name="${name}"]`)!;
+    input.checked = !input.checked;
+    send(input, 'change');
+  };
+  const isShown = (selector: string): boolean => overlay.querySelector(selector)?.hidden === false;
+
+  it('races with items and without slaps unless told otherwise in the settings', async () => {
+    await race();
+    key('Escape');
+    press('.pause .dialog-actions button', 4);
+    expect(overlay.querySelector('.settings [role="status"]')?.hidden).toBe(false);
+    toggle('slaps');
+    toggle('items');
+    key('Escape');
+    press('.pause .dialog-actions button', 0);
+    expect(view.setups.map(({ rules }) => rules)).toEqual([{ slaps: false, items: true }]);
+    getOut(0, 1800);
+    press('.hud-results');
+    press('.results-foot .primary');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(view.setups[1].rules).toEqual({ slaps: true, items: false });
+  });
+
+  it('says that a change waits for the next race only while there is one, and that there are slaps before it', () => {
+    press('.home .pair button', 1);
+    expect(overlay.querySelector('.settings [role="status"]')?.hidden).toBe(true);
+    toggle('slaps');
+    key('Escape');
+    expect(isShown('.with-slaps')).toBe(true);
+    toggle('slaps');
+    expect(isShown('.with-slaps')).toBe(false);
+  });
+
+  it('shows what is at the fair while loading, and what it does in the pause, but not without items', async () => {
+    store.takeRound('easy');
+    press('.home .primary');
+    const wares = [...fairOf(view.setups[0])];
+    expect(wares.length).toBeGreaterThan(0);
+    const names = (selector: string): string[] => overlay.querySelectorAll(`${selector} li b`).map(({ textContent }) => textContent);
+    expect(isShown('.loading .fair')).toBe(true);
+    expect(names('.loading .fair')).toEqual(wares.map((id) => MESSAGES.gl[id]));
+    await vi.advanceTimersByTimeAsync(5000);
+    key('Escape');
+    expect(names('.pause .fair')).toEqual(wares.map((id) => MESSAGES.gl[id]));
+    press('.pause .dialog-actions button', 2);
+    store.profile.settings.items = false;
+    press('.home .primary');
+    expect(isShown('.loading .fair')).toBe(false);
+    expect(isShown('.pause .fair')).toBe(false);
+  });
+
+  it('keeps the times with items or slaps apart from the others, and shows the ones that count', async () => {
+    store.addTime('easy', 20);
+    await race();
+    getOut(0, 1800);
+    expect(store.profile.records.easy).toBe(20);
+    expect(store.profile.trickRecords.porto?.easy).toBe(30);
+    view.state.over = true;
+    happen({ type: 'over' });
+    pass(3);
+    key('Escape');
+    const card = (): string => overlay.querySelectorAll('.card')[1].textContent;
+    expect(card()).toContain('0:30.0');
+    press('.home .pair button', 1);
+    toggle('items');
+    key('Escape');
+    expect(card()).toContain('0:20.0');
+  });
+
+  it('keeps the slap, which is no item, under a heading of its own in the guide', () => {
+    const [items, slap] = overlay.querySelectorAll('.guide .fair-help-list');
+    expect([items, slap].map((list) => list.querySelector('h3')?.textContent)).toEqual(['Obxectos no camiño', MESSAGES.gl.slapsOption]);
+    const names = (list: FakeElement): string[] => list.querySelectorAll('li b').map(({ textContent }) => textContent);
+    expect(names(items)).toEqual(ITEM_IDS.map((id) => MESSAGES.gl[id]));
+    expect(names(slap)).toEqual(['Lapote']);
+  });
+
+  it('teaches the coffee and the slides in the guide, and only claims them for the maps that have them', () => {
+    const steps = overlay.querySelectorAll('.guide .step').map(({ textContent }) => textContent);
+    const stepOf = (title: string): string | undefined => steps.find((text) => text.includes(title));
+    for (const [title, has] of [[MESSAGES.gl.stepCoffee, 'hasTurbos'], [MESSAGES.gl.stepSlide, 'slides']] as const)
+      for (const map of MAP_IDS) expect(stepOf(title)?.includes(mapText(map, 'gl').name), `${title} ${map}`).toBe(PLAYABLE_MAPS.includes(map) && Boolean(rulesOf(map)[has]));
+    expect(stepOf(MESSAGES.gl.stepCoffee)).toContain('doce segundos');
+    expect(TURBOS.againTicks).toBe(12 * TICK_RATE);
+  });
+
+  it('says which record is missing, so nobody believes that the usual one is lost, and explains it in the settings', () => {
+    store.addTime('easy', 20);
+    const home = (): string => overlay.querySelectorAll('.card')[1].textContent;
+    const card = (): string | undefined => overlay.querySelector('.race .map-words')?.textContent;
+    const choose = (rules: { slaps: boolean; items: boolean }): void => {
+      Object.assign(store.profile.settings, rules);
+      press('.home .pair button', 1);
+      key('Escape');
+    };
+    for (const rules of [{ slaps: false, items: true }, { slaps: true, items: false }]) {
+      choose(rules);
+      expect(home()).toContain('Aínda sen marca con falcatruadas');
+      press('.home .card', 1);
+      expect(card()).toContain('Aínda sen marca con falcatruadas');
+      key('Escape');
+    }
+    choose({ slaps: false, items: false });
+    expect(home()).toContain('0:20.0');
+    press('.home .card', 1);
+    expect(card()).toContain('Mellor marca en Paseo: 0:20.0');
+    key('Escape');
+    store.addTime('easy', 25, 'porto', true);
+    choose({ slaps: false, items: true });
+    press('.home .card', 1);
+    expect(card()).toContain('Mellor marca con falcatruadas en Paseo: 0:25.0');
+    expect(overlay.querySelector('.settings')?.textContent).toContain('Con falcatruadas, a marca gárdase á parte. A de sempre non se perde.');
+  });
+
+  it('keeps apart also the times of a race with slaps and no items', async () => {
+    store.profile.settings.items = false;
+    store.profile.settings.slaps = true;
+    await race();
+    getOut(0, 1800);
+    expect(store.profile.records.easy).toBeNull();
+    expect(store.profile.trickRecords.porto?.easy).toBe(30);
+  });
+
+  it('keeps the time by the rules the race began with, whatever is changed in the pause', async () => {
+    await race();
+    key('KeyP');
+    press('.dialog-actions .secondary', 3);
+    toggle('items');
+    expect(store.profile.settings.items).toBe(false);
+    key('Escape');
+    key('Escape');
+    expect(screen()).toBe('playing');
+    getOut(0, 1800);
+    expect(store.profile.records.easy).toBeNull();
+    expect(store.profile.trickRecords.porto?.easy).toBe(30);
+  });
+
+  it('explains each item the first time it comes out of a basket, and later only names it', async () => {
+    await race();
+    const said = (): string | undefined => overlay.querySelector('.hud-notice')?.textContent;
+    happen({ type: 'basket', player: 0, basket: 0, item: 'vieira' });
+    expect(said()).toBe(MESSAGES.gl.vieira + MESSAGES.gl.vieiraDoes);
+    happen({ type: 'basket', player: 0, basket: 1, item: 'vieira' });
+    expect(said()).toBe(MESSAGES.gl.vieira);
+    happen({ type: 'basket', player: 1, basket: 1, item: 'queimada' });
+    expect(said()).toBe(MESSAGES.gl.vieira);
+  });
+
+  it('says once that the hand is full when running over a basket', async () => {
+    await race();
+    const said = (): string | undefined => overlay.querySelector('.hud-notice b')?.textContent;
+    const [player] = view.state.players;
+    const [{ cell }] = view.state.tricks!.baskets;
+    Object.assign(player, { item: 'queimada', x: centreX(view.level.size, cell), z: centreZ(view.level.size, cell) });
+    view.state.tick = 60 * TICK_RATE;
+    view.follow(view.state, view.level);
+    pass(8);
+    view.follow(view.state, view.level);
+    expect(store.profile.hintsSeen).toContain('handsFull');
+    expect(said()).toBe(MESSAGES.gl.handsFull);
+  });
+
+  it('puts the item in the hand on screen with its key and what the use button will do', async () => {
+    await race();
+    view.state.players[0].item = 'vieira';
+    view.follow(view.state, view.level);
+    expect(overlay.querySelector('.hud-hand')?.textContent).toBe('Cuncha de vieiraQ');
+    expect(overlay.querySelector('.hud-prompt')?.textContent).toBe('ELanzar');
+    view.state.players[0].item = null;
+    view.follow(view.state, view.level);
+    expect(isShown('.hud-hand')).toBe(false);
+    expect(isShown('.hud-prompt')).toBe(false);
   });
 });

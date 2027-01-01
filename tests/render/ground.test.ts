@@ -18,6 +18,7 @@ import { generateLevel } from '../../src/sim/maze/generate';
 import { type Side, SIDES, STEP_X, STEP_Z, isOpen, neighbour, sideBetween } from '../../src/sim/maze/grid';
 import { centreX, centreZ } from '../../src/sim/space';
 import { reel } from '../../src/sim/setbacks';
+import { NO_TRICKS } from '../../src/sim/tricks';
 import { MAZE, PLAYER, RELIEF, STREAM } from '../../src/sim/tuning';
 import { DIFFICULTIES, type Level } from '../../src/sim/types';
 import { hasPassage } from '../../src/sim/walls';
@@ -65,6 +66,22 @@ describe('the height of the ground', () => {
           }
         }
       });
+    }
+  });
+
+  it('stays level at the mouth and at the foot of a slide, and goes on without a step under it', () => {
+    expect(levels.flatMap(({ slides }) => slides).length).toBeGreaterThan(0);
+    for (const level of levels) {
+      const groundAt = groundOf(level);
+      for (const { path } of level.slides) {
+        const side = sideBetween(level.size, path[0], path[1]);
+        const ends = [[path[0], side], [path[path.length - 1], ((side + 2) % 4) as Side]] as const;
+        for (const [cell, towards] of ends) expect(groundAt(...besideEdge(level, cell, towards, -A_HAIR, 0))).toBeCloseTo(level.heights[cell] * RELIEF.levelHeight);
+        for (const cell of path.slice(0, -1)) {
+          const [before, after] = [-A_HAIR, A_HAIR].map((along) => groundAt(...besideEdge(level, cell, side, along, 0)));
+          expect(Math.abs(before - after)).toBeLessThan(0.02);
+        }
+      }
     }
   });
 
@@ -166,6 +183,7 @@ describe('the silhouette', () => {
     const bodies = players.group.children.filter((child) => child.children[0] instanceof SkinnedMesh).map((holder) => holder.children[0] as SkinnedMesh);
     const layersOf = (body: SkinnedMesh): SkinnedMesh[] => body.children.filter((child): child is SkinnedMesh => child instanceof SkinnedMesh);
     expect(bodies.map((body) => layersOf(body).length)).toEqual([2, 0]);
+    for (const layer of layersOf(bodies[0])) expect(layer.renderOrder).toBeGreaterThan(bodies[1].renderOrder);
     const freed: unknown[] = [];
     for (const layer of layersOf(bodies[0])) {
       const material = layer.material as MeshBasicMaterial;
@@ -239,11 +257,11 @@ describe('a body that falls', () => {
     const groundAt = groundOf(level);
     const { from, to } = level.drops[0];
     const side = sideBetween(level.size, from, to);
-    const run = new MatchRun(level, { map: 'redes', difficulty: level.difficulty, seed: level.seed, round: 0, seats: [...seats] });
+    const run = new MatchRun(level, { map: 'redes', difficulty: level.difficulty, seed: level.seed, round: 0, rules: NO_TRICKS, seats: [...seats] });
     run.state.tick = 1000;
     const [x, z] = besideEdge(level, from, side, -0.6, 0);
     Object.assign(run.state.players[0], { x, z, mode: 'running', thread: [from] });
-    run.input = { x: STEP_X[side] * 127, z: STEP_Z[side] * 127, jump: false, act: false };
+    run.input = { x: STEP_X[side] * 127, z: STEP_Z[side] * 127, jump: false, act: false, item: false };
     run.advance(1 / 60);
     let last = Infinity;
     let [highest, lowest] = [-Infinity, Infinity];
@@ -263,12 +281,12 @@ describe('a body that falls', () => {
     const groundAt = groundOf(level);
     const { from, to } = level.drops[0];
     const side = sideBetween(level.size, from, to);
-    const run = new MatchRun(level, { map: 'redes', difficulty: level.difficulty, seed: level.seed, round: 0, seats: [...seats] });
+    const run = new MatchRun(level, { map: 'redes', difficulty: level.difficulty, seed: level.seed, round: 0, rules: NO_TRICKS, seats: [...seats] });
     const [player] = run.state.players;
     run.state.tick = 1000;
     const [x, z] = besideEdge(level, from, side, -0.02, 0);
     Object.assign(player, { x, z, vx: STEP_X[side] * PLAYER.speed, vz: STEP_Z[side] * PLAYER.speed, mode: 'running', thread: [from], airTicks: PLAYER.jumpTicks / 2 });
-    run.input = { x: STEP_X[side] * 127, z: STEP_Z[side] * 127, jump: false, act: false };
+    run.input = { x: STEP_X[side] * 127, z: STEP_Z[side] * 127, jump: false, act: false, item: false };
     const heightNow = (): number => groundAt(player.x, player.z) + placeOf(player, 0).height;
     let last = heightNow();
     expect(last - groundAt(player.x, player.z)).toBeCloseTo(PLAYER.jumpHeight);
@@ -285,7 +303,7 @@ describe('a body that falls', () => {
     for (const level of levels) {
       const groundAt = groundOf(level);
       for (const { from, to } of level.drops) {
-        const run = new MatchRun(level, { map: 'redes', difficulty: level.difficulty, seed: level.seed, round: 0, seats: [...seats] });
+        const run = new MatchRun(level, { map: 'redes', difficulty: level.difficulty, seed: level.seed, round: 0, rules: NO_TRICKS, seats: [...seats] });
         const [player] = run.state.players;
         run.state.tick = 1000;
         Object.assign(player, { x: centreX(level.size, to), z: centreZ(level.size, to), mode: 'running', knot: from, thread: [from, to] });
@@ -307,7 +325,7 @@ describe('a body that falls', () => {
 
   it('sinks in the stream and comes out onto the bank', () => {
     const [level] = levels;
-    const run = new MatchRun(level, { map: 'redes', difficulty: level.difficulty, seed: level.seed, round: 0, seats: [...seats] });
+    const run = new MatchRun(level, { map: 'redes', difficulty: level.difficulty, seed: level.seed, round: 0, rules: NO_TRICKS, seats: [...seats] });
     const [player] = run.state.players;
     const heightAt = (ticksLeft: number): number => placeOf(Object.assign(player, { fall: { into: 'stream', ticksLeft, toX: 0, toZ: 0 } }), 0).height;
     expect(heightAt(STREAM.outTicks)).toBeLessThan(-0.2);

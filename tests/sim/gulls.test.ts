@@ -208,13 +208,16 @@ describe('whoever a gull hits', () => {
 });
 
 describe('a gull leaves in peace', () => {
-  const busy: [string, (arena: Arena, player: PlayerState) => void][] = [
+  type Trouble = [string, (arena: Arena, player: PlayerState) => void];
+  const busy: Trouble[] = [
     ['stunned', (_, player) => Object.assign(player, { mode: 'stunned', modeTicks: 200 })],
     ['pulled back by the thread', (_, player) => Object.assign(player, { mode: 'reeled', modeTicks: 200, reelTicks: 200, reelPath: [player.knot] })],
     ['held', (_, player) => Object.assign(player, { mode: 'stunned', modeTicks: 200, heldBy: 0 })],
     ['protected', (_, player) => Object.assign(player, { shieldTicks: 200 })],
     ['bitten', (_, player) => Object.assign(player, { bittenTicks: 200 })],
     ['still stained', (_, player) => Object.assign(player, { stainTicks: 200 })],
+    ['in the respite of a trick', (_, player) => Object.assign(player, { guardTicks: 200 })],
+    ...(['drizzled', 'scalded', 'seated', 'inked'] as const).map((effect): Trouble => [effect, (_, { effects }) => Object.assign(effects, { [effect]: 200 })]),
     ['looking out from a viewpoint', (_, player) => Object.assign(player, { lookoutTicks: LOOKOUT.viewTicks })],
     ['dancing in a truce', ({ state }) => state.truces.push({ helper: null, x: 0, z: 0, radius: 50, endsAt: 9999 })],
     ['chased', ({ state }) => Object.assign(state.chaser, { mode: 'warning', modeTicks: 999, target: 0 })],

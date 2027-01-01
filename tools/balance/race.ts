@@ -2,6 +2,7 @@ import { createBot, seatInputs } from '../../src/sim/ai/bots';
 import { createMatch, IDLE_INPUT, skipOverview, stepMatch } from '../../src/sim/match';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { TICK_RATE } from '../../src/sim/tuning';
+import type { TrickRules } from '../../src/sim/tricks/types';
 import type { Difficulty, Level, MapId, MatchState } from '../../src/sim/types';
 import { roundOf } from './rounds';
 
@@ -17,8 +18,8 @@ export interface RaceResult {
   changesOfMind: number[];
 }
 
-export function runRace(level: Level, skills: readonly Difficulty[]): RaceResult {
-  const state = createMatch(level, { players: skills.length });
+export function runRace(level: Level, skills: readonly Difficulty[], rules?: TrickRules): RaceResult {
+  const state = createMatch(level, { players: skills.length, rules });
   const seats = skills.map((skill, seat) => createBot(level, skill, seat));
   const result: RaceResult = { state, stuns: 0, shoves: 0, caught: 0, bites: 0, knots: 0, centres: 0, defeats: 0, changesOfMind: [] };
   skipOverview(state);

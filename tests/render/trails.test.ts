@@ -1,4 +1,4 @@
-import { MeshBasicMaterial } from 'three';
+import { MeshBasicMaterial, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { laneOf, ThreadTrail } from '../../src/render/actors/threadPieces';
 import { CAMERA_FIELD, CAMERA_TILT, CameraRig } from '../../src/render/CameraRig';
@@ -75,6 +75,29 @@ it.each([
   marks.update({ x: 0, z: 0 }, rig, [{ x, z, kind: 'chaser' }]);
   const spot = [width / 2 + across * (width / 2 - MARK_REACH), height / 2 + down * (height / 2 - MARK_REACH), across, down];
   expect([...marks.mesh.geometry.getAttribute('place').array.slice(0, 4)]).toEqual(spot.map((value) => expect.closeTo(value, 3)));
+  marks.dispose();
+});
+
+it.each([
+  { own: 3, other: -2 },
+  { own: -2, other: 3 },
+])('points from the height of the player, $own, to the height of what it marks, $other', ({ own, other }) => {
+  const [width, height] = [800, 600];
+  const groundAt = (x: number): number => (x < 6 ? own : other);
+  const rig = new CameraRig();
+  rig.resize(width, height);
+  rig.show({ x: 0, z: 0, distance: 40, tilt: CAMERA_TILT, height: own });
+  const pixelOf = (x: number, y: number, z: number): { x: number; y: number } => {
+    const place = new Vector3(x, y, z).project(rig.camera);
+    return { x: ((place.x + 1) / 2) * width, y: ((1 - place.y) / 2) * height };
+  };
+  const marks = new EdgeMarks(groundAt);
+  marks.update({ x: 0, z: 0 }, rig, [{ x: 12, z: 3, kind: 'chaser' }]);
+  const [from, to] = [pixelOf(0, own, 0), pixelOf(12, other, 3)];
+  const long = Math.hypot(to.x - from.x, to.y - from.y);
+  const [x, y, turnX, turnY] = marks.mesh.geometry.getAttribute('place').array;
+  expect([turnX, turnY]).toEqual([expect.closeTo((to.x - from.x) / long, 3), expect.closeTo((to.y - from.y) / long, 3)]);
+  expect((x - from.x) * turnY - (y - from.y) * turnX).toBeCloseTo(0, 1);
   marks.dispose();
 });
 

@@ -42,6 +42,20 @@ describe('InputHub', () => {
     expect(hub.playInput()).toMatchObject({ jump: true, act: false });
   });
 
+  it('uses the item with Q or with Y, without using the other hand', () => {
+    send(page.window, 'keydown', { code: 'KeyQ' });
+    expect(hub.playInput()).toMatchObject({ item: true, act: false });
+    send(page.window, 'keyup', { code: 'KeyQ' });
+    hub.pulses.clear();
+    expect(hub.playInput().item).toBe(false);
+    const pad = fakePad();
+    page.gamepads = [pad];
+    hub.menuCommands();
+    pad.hold(3);
+    hub.menuCommands();
+    expect(hub.playInput()).toMatchObject({ item: true, act: false });
+  });
+
   it('ignores a key that keeps repeating from before', () => {
     hub.release();
     send(page.window, 'keydown', { code: 'Space', repeat: true });

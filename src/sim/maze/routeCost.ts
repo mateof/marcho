@@ -57,14 +57,15 @@ export interface CostlyMaze {
   chaser: ChaserKind;
   zone: readonly number[];
   zoneSteps: number;
+  ridden?: ReadonlyMap<number, number>;
 }
 
 export function cheapestRoutes(maze: CostlyMaze, skill: Difficulty): CheapestPaths {
-  const { grid, difficulty, hazards, surroundings, chaser, zone, zoneSteps } = maze;
+  const { grid, difficulty, hazards, surroundings, chaser, zone, zoneSteps, ridden } = maze;
   const extra = new Float64Array(grid.size * grid.size);
   for (const cell of zone) extra[cell] = CHASER_COSTS[chaser][skill] / zoneSteps;
   hazards.forEach(({ cell, variant }, index) => {
     extra[cell] += crossingCost(variant, difficulty, skill, surroundings[index]);
   });
-  return cheapestInGrid(grid, centreCell(grid.size), (cell) => TICKS_PER_CELL + extra[cell]);
+  return cheapestInGrid(grid, centreCell(grid.size), (cell) => (ridden?.get(cell) ?? TICKS_PER_CELL) + extra[cell]);
 }
