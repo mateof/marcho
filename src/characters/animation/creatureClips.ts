@@ -371,3 +371,59 @@ const farolWatching: Clip = {
 };
 
 export const farolClips = { idle: farolIdle, warning: farolWarning, watching: farolWatching } satisfies Record<string, Clip>;
+
+const sabaAired: Clip = {
+  seconds: 2.4,
+  loops: true,
+  at(now) {
+    const phase = (now / 2.4) * TAU;
+    return posed({ linen: turned(Math.sin(phase * 2) * 0.12, 0, Math.sin(phase) * 0.012), pegs: turned(Math.sin(phase * 2) * 0.05) }, { lift: 0.94 + Math.sin(phase) * 0.06, blink: blinks(now, [0.9]) });
+  },
+};
+
+const sabaWarning: Clip = {
+  seconds: 0.5,
+  loops: false,
+  at(now) {
+    const creak = Math.sin(now * TAU * 8) * smooth(0, 0.08, now);
+    return posed({ linen: turned(creak * 0.1, 0, creak * 0.025), pegs: turned(creak * 0.32, 0, creak * 0.03) }, { lift: 1 - smooth(0, 0.5, now) * 0.1, blink: 0 });
+  },
+};
+
+const sabaDropped: Clip = {
+  seconds: 1.6,
+  loops: true,
+  at(now) {
+    const phase = (now / 1.6) * TAU;
+    return posed({ linen: turned(Math.sin(phase) * 0.025), pegs: turned(0) }, { lift: 0, blink: 0.35 + held(0.6, 1.3, now, 0.2) * 0.65 });
+  },
+};
+
+export const sabaClips = { idle: sabaAired, warning: sabaWarning, drop: sabaDropped } satisfies Record<string, Clip>;
+
+const nasasFolded: Clip = {
+  seconds: 2,
+  loops: true,
+  at: (now) => posed({ lid: turned(0) }, { fold: 0.97 + Math.sin((now / 2) * TAU) * 0.03, blink: 1 }),
+};
+
+const nasasWarning: Clip = {
+  seconds: 0.6,
+  loops: false,
+  at(now) {
+    const open = smooth(0, 0.35, now);
+    return posed({ lid: turned(-open * 0.75 - Math.sin(now * TAU * 7) * open * 0.08) }, { fold: 1 - open * 0.55, blink: 1 - smooth(0, 0.15, now) });
+  },
+};
+
+const nasasSnap: Clip = {
+  seconds: 1,
+  loops: false,
+  at(now) {
+    const shut = smooth(0.78, 1, now);
+    const gape = (0.5 + Math.cos(now * TAU * 3) * 0.5) * (1 - shut);
+    return posed({ lid: turned(-gape * 0.8) }, { fold: 0.45 * smooth(0.12, 0, now) + shut, blink: shut }, { shift: [0, (1 - gape) * (1 - shut) * 0.04, 0] });
+  },
+};
+
+export const nasasClips = { idle: nasasFolded, warning: nasasWarning, snap: nasasSnap } satisfies Record<string, Clip>;

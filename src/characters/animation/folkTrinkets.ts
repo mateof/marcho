@@ -43,6 +43,7 @@ const FOLK: Record<string, Record<string, Show>> = {
   chelo: { warning: shouts([0, 1.95, 0.2], 1.15, CHELO_CALLS / CHELO_SHOUTS) },
   polbo: { warning: (seconds) => SIDES.flatMap((side) => bursts([0, 0.2], [side * 0.62, 0.62, 0.3], 0.12, 4, 0.5)(seconds)) },
   farol: { warning: shouts([0, 1.72, 0.25], 0.75, 0.35) },
+  saba: { warning: shouts([0, 2.5, 0.1], 0.8, 0.25) },
   necoras: { warning: shouts([0, 0.3, 0.05], 0.62, NECORA_WARNS / 2) },
   farruco: { warning: (seconds) => tune(seconds, 0.05, 0.1, [0, 1.3, 0.3]), play: marching },
   remedios: { warning: bursts([0, 0.12, 0.24].map((start) => start - REMEDIOS_STEAMS * 0.2), [0, 0.42, 0.5], 0.17, 5, 0.8) },

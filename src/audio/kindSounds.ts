@@ -35,6 +35,8 @@ export const KIND_WARNINGS: Readonly<Record<string, Play>> = {
   marea: together(sweep(300, 1100, 0.5, 0.8), knocks([620, 540], 0.16, 0.08, 'triangle')),
   vento: together(sweep(260, 1900, 0.8, 2.4), sweep(700, 2600, 0.5, 5), knocks([2900, 2500, 3100, 2700], 0.1, 0.02, 'triangle')),
   farol: together(knocks([820, 1240], 0.12, 0.05, 'triangle'), voice([[520, 880]], 0.1, 0.32, 'sine')),
+  saba: together(voice([[880, 640], [760, 1020], [900, 620]], 0.13, 0.11, 'triangle'), sweep(1600, 500, 0.45, 1.6)),
+  nasas: together(knocks([520, 410, 560, 430], 0.07, 0.04), voice([[240, 520]], 0.1, 0.2, 'triangle')),
   berberechos: knocks([2100, 1500], 0.09, 0.05, 'triangle'),
   percebes: together(voice([[320, 210]], 0, 0.22, 'sine'), sweep(900, 400, 0.25)),
   navallas: voice([[260, 1500]], 0, 0.16, 'triangle'),

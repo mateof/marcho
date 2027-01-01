@@ -60,6 +60,8 @@ it.each([
   ['redes', 'moncho', 'barLow', 'pintor'],
   ['coruna', 'percebes', 'wave', 'vento'],
   ['coruna', 'polbo', 'gaze', 'farol'],
+  ['corme', 'centola', 'gate', 'saba'],
+  ['corme', 'navallas', 'spikes', 'nasas'],
   ['porto', 'percebes', 'wave', 'percebes'],
   ['porto', 'berberechos', 'sinking', 'berberechos'],
   ['porto', 'moncho', 'barLow', 'moncho'],
