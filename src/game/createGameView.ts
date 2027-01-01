@@ -142,6 +142,8 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
     const level = await inSlices(levelSteps(setup.difficulty, setup.seed, setup.round, setup.map), () => {});
     const world = await inSlices(WorldView.assemble({ level, entrants, atlas, speech: options.speech ?? null, showcaseRadius }), onProgress);
     try {
+      await nextFrame();
+      checkTurn();
       const { clientWidth, clientHeight } = canvas;
       world.rig.resize(Math.max(1, clientWidth), Math.max(1, clientHeight));
       world.isReduced = isReduced;
