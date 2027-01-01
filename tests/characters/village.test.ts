@@ -130,14 +130,14 @@ describe('village folk', () => {
     expect(folkTrinketsAt('xabaril', 'unravel', 0.8).filter(({ kind }) => kind === 'skein').length).toBeGreaterThan(4);
   });
 
-  it.each([['cans', 'shout'], ['faisca', 'shout'], ['roque', 'shout'], ['chelo', 'shout'], ['evaristo', 'shout'], ['necoras', 'shout'], ['farol', 'shout'], ['polbo', 'puff']] as const)('%s warns with a mark that can be seen without sound and is gone while idle', (id, kind) => {
+  it.each([['cans', 'shout'], ['faisca', 'shout'], ['roque', 'shout'], ['chelo', 'shout'], ['evaristo', 'shout'], ['necoras', 'shout'], ['farol', 'shout'], ['polbo', 'puff'], ['sebesaurio', 'puff']] as const)('%s warns with a mark that can be seen without sound and is gone while idle', (id, kind) => {
     const { warning } = roleOf(id).clips;
     const marked = INSTANTS.filter((share) => folkTrinketsAt(id, 'warning', share * warning.seconds).some((trinket) => trinket.kind === kind && trinket.size > 0.05));
     expect(marked.length).toBeGreaterThanOrEqual(INSTANTS.length / 2);
     expect(folkTrinketsAt(id, 'idle', 0.4)).toEqual([]);
   });
 
-  it.each(['peliqueiro', 'chelo', 'necoras', 'onda', 'refacho', 'xabaril', 'evaristo', 'cans', 'faisca', 'roque'] as const)('%s turns around its own middle because the maze moves it', (id) => {
+  it.each(['peliqueiro', 'chelo', 'necoras', 'onda', 'refacho', 'boladenadal', 'xabaril', 'evaristo', 'sebesaurio', 'cans', 'faisca', 'roque'] as const)('%s turns around its own middle because the maze moves it', (id) => {
     const { min, max } = boxOf(at(id, 'idle', 0));
     expect(Math.abs(min.x + max.x) / 2).toBeLessThan(0.2);
     expect(Math.abs(min.z + max.z) / 2).toBeLessThan(0.25);
@@ -243,6 +243,56 @@ describe('neighbours of A Coruña', () => {
       expect(max.x - min.x, `${share}`).toBeLessThanOrEqual(CORRIDOR * 1.04);
     }
     expect(boxOf(at('refacho', 'idle', 0)).max.y).toBeLessThan(boxOf(at('refacho', 'run', 0)).max.y * 0.65);
+  });
+});
+
+describe('neighbours of Vigo', () => {
+  const stringsOf = (clip: string, share: number): Box3 => {
+    const body = at('luces', clip, share);
+    return boxOf({ ...body, triangles: part(body, (bone) => bone === 'root').triangles.filter((corners) => corners.every((index) => body.points[index].z > 0.35 && body.points[index].z < 2.1)) });
+  };
+  const faceOf = (clip: string, name: string, share: number): number => {
+    const { clips } = roleOf('luces');
+    return poseAt(clips[clip], share * clips[clip].seconds).faces[name] ?? 0;
+  };
+
+  it('leaves the lights on the ground while they rest, hangs the first string where a jump clears it and the second where it does not', () => {
+    for (const clip of ['idle', 'warning']) expect(stringsOf(clip, 0.9).max.y, clip).toBeLessThan(0.2);
+    expect(stringsOf('low', 0.5).min.y).toBeGreaterThan(0.2);
+    expect(stringsOf('low', 0.5).max.y).toBeLessThan(0.5);
+    expect(stringsOf('double', 0.5).max.y).toBeGreaterThan(0.9);
+  });
+
+  it('lights the bulbs little by little while they warn and never lets them flicker', () => {
+    const shares = INSTANTS.map((share) => faceOf('warning', 'dots', share));
+    expect(shares[0]).toBe(0);
+    shares.forEach((share, index) => expect(share).toBeGreaterThanOrEqual(shares[Math.max(0, index - 1)]));
+    for (const clip of ['low', 'double']) for (const share of INSTANTS) expect([faceOf(clip, 'dots', share), faceOf(clip, 'low', share)], clip).toEqual([1, 1]);
+  });
+
+  it('rolls a bauble that fills most of the corridor, fits between the walls and grows while it warns', () => {
+    for (const share of INSTANTS) {
+      const { min, max } = boxOf(at('boladenadal', 'run', share));
+      expect(max.x - min.x, `${share}`).toBeGreaterThan(CORRIDOR * 0.75);
+      expect(max.x - min.x, `${share}`).toBeLessThan(CORRIDOR);
+    }
+    const heights = [['idle', 0], ['warning', 0.5], ['run', 0]].map(([clip, share]) => boxOf(at('boladenadal', clip as string, share as number)).max.y);
+    expect(heights).toEqual([...heights].sort((one, other) => one - other));
+    expect(heights[0]).toBeLessThan(heights[2] * 0.55);
+  });
+
+  it('rings the bells before the bauble comes and not while they rest', () => {
+    const ring = (clip: string, share: number): number => poseAt(roleOf('bola').clips[clip], share * roleOf('bola').clips[clip].seconds).faces.ring;
+    for (const share of INSTANTS) expect(ring('idle', share)).toBe(0);
+    expect(ring('warning', 0.5)).toBe(1);
+    expect(ring('jingle', 0.5)).toBe(1);
+  });
+
+  it('leaves a small hedge in the shape of a sheep when the hedgeosaur is beaten', () => {
+    const [standing, beaten] = [boxOf(at('sebesaurio', 'idle', 0)), boxOf(at('sebesaurio', 'eat', 1))];
+    expect(beaten.max.y).toBeLessThan(standing.max.y * 0.6);
+    expect(beaten.max.y).toBeGreaterThan(0.5);
+    expect(roleOf('sebesaurio').clips.eat.loops).toBe(false);
   });
 });
 

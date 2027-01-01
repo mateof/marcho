@@ -1,6 +1,6 @@
 import type { Material } from 'three';
-import { dogClips, xabarilClips } from './animation/beastClips';
-import { berberechoClips, centolaClips, charcosClips, farolClips, lectorClips, mareaClips, navallaClips, necoraClips, ondaClips, pementosClips, percebesClips, refachoClips, ventoClips } from './animation/creatureClips';
+import { dogClips, sebesaurioClips, xabarilClips } from './animation/beastClips';
+import { berberechoClips, bolaClips, boladenadalClips, centolaClips, charcosClips, farolClips, lectorClips, lucesClips, mareaClips, navallaClips, necoraClips, ondaClips, pementosClips, percebesClips, refachoClips, ventoClips } from './animation/creatureClips';
 import { evaristoClips } from './animation/evaristoClips';
 import { folkTrinketsAt } from './animation/folkTrinkets';
 import { herminiaClips, quicoClips } from './animation/neighbourClips';
@@ -11,14 +11,18 @@ import { type Trinket, trinketsAt } from './animation/trinkets';
 import { balbinaClips, cheloClips, farrucoClips, fucoClips, monchoClips, peliqueiroClips, remediosClips } from './animation/villagerClips';
 import { type DogId, dogBones, sculptDog } from './beasts/dogs';
 import { BEAST_MORPHS } from './beasts/frame';
+import { sculptSebesaurio, SEBESAURIO_BONES } from './beasts/sebesaurio';
 import { sculptXabaril, XABARIL_BONES } from './beasts/xabaril';
 import { BEAST_BUDGET, CLOSE_BEAST_BUDGET, CLOSE_CREATURE_BUDGET, CLOSE_FLOCK_BUDGET, CLOSE_TRIANGLE_BUDGET, CREATURE_BUDGET, FLOCK_BUDGET, TRIANGLE_BUDGET } from './budget';
 import { CharacterModel, sculptPerson } from './CharacterModel';
 import { BERBERECHO_BONES, BERBERECHO_MORPHS, sculptBerberecho } from './creatures/berberecho';
+import { BOLA_BONES, BOLA_MORPHS, sculptBola } from './creatures/bola';
+import { BOLADENADAL_BONES, BOLADENADAL_MORPHS, sculptBolaDeNadal } from './creatures/boladenadal';
 import { CENTOLA_BONES, CENTOLA_MORPHS, sculptCentola } from './creatures/centola';
 import { CHARCOS_BONES, CHARCOS_MORPHS, sculptCharcos } from './creatures/charcos';
 import { FAROL_BONES, FAROL_MORPHS, sculptFarol } from './creatures/farol';
 import { LECTOR_BONES, LECTOR_MORPHS, sculptLector } from './creatures/lector';
+import { LUCES_BONES, LUCES_MORPHS, sculptLuces } from './creatures/luces';
 import { MAREA_BONES, MAREA_MORPHS, sculptMarea } from './creatures/marea';
 import { NAVALLA_BONES, NAVALLA_MORPHS, sculptNavalla } from './creatures/navalla';
 import { NECORA_BONES, NECORA_MORPHS, sculptNecora } from './creatures/necora';
@@ -114,6 +118,7 @@ export const CAST = {
   evaristo: neighbour('Don Evaristo o indiano', sculptEvaristo, evaristoClips, { bones: EVARISTO_BONES, morphs: EVARISTO_MORPHS }),
   peliqueiro: neighbour('O peliqueiro', sculptPeliqueiro, peliqueiroClips),
   xabaril: neighbour('O xabaril turista', sculptXabaril, xabarilClips, { family: 'beast', bones: XABARIL_BONES, morphs: BEAST_MORPHS }),
+  sebesaurio: neighbour('O Sebesaurio', sculptSebesaurio, sebesaurioClips, { family: 'beast', bones: SEBESAURIO_BONES, morphs: BEAST_MORPHS }),
   cans: dog('trasno', 'Trasno, can de palleiro'),
   faisca: dog('faisca', 'Faísca, a cadeliña'),
   roque: dog('roque', 'Roque, o canzarrón'),
@@ -124,12 +129,15 @@ export const CAST = {
   onda: creature('creature', 'A onda', sculptOnda, ondaClips, ONDA_BONES, ONDA_MORPHS),
   refacho: creature('creature', 'O refacho', sculptRefacho, refachoClips, REFACHO_BONES, REFACHO_MORPHS),
   farol: creature('creature', 'O farol lareteiro', sculptFarol, farolClips, FAROL_BONES, FAROL_MORPHS),
+  boladenadal: creature('creature', 'A bóla de Nadal', sculptBolaDeNadal, boladenadalClips, BOLADENADAL_BONES, BOLADENADAL_MORPHS),
+  luces: creature('creature', 'As luces', sculptLuces, lucesClips, LUCES_BONES, LUCES_MORPHS),
   necoras: creature('flock', 'A nécora', sculptNecora, necoraClips, NECORA_BONES, NECORA_MORPHS),
   percebes: creature('flock', 'Os percebes', sculptPercebes, percebesClips, PERCEBES_BONES, PERCEBES_MORPHS),
   berberechos: creature('flock', 'O berberecho', sculptBerberecho, berberechoClips, BERBERECHO_BONES, BERBERECHO_MORPHS),
   marea: creature('flock', 'A marea', sculptMarea, mareaClips, MAREA_BONES, MAREA_MORPHS),
   charcos: creature('flock', 'A pintura fresca', sculptCharcos, charcosClips, CHARCOS_BONES, CHARCOS_MORPHS),
   vento: creature('flock', 'O vento do Orzán', sculptVento, ventoClips, VENTO_BONES, VENTO_MORPHS),
+  bola: creature('flock', 'Os axóuxeres', sculptBola, bolaClips, BOLA_BONES, BOLA_MORPHS),
   navallas: creature('flock', 'As navallas', sculptNavalla, navallaClips, NAVALLA_BONES, NAVALLA_MORPHS),
 } satisfies Record<string, Role>;
 

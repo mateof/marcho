@@ -24,7 +24,7 @@ import { GroundEffects } from './effects/GroundEffects';
 import { InkLayer } from './effects/InkLayer';
 import { markPixels, OwnMark } from './effects/OwnMark';
 import { PaintTracks } from './effects/PaintTracks';
-import { CONFETTI, CREAM, DUST, KNOCK, Particles, SPLASH, WOOL } from './effects/Particles';
+import { CONFETTI, CREAM, DUST, KNOCK, LEAVES, Particles, SPLASH, WOOL } from './effects/Particles';
 import { Pickups } from './effects/Pickups';
 import { Vignette } from './effects/Vignette';
 import { Cloakroom } from './hazards/Cloakroom';
@@ -69,6 +69,7 @@ const MOST_OF_THE_MAP = 0.4;
 const DETAIL_REACH = 32;
 const GUIDE_TICKS = 180;
 const STEP_SECONDS = 0.26;
+const SHED: Partial<Record<string, typeof KNOCK>> = { xabaril: WOOL, sebesaurio: LEAVES };
 const SHAKE_SECONDS = 0.28;
 const STILL_FAR = 0.72;
 const GROWN_BY = 0.86;
@@ -296,7 +297,7 @@ export class WorldView {
       this.gulls.scare(event.exit, this.seconds);
     } else if (event.type === 'chaserDefeated') {
       const at = { x: chaser.x, z: chaser.z };
-      this.pickups.throwFrom(event.player, places[event.player], at, () => this.particles.burst({ ...(shownAs(this.level.map, this.level.chaser) === 'xabaril' ? WOOL : KNOCK), ...this.above(at, 0.9) }));
+      this.pickups.throwFrom(event.player, places[event.player], at, () => this.particles.burst({ ...(SHED[shownAs(this.level.map, this.level.chaser)] ?? KNOCK), ...this.above(at, 0.9) }));
     }
   }
 

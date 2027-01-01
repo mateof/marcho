@@ -196,3 +196,88 @@ const boarUnravel: Clip = {
 };
 
 export const xabarilClips = { idle: { seconds: 3, loops: true, at: beastRest }, warning: boarWarning, run: gallop(0.4, 0.8, 0.12), bite, giveUp: boarGiveUp, unravel: boarUnravel } satisfies Record<string, Clip>;
+
+export const SEBESAURIO_SHEDS = 1.1;
+
+const hedgeRest = (seconds: number): Pose => {
+  const breath = Math.sin((seconds / 3) * TAU * 2);
+  const glance = held(0.4, 1.4, seconds, 0.25) - held(1.7, 2.8, seconds, 0.25);
+  return {
+    ...stillPose(),
+    bones: { body: turned(0, 0, breath * 0.012), head: turned(breath * 0.02, glance * 0.35), jaw: turned(0.04), ears: turned(breath * 0.05), ...wag(seconds * TAU, 0.14), ...legs(breath * 0.06, -breath * 0.06, 0, 0) },
+    faces: { blink: blinks(seconds, [0.9, 2.3]) },
+    stretch: 1 + breath * 0.008,
+  };
+};
+
+const hedgeWarning: Clip = {
+  seconds: BEAST_WARNS,
+  loops: true,
+  at(now) {
+    const phase = (now / BEAST_WARNS) * TAU;
+    const rattle = Math.sin(phase * 6);
+    const roar = 0.5 - Math.cos(phase) * 0.5;
+    return over(hedgeRest(0), {
+      bones: { body: turned(-roar * 0.08, 0, rattle * 0.045), head: turned(-roar * 0.3, 0, -rattle * 0.03), jaw: turned(0.1 + roar * 0.55), ears: turned(-roar * 0.4), ...wag(phase * 2, 0.3, roar * 0.2), ...legs(-roar * 0.7, -roar * 0.7, 0, 0) },
+      faces: { blink: 0 },
+      stretch: 1 + roar * 0.05,
+    });
+  },
+};
+
+const hedgeRun: Clip = {
+  seconds: 0.56,
+  loops: true,
+  at(now) {
+    const phase = (now / 0.56) * TAU;
+    const swing = Math.sin(phase);
+    const air = Math.abs(Math.cos(phase));
+    return over(hedgeRest(0), {
+      bones: { body: turned(0.12, 0, swing * 0.07), head: turned(-0.06 + air * 0.08, 0, -swing * 0.05), jaw: turned(0.24 + air * 0.14), ears: turned(-0.45 - air * 0.15), ...wag(phase, 0.34, 0.12), ...legs(-0.3 + swing * 0.3, -0.3 - swing * 0.3, -swing * 0.75, swing * 0.75) },
+      faces: { blink: 0 },
+      shift: [0, 0.03 + air * 0.07, 0],
+    });
+  },
+};
+
+const hedgeBite: Clip = {
+  seconds: 0.6,
+  loops: true,
+  at(now) {
+    const phase = (now / 0.6) * TAU;
+    const snap = 0.5 - Math.cos(phase * 2) * 0.5;
+    return over(hedgeRest(0), {
+      bones: { body: turned(0.14, Math.sin(phase) * 0.06), head: turned(0.16 - snap * 0.1, Math.sin(phase) * 0.2), jaw: turned(snap * 0.5), ears: turned(-0.3), ...wag(phase, 0.4), ...legs(-0.5, -0.5, 0, 0) },
+      faces: { blink: 0.2 },
+    });
+  },
+};
+
+const hedgeGiveUp: Clip = {
+  seconds: 2,
+  loops: true,
+  at(now) {
+    const phase = (now / 2) * TAU;
+    const pant = Math.sin(phase * 3);
+    return over(hedgeRest(0), {
+      bones: { body: turned(0.07 + pant * 0.015), head: turned(0.2 + pant * 0.04, Math.sin(phase) * 0.18, 0.08), jaw: turned(0.26 + pant * 0.08), ears: turned(0.35), ...wag(phase, 0.1, -0.2), ...legs(0.5, 0.5, 0, 0) },
+      faces: { blink: 0.5 + blinks(now, [0.7, 1.6]) * 0.5 },
+      stretch: 1 + pant * 0.015,
+    });
+  },
+};
+
+const hedgeShed: Clip = {
+  seconds: SEBESAURIO_SHEDS,
+  loops: false,
+  at(now) {
+    const shed = smooth(0.3, 0.95, now);
+    const shiver = Math.sin(now * TAU * 5) * smooth(0, 0.15, now) * (1 - shed);
+    return over(hedgeRest(0), {
+      bones: { body: turned(0, 0, shiver * 0.08), head: turned(-0.2 * (1 - shed), shiver * 0.2), jaw: turned(0.4 * (1 - shed)), ...legs(shiver * 0.4, -shiver * 0.4, 0, 0) },
+      faces: { gone: shed, blink: 0 },
+    });
+  },
+};
+
+export const sebesaurioClips = { idle: { seconds: 3, loops: true, at: hedgeRest }, warning: hedgeWarning, run: hedgeRun, bite: hedgeBite, giveUp: hedgeGiveUp, eat: hedgeShed } satisfies Record<string, Clip>;
