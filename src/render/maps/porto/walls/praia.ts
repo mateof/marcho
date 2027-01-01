@@ -1,5 +1,6 @@
 import { type BufferGeometry } from 'three';
 import { ShapeBuilder } from '../../../core/ShapeBuilder';
+import { rock } from '../../../kit/rocks';
 import { scatter, WALL } from '../../../maze/wallLayout';
 
 export const ROCKS = [0x0e5c6b, 0x12687a, 0x0b4d5c, 0x176f78];
@@ -10,14 +11,6 @@ const LUMPS: readonly (readonly (readonly [x: number, width: number, share: numb
   [[-0.72, 1.3, 0.92], [0.5, 1.5, 1.06]],
   [[-0.95, 0.86, 0.86], [-0.2, 1.1, 1.06], [0.76, 1.2, 0.94]],
 ];
-
-function rock(shape: ShapeBuilder, seed: number, x: number, width: number, height: number, z = 0): void {
-  shape.dome(1, ROCKS[Math.floor(scatter(seed, 1, 5) * ROCKS.length)], {
-    at: [x, height * 0.34, z],
-    turn: [0, scatter(seed, 2, 5) * 3, (scatter(seed, 3, 5) - 0.5) * 0.16],
-    scale: [width / 2, height * 0.68, WALL.thickness * 0.62],
-  }, 6, 3);
-}
 
 function starfish(shape: ShapeBuilder, x: number, y: number, z: number): void {
   for (let arm = 0; arm < 5; arm++) {
@@ -30,7 +23,10 @@ export function praiaRun(variant: number): BufferGeometry {
   const shape = new ShapeBuilder();
   const { height, length, thickness } = WALL;
   shape.box([length + 0.1, height * 0.6, thickness * 0.94], ROCKS[2], { at: [0, height * 0.3, 0] }, 0.14);
-  LUMPS[variant].forEach(([x, width, share], index) => rock(shape, variant * 9 + index, x, width, height * share));
+  LUMPS[variant].forEach(([x, width, share], index) => {
+    const chance = (salt: number): number => scatter(variant * 9 + index, salt, 5);
+    rock(shape, ROCKS[Math.floor(chance(1) * ROCKS.length)], { x, width, height: height * share, depth: thickness * 0.62, spin: chance(2) * 3, tilt: (chance(3) - 0.5) * 0.16 });
+  });
   if (variant === 0) starfish(shape, 0.86, height * 1.05, 0.06);
   if (variant === 1) {
     for (let index = 0; index < 4; index++) {
