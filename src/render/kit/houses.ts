@@ -41,7 +41,7 @@ export function houseModel(size: Size, draw: (size: Size) => PaintedShape, { bac
   return { size, back, lid, shrinks, build: () => draw(size).build(0.85, 1.2) };
 }
 
-export function rowHouse({ width, depth, height }: Size, front: Front): PaintedShape {
+export function rowHouse({ width, depth, height }: Size, front: Front, base?: number): PaintedShape {
   const shape = new PaintedShape();
   const { coat, roof } = shape;
   const [half, eaves] = [depth / 2, height * ROW_EAVES];
@@ -50,23 +50,23 @@ export function rowHouse({ width, depth, height }: Size, front: Front): PaintedS
   roof.add(strip([[reach, eaves - 0.05], [reach, eaves + 0.03], [0, height]], -width / 2, width / 2), SHADE);
   roof.add(strip([[0, height], [-reach, eaves + 0.03]], -width / 2, width / 2), BACK_SLOPE);
   parapets(shape, [[reach - 0.02, eaves], [reach - 0.02, eaves + 0.09], [0, height + 0.07], [-reach, eaves + 0.09]], width, depth);
-  plinth(shape, width, depth);
+  plinth(shape, width, depth, base);
   front(shape, half);
   return shape;
 }
 
-export function cornerHouse({ width, depth, height }: Size, front: Front): PaintedShape {
+export function cornerHouse({ width, depth, height }: Size, front: Front, base?: number): PaintedShape {
   const shape = new PaintedShape();
   const eaves = height * CORNER_EAVES;
   crate(shape.coat, [width, eaves, depth], SHADE, [0, eaves / 2, 0], COAT.glow);
-  plinth(shape, width, depth);
+  plinth(shape, width, depth, base);
   crate(shape.roof, [width + 0.16, 0.07, depth + 0.16], SHADE, [0, eaves, 0]);
   shape.roof.cone((width + 0.1) * Math.SQRT1_2, height - eaves, 4, SHADE, { at: [0, (height + eaves) / 2 + 0.03, 0], turn: [0, Math.PI / 4, 0] });
   front(shape, depth / 2);
   return shape;
 }
 
-export function sideHouse({ width, depth, height }: Size, front: Front): PaintedShape {
+export function sideHouse({ width, depth, height }: Size, front: Front, base?: number): PaintedShape {
   const shape = new PaintedShape();
   const { coat, parapet, roof } = shape;
   const [half, long, eaves] = [width / 2, depth / 2, height * SIDE_EAVES];
@@ -76,7 +76,7 @@ export function sideHouse({ width, depth, height }: Size, front: Front): Painted
   roof.add(strip([[0, height], [-reach, eaves + 0.03], [-reach, eaves - 0.05]], -long, long), BACK_SLOPE, ALONG);
   parapet.add(strip([[reach, eaves + 0.07], [0, height + 0.05], [-reach, eaves + 0.07]], long - 0.09, long), SHADE, { ...COAT, ...ALONG });
   crate(roof, [0.12, 0.05, depth], MATERIALS.ridge, [0, height + 0.02, 0]);
-  plinth(shape, width, depth);
+  plinth(shape, width, depth, base);
   front(shape, half);
   return shape;
 }
@@ -96,7 +96,7 @@ export function yardHouse({ width, depth }: Size, furnish: (shape: PaintedShape,
   return shape;
 }
 
-export function blockHouse({ width, depth, height }: Size, { front: eaves, crest }: Slope, front: Front): PaintedShape {
+export function blockHouse({ width, depth, height }: Size, { front: eaves, crest }: Slope, front: Front, base?: number): PaintedShape {
   const shape = new PaintedShape();
   const { fixed, coat, roof } = shape;
   const [half, ridge] = [depth / 2, height - 0.17];
@@ -105,7 +105,7 @@ export function blockHouse({ width, depth, height }: Size, { front: eaves, crest
   roof.add(strip([[crest, ridge + 0.08], [-half - 0.1, BACK]], -width / 2, width / 2), BACK_SLOPE);
   crate(roof, [width - 0.2, 0.1, 0.16], MATERIALS.ridge, [0, ridge + 0.1, crest]);
   parapets(shape, [[half + 0.02, eaves - 0.02], [half + 0.02, eaves + 0.06], [crest, height], [-half, BACK + 0.08]], width, depth);
-  plinth(shape, width, depth);
+  plinth(shape, width, depth, base);
   for (const at of [-1, 1]) fixed.panel(0.15, eaves - 0.1, MATERIALS.stone, { at: [at * (width / 2 - 0.09), (eaves - 0.1) / 2, half + 0.01] });
   front(shape, half);
   return shape;

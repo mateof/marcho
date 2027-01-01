@@ -58,6 +58,8 @@ it.each([
   ['redes', 'percebes', 'wave', 'marea'],
   ['redes', 'berberechos', 'sinking', 'charcos'],
   ['redes', 'moncho', 'barLow', 'pintor'],
+  ['coruna', 'percebes', 'wave', 'vento'],
+  ['coruna', 'polbo', 'gaze', 'farol'],
   ['porto', 'percebes', 'wave', 'percebes'],
   ['porto', 'berberechos', 'sinking', 'berberechos'],
   ['porto', 'moncho', 'barLow', 'moncho'],
@@ -67,6 +69,14 @@ it.each([
   const drawn = [...single.mock.calls, ...flock.mock.calls].map(([role]) => role);
   expect(drawn).toContain(model);
   if (model !== kind) expect(drawn).not.toContain(kind);
+  world.dispose();
+});
+
+it.each([['coruna', 'refacho'], ['redes', 'onda'], ['porto', 'onda']] as const)('rolls along the corridor of %s the model of %s', (map, model) => {
+  const [single, flock] = [vi.spyOn(Cloakroom.prototype, 'single'), vi.spyOn(Cloakroom.prototype, 'flock')];
+  const { world } = stageOf(map, 'percebes', 'wave');
+  const drawn: string[] = [...single.mock.calls, ...flock.mock.calls].map(([role]) => role);
+  expect(drawn.filter((role) => role === 'refacho' || role === 'onda')).toEqual([model]);
   world.dispose();
 });
 

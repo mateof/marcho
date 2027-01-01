@@ -27,7 +27,7 @@ const TOWNS = LOOKS.filter((entry): entry is { map: MapId; look: TownMapLook } =
 const WALLED = LOOKS.filter((entry): entry is { map: MapId; look: WalledLook } => entry.look.town === null);
 const RACE_BUDGET = 25000;
 const OVERVIEW_BUDGET = 45000;
-const MOST_PILES = 12;
+const MOST_PILES = { sameHousesEverywhere: 12, housesOfEachZone: 32 };
 const BULGE = 0.1;
 const ALONG_THE_SIDE = [-1.1, -0.6, 0, 0.6, 1.1];
 
@@ -131,10 +131,11 @@ describe.each(TOWNS)('the town of $map', ({ map, look }) => {
       ['the lookout', 90, RACE_BUDGET],
       ['the overview before the start, where it is seen whole', 400, OVERVIEW_BUDGET],
     ] as const)('stays inside its budget in %s', (_, height, budget) => {
+      const most = new Set(styles).size === 1 ? MOST_PILES.sameHousesEverywhere : MOST_PILES.housesOfEachZone;
       for (const { level } of towns) {
         const { triangles, piles, view } = pictureOf(level, look.town, height);
         expect(triangles).toBeLessThanOrEqual(budget);
-        expect(piles + 2).toBeLessThanOrEqual(MOST_PILES);
+        expect(piles + 2).toBeLessThanOrEqual(most);
         view.dispose();
       }
     });

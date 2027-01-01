@@ -27,6 +27,8 @@ interface Gallery extends Ledge {
   height: number;
   panes: number;
   pane: { width: number; height: number };
+  rows?: number;
+  glow?: number;
 }
 
 export function opening(shape: ShapeBuilder, { x, y, width, height, z }: Hole, color: number = MATERIALS.glass, frame: number = MATERIALS.lime): void {
@@ -52,9 +54,12 @@ export function balcony(shape: ShapeBuilder, { x, y, width, z, out }: Ledge, col
   for (let bar = 0; bar <= bars; bar++) shape.panel(0.07, 0.24, color, { at: [x + (bar / bars - 0.5) * (width - 0.07), y + 0.15, z + out] });
 }
 
-export function gallery({ fixed, roof }: PaintedShape, { x, y, width, height, z, out, panes, pane }: Gallery, frame: number = MATERIALS.lime, glass: number = MATERIALS.glass): void {
+export function gallery({ fixed, roof }: PaintedShape, { x, y, width, height, z, out, panes, pane, rows = 1, glow = 0.16 }: Gallery, frame: number = MATERIALS.lime, glass: number = MATERIALS.glass): void {
   crate(fixed, [width, height, out], frame, [x, y, z + out / 2]);
-  for (let index = 0; index < panes; index++) fixed.panel(pane.width, pane.height, glass, { at: [x + ((index + 0.5) / panes - 0.5) * (width - 0.072), y + 0.1, z + out + 0.012], glow: 0.16 });
+  for (let row = 0; row < rows; row++) {
+    const rise = y + ((row + 0.5) / rows - 0.5) * height + 0.1 / rows;
+    for (let index = 0; index < panes; index++) fixed.panel(pane.width, pane.height, glass, { at: [x + ((index + 0.5) / panes - 0.5) * (width - 0.072), rise, z + out + 0.012], glow });
+  }
   crate(roof, [width + 0.144, 0.07, out + 0.14], SHADE, [x, y + height / 2 + 0.03, z + out / 2]);
 }
 
@@ -63,8 +68,8 @@ export function flowers(shape: ShapeBuilder, [x, y, z]: Corner, color: number): 
   crate(shape, [0.28, 0.08, 0.1], color, [x, y + 0.08, z + 0.02]);
 }
 
-export function plinth({ roof }: PaintedShape, width: number, depth: number): void {
-  crate(roof, [width + 0.03, PLINTH_HEIGHT, depth + 0.08], MATERIALS.plinth, [0, PLINTH_HEIGHT / 2, 0]);
+export function plinth({ roof }: PaintedShape, width: number, depth: number, color: number = MATERIALS.plinth): void {
+  crate(roof, [width + 0.03, PLINTH_HEIGHT, depth + 0.08], color, [0, PLINTH_HEIGHT / 2, 0]);
 }
 
 export function parapets({ coat, parapet }: PaintedShape, outline: readonly Point[], width: number, depth: number, thickness = 0.13): void {
