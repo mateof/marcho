@@ -1,7 +1,7 @@
 import { PaintedShape } from '../../core/PaintedShape';
 import { arcade } from '../../kit/arcade';
-import { balcony, type Hole, opening, plinth, shutters, sideOpening } from '../../kit/facade';
-import { BLOCK, blockHouse, cornerHouse, houseModel, plainBlock, plainRow, plainSide, rowHouse, sideHouse, SIZES } from '../../kit/houses';
+import { balcony, type Hole, opening, plinth, shutters } from '../../kit/facade';
+import { BLOCK, blockHouse, gableEndOf, houseModel, litCorner, plainBlock, plainRow, plainSide, rowHouse, SIZES, solid, spread } from '../../kit/houses';
 import { fairyLights } from '../../kit/landmarks/street';
 import { MATERIALS } from '../../kit/materials';
 import { distantHedge, hedge } from '../../kit/walls';
@@ -19,8 +19,6 @@ const BLOCK_ARCADE = { height: 1.06, out: 0.24, pillar: 0.17 };
 
 const lightsAlong = ({ fixed }: PaintedShape, width: number, y: number, z: number, count: number, size = 0.13): void =>
   fairyLights(fixed, [-width / 2, y, z], [width / 2, y, z], { count, size, colours: BULBS, sag: 0.05 });
-
-const spread = (count: number, width: number): readonly number[] => Array.from({ length: count }, (_, index) => ((index + 0.5) / count - 0.5) * width);
 
 const harbourRow = (bays: number) => (size: Size): PaintedShape =>
   rowHouse(size, (shape, z) => {
@@ -116,16 +114,9 @@ const cityBlockAfar = (size: Size): PaintedShape =>
     for (const y of [1.66, 2.42]) fixed.panel(size.width * 0.8, 0.5, MATERIALS.glass, { at: [0, y, z + 0.02], glow: 0.1 });
   });
 
-const gableEnd = houseModel(SIZES.side, (size) =>
-  sideHouse(size, ({ fixed }, half) => {
-    for (const x of [-half, half]) {
-      sideOpening(fixed, { x, y: 0.43, width: 0.36, height: 0.62, z: -0.36 }, MATERIALS.door);
-      sideOpening(fixed, { x, y: 0.6, width: 0.5, height: 0.5, z: 0.32 });
-    }
-  }, TONES.trim),
-);
+const gableEnd = gableEndOf(TONES.trim);
 const farGableEnd = houseModel(SIZES.side, plainSide);
-const corner = houseModel(SIZES.corner, (size) => cornerHouse(size, ({ fixed }, z) => opening(fixed, { x: 0, y: size.height * 0.5, width: 0.36, height: 0.5, z }, MATERIALS.lamp, TONES.trim), TONES.trim));
+const corner = litCorner(TONES.trim);
 
 const harbour: HouseStyle = {
   corner,
@@ -155,22 +146,6 @@ const avenue: HouseStyle = {
   plainSide: farGableEnd,
   plainBlock: houseModel(SIZES.deep, cityBlockAfar, BLOCK),
 };
-
-interface SolidPieces {
-  run(size: Size, along: 'x' | 'z'): PaintedShape;
-  farRun(size: Size): PaintedShape;
-  blocks: readonly ((size: Size) => PaintedShape)[];
-  farBlock(size: Size): PaintedShape;
-}
-
-function solid({ run, farRun, blocks, farBlock }: SolidPieces): HouseStyle {
-  const row = houseModel(SIZES.wide, (size) => run(size, 'x'));
-  const column = houseModel(SIZES.side, (size) => run(size, 'z'));
-  const plain = houseModel(SIZES.narrow, farRun);
-  const [first, ...others] = blocks.map((block) => houseModel(SIZES.manor, block, BLOCK));
-  const block = { ...first, others };
-  return { corner: row, narrow: row, wide: row, side: column, yard: column, deep: block, manor: block, plain, plainSide: plain, plainBlock: houseModel(SIZES.deep, farBlock, BLOCK) };
-}
 
 const containerRun = (size: Size, along: 'x' | 'z'): PaintedShape => {
   const shape = new PaintedShape();
