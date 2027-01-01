@@ -48,6 +48,7 @@ import { type GroundAt, groundOf } from './maze/ground';
 import { Gulls } from './maze/Gulls';
 import { ReliefView } from './maze/ReliefView';
 import { RideStage } from './maze/RideStage';
+import { Land } from './maze/Land';
 import { Sea } from './maze/Sea';
 import { Signpost } from './maze/Signpost';
 import { layTown } from './maze/town';
@@ -128,7 +129,8 @@ export class WorldView {
   private walls!: WallView | TownView;
   private signpost!: Signpost;
   private floor!: Floor;
-  private sea!: Sea;
+  private sea!: Sea | null;
+  private inland!: Land | null;
   private gulls!: Gulls;
   private lambonas!: Lambonas;
   private relief!: ReliefView | null;
@@ -193,7 +195,7 @@ export class WorldView {
 
   private *build({ level, entrants, atlas, speech }: WorldOptions): Generator<number, void> {
     const { groundAt } = this;
-    const { plaza, sea, town, zones } = this.look;
+    const { plaza, town, zones } = this.look;
     const half = (level.size * MAZE.cell) / 2;
     const toy = this.owned.keep(createToyMaterial());
     const cast = this.owned.keep(createCharacterMaterial(atlas));
@@ -207,7 +209,8 @@ export class WorldView {
     this.signpost = new Signpost(level, walls, this.walls.footings, toy);
     yield 0.3;
     this.floor = new Floor(level, zones);
-    this.sea = new Sea(half, sea);
+    this.sea = this.look.sea ? new Sea(half, this.look.sea) : null;
+    this.inland = this.look.land ? new Land(half, level.seed, this.look.land, toy) : null;
     this.gulls = new Gulls(level, toy);
     this.lambonas = new Lambonas(level, entrants.length, toy, this.vision);
     this.exits = new Exits(level);
@@ -258,8 +261,9 @@ export class WorldView {
     if (this.rain) this.scene.add(this.rain.mesh);
     this.veil = this.createVeil();
     if (this.relief) this.scene.add(this.relief.group);
+    for (const around of [this.sea, this.inland]) if (around) this.scene.add(around.mesh);
     this.scene.add(
-      ...coast, ...landmarks, this.sea.mesh, this.gulls.mesh, this.lambonas.group, this.floor.mesh, this.walls.group, this.signpost.group, this.exits.group, this.decals.mesh, this.guide.mesh, this.hazards.group, this.threads.mesh,
+      ...coast, ...landmarks, this.gulls.mesh, this.lambonas.group, this.floor.mesh, this.walls.group, this.signpost.group, this.exits.group, this.decals.mesh, this.guide.mesh, this.hazards.group, this.threads.mesh,
       this.players.group, this.chaser.group, this.helpers.group, this.pickups.group, this.particles.mesh, this.chatter.group, this.groundEffects.group, this.tricks.group, this.rides.group, this.vignette.mesh, this.ink.mesh, this.edges.mesh, this.veil,
     );
   }
@@ -378,7 +382,7 @@ export class WorldView {
     this.guide.update(journey.overview, 0);
     const sinceStart = tick - this.firstTick(state);
     this.guide.mesh.visible = sinceStart < GUIDE_TICKS && isOverview;
-    this.sea.update(this.seconds);
+    this.sea?.update(this.seconds);
     this.gulls.mesh.visible = !isOverview;
     this.gulls.update(this.isReduced ? 0 : this.seconds);
     this.edges.update(me, this.rig, isOverview || this.showcaseRadius !== null ? [] : this.marks(snapshot));
@@ -524,9 +528,11 @@ export class WorldView {
 
   dispose(): void {
     for (const part of [
-      this.walls, this.signpost, this.floor, this.sea, this.gulls, this.lambonas, this.exits, this.decals, this.guide, this.hazards, this.players, this.threads, this.chaser, this.helpers, this.pickups, this.particles, this.chatter, this.groundEffects, this.tricks, this.rides, this.vignette, this.ink, this.edges, this.owned,
+      this.walls, this.signpost, this.floor, this.gulls, this.lambonas, this.exits, this.decals, this.guide, this.hazards, this.players, this.threads, this.chaser, this.helpers, this.pickups, this.particles, this.chatter, this.groundEffects, this.tricks, this.rides, this.vignette, this.ink, this.edges, this.owned,
     ]) part?.dispose();
     this.relief?.dispose();
+    this.sea?.dispose();
+    this.inland?.dispose();
     this.ownMark?.dispose();
     this.paintTracks?.dispose();
     this.rain?.dispose();

@@ -50,7 +50,7 @@ export function buildLandmarks({ size, seed, exits }: Level, { zones, farewell, 
     }
     [-0.62, -0.2, 0.28, 0.7].forEach((share, index) => {
       const [x, z] = at(share * half, 17 + ((index * 7) % 4) * 3.4);
-      buildBoat(shapeAt(share * half), x, z, index, side);
+      buildBoat?.(shapeAt(share * half), x, z, index, side);
     });
     return [...stretches.values()].map((shape) => shape.build());
   });

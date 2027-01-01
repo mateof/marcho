@@ -61,7 +61,7 @@ npm run balance
 | `src/render` | The world in 3D. It reads the race and never writes to it |
 | `src/render/maze` | Walls or houses, floors, coast, landmarks and exits, by zone, for any map |
 | `src/render/kit` | The pieces that the maps share: materials, houses, floors, shores and landmarks |
-| `src/render/maps` | The look of each map: its four zones, light, sea, square, farewell, postcard and miniature, its houses if it is a town and who takes the place of whom |
+| `src/render/maps` | The look of each map: its four zones, light, sea or land around it, square, farewell, postcard and miniature, its houses if it is a town and who takes the place of whom |
 | `src/render/hazards` | Models of the hazards by `kind`, in `../roles.ts`; if a kind has no model, the one of its mechanic, and if the map has a `guise` for it, that one |
 | `src/game` | `createGameView(canvas)`: the contract with the screens, the steps of the race and the menu scenes |
 | `src/shell` | The way through the screens, the match to prepare and what is said about it |
@@ -87,6 +87,7 @@ What several maps or characters share is written once, so one change reaches all
 | The body of a house, or its windows, balconies and galleries | `src/render/kit/houses.ts` and `facade.ts`. What each map puts on its fronts is in its own `houses.ts` |
 | A dry stone wall, a grassy bank, a granite parapet, a railing or a hedge | `src/render/kit/walls.ts` |
 | An arcade with its dark back and its step, with as many bays as it is asked for | `src/render/kit/arcade.ts` |
+| A rock, on the beach, on the cape or in a wall | `src/render/kit/rocks.ts` |
 | The puddles, grass, waves and slabs of a floor | `src/render/kit/floors.ts`. Their colours are in the `floors.ts` of each map |
 | The outline of a shore | `src/render/kit/shores.ts` |
 | A landmark that appears in more than one place, such as the granary, the boats, the crane, the fairy lights or the palm tree | `src/render/kit/landmarks/`. The rest are in the `landmarks/` of their map |
@@ -96,21 +97,43 @@ What several maps or characters share is written once, so one change reaches all
 
 Save the look with `npm run art save before.json` first. `npm run art compare before.json` then names every piece that the change has reached.
 
-A piece goes into `kit` when other maps can use it; what only makes sense in one place stays in the folder of its map. Porto Marchar and Redes still have their own glass, stone, doors and tiles, side by side in `materials.ts`. A Coruña uses the ones of Redes, and adds granite, ironwork and gorse. The colours that only A Coruña repeats are in its `tones.ts`, and those of Vigo and Santiago in their own.
+A piece goes into `kit` when other maps can use it; what only makes sense in one place stays in the folder of its map. Porto Marchar and Redes still have their own glass, stone, doors and tiles, side by side in `materials.ts`. The other maps use the ones of Redes, and A Coruña adds granite, ironwork and gorse. The colours that a single map repeats are in its `tones.ts`.
 
 ### Maps that are on their way
 
-`UPCOMING_MAPS`, in `src/sim/maps/index.ts`, lists the maps that already have rules and a look but cannot be chosen in the game. It is empty now: Porto Marchar, A Coruña, Vigo, Redes and Santiago can be played. The tools open any map, listed or not: `/tools/world/?map=redes&play`, `/tools/mazes/?map=redes`, `/tools/postcard/?map=redes&seed=9&out=3` and `npm run balance 300 redes`. Taking a map out of the list publishes it.
+`UPCOMING_MAPS`, in `src/sim/maps/index.ts`, lists the maps that already have rules and a look but cannot be chosen in the game. It is empty now: the seven maps can be played. The tools open any map, listed or not: `/tools/world/?map=redes&play`, `/tools/mazes/?map=redes`, `/tools/postcard/?map=redes&seed=9&out=3` and `npm run balance 300 redes`. Taking a map out of the list publishes it.
 
 A map with a `town` in its look has houses instead of walls. `layTown` turns the walls and the solid cells of the maze into buildings, always from the seed, and `TownView` draws the nearest ones in detail for as long as the triangles last. `groundOf(level)`, in `src/render/maze/ground.ts`, is the only place that says how high the ground is: everything that is drawn on it, from the houses to the shadows, asks there. `Place.height` is the height above that ground, so a jump is the same on a slope.
 
-The `styles` of a town are its houses, one `HouseStyle` for each of its four zones. Redes repeats the same one; A Coruña has glass galleries in A Mariña, stone houses in A Cidade Vella, dry walls and grassy banks in A Torre and parapets with terraces in O Paseo; Vigo has arcades in O Berbés, shops and domes in O Ensanche, stacks of containers in O Porto and hedges and gardens in O Monte; Santiago has porches with straight lintels in Os Soportais, golden fronts in A Praza Grande (one of them seen from behind, like a stage set, with a cat asleep on it), stalls with awnings in O Mercado and hedges, oaks and camellias in A Alameda. A model may have `others`, which take turns with it by the seed: that is why no two terraces in a row of O Paseo need look the same. Two styles may share a model, and every model that differs is one more draw call, so share the ones that look alike.
+The `styles` of a town are its houses, one `HouseStyle` for each of its four zones:
+
+| Map | Its houses |
+| --- | --- |
+| A Coruña | Glass galleries in A Mariña, stone houses in A Cidade Vella, dry walls and grassy banks in A Torre, parapets with terraces in O Paseo |
+| Vigo | Arcades in O Berbés, shops and domes in O Ensanche, stacks of containers in O Porto, hedges and gardens in O Monte |
+| Castros | Round huts in A Croa and As Cabanas, dug-out ruins in A Croa, bastions in A Muralla, engraved rocks in O Con. All on a square base that fills the block, so that no round corner looks like a way through |
+| Corme | Patched white houses in Os Carreixos, fish boxes and boat sheds in O Peirao, rocks in O Cabo, dunes with upturned boats in O Areal |
+| Redes | The same ones in the four zones |
+| Santiago | Porches with straight lintels in Os Soportais, golden fronts in A Praza Grande (one seen from behind, like a stage set, with a cat asleep on it), stalls with awnings in O Mercado, hedges, oaks and camellias in A Alameda |
+
+A model may have `others`, which take turns with it by the seed: that is why no two terraces in a row of O Paseo need look the same. Two styles may share a model, and every model that differs is one more draw call, so share the ones that look alike.
 
 `ReliefView` draws what the relief adds: the lip and the wall of each drop, with its nets at the foot, and the water, the banks and the crossing of each stream. It does not exist on a level map. A drop is open on one side only, so `isWalled(level, cell, side)`, in `src/render/maze/wallLayout.ts`, is what says whether to draw a wall, and never `passages` alone.
 
 Which way is up has to be clear at a glance: the floor is lighter the higher it is, stairs have dark risers and light treads, and each flight goes from dark at its foot to light at its top. No slope carries an arrow, because it can be walked both ways: only the drops, which have one way, are marked with triangles. A stream to jump has pale stone banks, and the houses that would hide it stay low during the race. `Silhouette` shows the own player, in their colour, through the walls and the relief that cover them; those are drawn first, with `COVERS_ORDER`. The floor skips the pixels the silhouette has painted (`SILHOUETTE_STENCIL`), so the street above a drop does not hide whoever is at its foot.
 
-The `guises` of a look change how a neighbour looks, is called and sounds in that map, and never how it behaves: in Redes the tide takes the place of the barnacles, wet paint of the cockles, Moncho paints and don Evaristo chases instead of the boar; in A Coruña the wind of O Orzán takes the place of the barnacles and a nosy lamp of the octopus; in Vigo a giant bauble takes the place of the wave, strings of lights of the price scanner and a hedge in the shape of a dinosaur of the boar; in Santiago a gargoyle that spouts water takes the place of the peppers, umbrellas of the razor clams, a guided tour of the parade and a band of student minstrels of the dogs. What the player shouts at the pack also comes from its guise, with `shout`: «Outro día!» to the minstrels and, if it says nothing, «Pasa, can!». A guise of the wave says what rolls along the corridor with `roller`, and one of the gaze says with `grip` whether it holds on with an arm or with a beam of light. Each one has its own text in `src/i18n/neighbours.ts` and its own card in the guide, which says in which maps every neighbour lives.
+The `guises` of a look change how a neighbour looks, is called and sounds in that map, and never how it behaves:
+
+| Map | Who takes the place of whom |
+| --- | --- |
+| A Coruña | The wind of O Orzán, of the barnacles; a nosy lamp, of the octopus |
+| Vigo | A giant bauble, of the barnacles; strings of lights, of the price scanner; a hedge in the shape of a dinosaur, of the boar |
+| Castros | A millstone, of the barnacles; a blacksmith, of the peppers; an archaeologist, of the octopus; a stone warrior, of the boar |
+| Corme | A sheet on its line, of the spider crab; the fishing pots, of the razor clams |
+| Redes | The tide, of the barnacles; wet paint, of the cockles; Moncho with his paint; don Evaristo, of the boar |
+| Santiago | A gargoyle that spouts water, of the peppers; umbrellas, of the razor clams; a guided tour, of the parade; a band of student minstrels, of the dogs |
+
+What the player shouts at the pack also comes from its guise, with `shout`: «Outro día!» to the minstrels and, if it says nothing, «Pasa, can!». A guise of the wave says what rolls along the corridor with `roller`, and one of the gaze says with `grip` whether it holds on with an arm or with a beam of light. Each one has its own text in `src/i18n/neighbours.ts` and its own card in the guide, which says in which maps every neighbour lives.
 
 ### Contract for the drawing
 
@@ -136,7 +159,9 @@ Call `stepMatch` 60 times per second (`TICK_RATE`). The drawing reads `level` an
 
 **Rain.** A look may ask for `rain`, the number of drops. `src/render/effects/Rain.ts` draws them in one piece around the camera, under 15 % opacity so that they never hide a danger. It does not rain from above, when the whole maze is in sight, or for whoever asks for less motion. Only Santiago has it.
 
-**Relief.** The rules of a map may ask for `relief` (`GENTLE_RELIEF`, `HILLY_RELIEF` or `STEEP_RELIEF`) and `streams` (`BROOK`). Redes and A Coruña use `GENTLE_RELIEF` with `BROOK`, and A Coruña raises its hills from one zone with `zone`, that of the tower. Vigo uses `STEEP_RELIEF`, with the top in O Monte, and Santiago `GENTLE_RELIEF` with one step more, in A Alameda; Porto Marchar has neither, so its `heights` are all 0 and its lists are empty.
+**What is around the maze.** A look has either `sea`, with its boats, or `land`, for a place away from the coast: `src/render/maze/Land.ts` lays fields up to the horizon, with oak groves and low round hills that fade into the mist, in one draw call and always from the seed. Its shores use the `field` profile, which stays level. Only Santiago has `land`.
+
+**Relief.** The rules of a map may ask for `relief` (`GENTLE_RELIEF`, `HILLY_RELIEF` or `STEEP_RELIEF`) and `streams` (`BROOK`), and raise their hills from one zone with `zone`. Redes, A Coruña, Corme and Santiago use `GENTLE_RELIEF`, the last three from A Torre, O Cabo and A Alameda; Castros uses `HILLY_RELIEF` from A Croa, and Vigo `STEEP_RELIEF` from O Monte. Porto Marchar has neither relief nor streams, so its `heights` are all 0 and its lists are empty.
 
 `level.heights[cell]` is a whole number of levels of `RELIEF.levelHeight` metres, 0 at the plaza and negative below it. Two cells side by side, with or without a wall between them, differ in one level at most, except at a drop. Between two open cells one level is a slope and does not change the pace. The plaza, the territory, the last three cells of each route, the cells of every standing hazard and those of every stream are flat; the `track` of a convoy may climb.
 

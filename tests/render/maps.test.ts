@@ -2,6 +2,8 @@ import { readdirSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { lookOf } from '../../src/render/maps';
 import { PLAYABLE_MAPS, rulesOf, UPCOMING_MAPS } from '../../src/sim/maps';
+import { CROWN_ZONE } from '../../src/sim/maps/castros';
+import { CAPE_ZONE } from '../../src/sim/maps/corme';
 import { TOWER_ZONE } from '../../src/sim/maps/coruna';
 import { PARK_ZONE } from '../../src/sim/maps/santiago';
 import { HILL_ZONE } from '../../src/sim/maps/vigo';
@@ -11,8 +13,8 @@ import { MAP_CHOICES } from '../../src/storage/profile';
 const DRAWN_MAPS = [...PLAYABLE_MAPS, ...UPCOMING_MAPS];
 const FOLDER = new URL('../../src/render/maps/', import.meta.url);
 
-it('ships Porto Marchar, Redes, A Coruña, Vigo and Santiago', () => {
-  expect(PLAYABLE_MAPS).toEqual(expect.arrayContaining(['porto', 'redes', 'coruna', 'vigo', 'santiago']));
+it('ships Porto Marchar, Redes, A Coruña, Corme, Castros, Vigo and Santiago', () => {
+  expect(PLAYABLE_MAPS).toEqual(expect.arrayContaining(['porto', 'redes', 'coruna', 'corme', 'castros', 'vigo', 'santiago']));
   expect(MAP_CHOICES).toEqual(['random', ...PLAYABLE_MAPS]);
 });
 
@@ -39,6 +41,18 @@ it('raises the hill of A Coruña in the zone of its tower', () => {
   expect(rulesOf('coruna').relief?.zone).toBe(TOWER_ZONE);
   expect(lookOf('coruna').zones.map(({ place }) => place)).toEqual(['marina', 'cidadevella', 'torre', 'paseo']);
   expect(lookOf('coruna').zones[TOWER_ZONE].place).toBe('torre');
+});
+
+it('raises the hill of Corme in the zone of its cape', () => {
+  expect(rulesOf('corme').relief?.zone).toBe(CAPE_ZONE);
+  expect(lookOf('corme').zones.map(({ place }) => place)).toEqual(['carreixos', 'peirao', 'cabo', 'areal']);
+  expect(lookOf('corme').zones[CAPE_ZONE].place).toBe('cabo');
+});
+
+it('raises the hill of Castros under its crown', () => {
+  expect(rulesOf('castros').relief?.zone).toBe(CROWN_ZONE);
+  expect(lookOf('castros').zones.map(({ place }) => place)).toEqual(['croa', 'muralla', 'cabanas', 'con']);
+  expect(lookOf('castros').zones[CROWN_ZONE].place).toBe('croa');
 });
 
 it('raises the steepest hills of all in O Monte of Vigo', () => {

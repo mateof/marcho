@@ -63,8 +63,8 @@ describe('profile', () => {
     expect(parseProfile(null, 'gl').settings.map).toBe('porto');
   });
 
-  it('opens in Porto Marchar when the saved map cannot be played, and keeps the times of the maps that will come', () => {
-    const saved = { settings: { map: 'corme', difficulty: 'hard' }, records: { easy: 50 }, mapRecords: { corme: { easy: 70 }, atlantida: { easy: 9 } } };
+  it('opens in Porto Marchar when the saved map cannot be played, and keeps only the times of the maps that exist', () => {
+    const saved = { settings: { map: 'atlantida', difficulty: 'hard' }, records: { easy: 50 }, mapRecords: { corme: { easy: 70 }, atlantida: { easy: 9 } } };
     const { settings, records, mapRecords } = parseProfile(JSON.stringify(saved), 'gl');
     expect(settings).toMatchObject({ map: 'porto', difficulty: 'hard' });
     expect(records.easy).toBe(50);

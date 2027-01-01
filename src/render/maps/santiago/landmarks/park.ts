@@ -1,7 +1,7 @@
 import type { ShapeBuilder } from '../../../core/ShapeBuilder';
 import { bicycle, wheel } from '../../../kit/landmarks/vehicles';
 import { MATERIALS } from '../../../kit/materials';
-import { RAINCOATS, TONES } from '../tones';
+import { TONES } from '../tones';
 import { heap } from './town';
 
 export function greatOak(shape: ShapeBuilder): void {
@@ -59,7 +59,7 @@ export function train(shape: ShapeBuilder): void {
 
 export function rainyBicycle(shape: ShapeBuilder): void {
   bicycle(shape);
-  shape.cone(0.62, 1.1, 7, RAINCOATS[0], { at: [-0.2, 1.75, 0] });
-  shape.ball(0.3, RAINCOATS[0], { at: [-0.14, 2.35, 0] });
+  shape.cone(0.62, 1.1, 7, TONES.raincoat, { at: [-0.2, 1.75, 0] });
+  shape.ball(0.3, TONES.raincoat, { at: [-0.14, 2.35, 0] });
   shape.ball(0.22, 0xf3c19a, { at: [0, 2.34, 0] });
 }

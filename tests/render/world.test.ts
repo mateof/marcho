@@ -85,7 +85,7 @@ it('gives everything back when it is restarted with a gull in the air and somebo
   expect(match.world.scene.children).toEqual([]);
 });
 
-it.each(PLAYABLE_MAPS)('lights %s and paints its sea with its own look, not with that of another place', (map) => {
+it.each(PLAYABLE_MAPS.filter((map) => lookOf(map).sea))('lights %s and paints its sea with its own look, not with that of another place', (map) => {
   const { light, sea } = lookOf(map);
   const seaMade = vi.spyOn(Sea.prototype, 'update');
   const match = build({ map });
@@ -93,7 +93,7 @@ it.each(PLAYABLE_MAPS)('lights %s and paints its sea with its own look, not with
   const sun = match.world.scene.children.find((child) => child instanceof DirectionalLight)!;
   const { mesh } = seaMade.mock.contexts[0] as Sea;
   expect(sun.color.getHex()).toBe(light.sun);
-  expect(mesh.material.uniforms.deep.value.getHex()).toBe(sea.deep);
+  expect(mesh.material.uniforms.deep.value.getHex()).toBe(sea!.deep);
   match.world.dispose();
   seaMade.mockRestore();
 });

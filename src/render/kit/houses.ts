@@ -41,6 +41,20 @@ export function houseModel(size: Size, draw: (size: Size) => PaintedShape, { bac
   return { size, back, lid, shrinks, build: () => draw(size).build(0.85, 1.2) };
 }
 
+export function mirrored(size: Size, draw: (turn: 1 | -1) => (size: Size) => PaintedShape, form?: Partial<typeof BLOCK>): HouseModel {
+  return { ...houseModel(size, draw(1), form), others: [houseModel(size, draw(-1), form)] };
+}
+
+const MIDDLE = [0, 0, 0] as const;
+
+export function turnedRow({ width, depth }: Size, draw: (layers: Pick<PaintedShape, 'coat' | 'fixed' | 'roof'>, long: number, deep: number) => void, hasPlinth = true): PaintedShape {
+  const shape = new PaintedShape();
+  const turn = width < depth ? Math.PI / 2 : 0;
+  if (hasPlinth) plinth(shape, width, depth);
+  shape.coat.placed(MIDDLE, turn, (coat) => void shape.fixed.placed(MIDDLE, turn, (fixed) => void shape.roof.placed(MIDDLE, turn, (roof) => draw({ coat, fixed, roof }, Math.max(width, depth), Math.min(width, depth)))));
+  return shape;
+}
+
 export const spread = (count: number, width: number): readonly number[] => Array.from({ length: count }, (_, index) => ((index + 0.5) / count - 0.5) * width);
 
 export function rowHouse({ width, depth, height }: Size, front: Front, base?: number): PaintedShape {

@@ -14,8 +14,8 @@ export const TONES = {
   lamp: 0xffc77a,
   camellia: 0xf0708f,
   cat: 0xe8964a,
+  raincoat: 0xf6cf3f,
   glass: MATERIALS.glass,
 } as const;
 
 export const HARVEST = [0xf08b3f, 0x7cb85a, 0xd8404a, 0xf2cf55] as const;
-export const RAINCOATS = [0xf6cf3f, 0xe8604c, 0x5fb0d8] as const;

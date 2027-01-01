@@ -70,7 +70,7 @@ describe('packaging', () => {
       expect(licenses).toContain('three');
       expect(licenses).toContain(readFileSync(join(root, 'node_modules/three/LICENSE'), 'utf8').trim());
       const files = readdirSync(outDir, { recursive: true, encoding: 'utf8' }).map((name) => statSync(join(outDir, name)));
-      expect(files.reduce((sum, file) => sum + (file.isFile() ? file.size : 0), 0)).toBeLessThan(2_000_000);
+      expect(files.reduce((sum, file) => sum + (file.isFile() ? file.size : 0), 0)).toBeLessThan(2_500_000);
     } finally {
       rmSync(outDir, { recursive: true, force: true });
     }

@@ -6,6 +6,8 @@ import type { DecalKind } from '../maze/Decals';
 import type { Chance, Pen } from '../maze/floorTextures';
 import type { TownLook } from '../maze/TownView';
 import type { KindLook } from '../roles';
+import { castros } from './castros';
+import { corme } from './corme';
 import { coruna } from './coruna';
 import { porto } from './porto';
 import { redes } from './redes';
@@ -57,6 +59,14 @@ export interface SeaLook {
   crest: number;
 }
 
+export interface LandLook {
+  fields: readonly number[];
+  hill: number;
+  oak: number;
+  trunk: number;
+  mist: number;
+}
+
 export interface PlazaLook {
   kind: DecalKind;
   side: number;
@@ -72,30 +82,38 @@ interface ShownLook {
   postcard: string;
   miniature: string;
   light: LightLook;
-  sea: SeaLook;
   rain?: number;
   plaza: PlazaLook;
   farewell(shape: ShapeBuilder, spot: Spot, isEastWest: boolean, zone: number): void;
+}
+
+interface Seaside {
+  sea: SeaLook;
+  land?: undefined;
   buildBoat(shape: ShapeBuilder, x: number, z: number, index: number, side: number): void;
 }
 
-export interface WalledLook extends ShownLook {
-  town: null;
-  zones: WalledZones;
+interface Inland {
+  land: LandLook;
+  sea?: undefined;
+  buildBoat?: undefined;
 }
 
-export interface TownMapLook extends ShownLook {
-  town: TownLook;
-  zones: ZoneLooks;
-}
+type Surroundings = Seaside | Inland;
+
+export type WalledLook = ShownLook & Surroundings & { town: null; zones: WalledZones };
+
+export type TownMapLook = ShownLook & Surroundings & { town: TownLook; zones: ZoneLooks };
 
 export type MapLook = WalledLook | TownMapLook;
 
 const LOOKS: Partial<Record<MapId, MapLook>> = {
   porto,
   coruna,
-  redes,
   vigo,
+  castros,
+  corme,
+  redes,
   santiago,
 };
 

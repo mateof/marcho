@@ -10,6 +10,7 @@ import { BODIES, EXTRAS, HEADS, type Outfit, SHOES, THREADS } from '../../src/ch
 import { ShapeBuilder } from '../../src/render/core/ShapeBuilder';
 import { lookOf, type MapLook } from '../../src/render/maps';
 import type { Pen } from '../../src/render/maze/floorTextures';
+import { Land } from '../../src/render/maze/Land';
 import { variantsOf } from '../../src/render/maze/TownView';
 import { WALL_VARIANTS } from '../../src/render/maze/wallLayout';
 import { PLAYABLE_MAPS, UPCOMING_MAPS } from '../../src/sim/maps';
@@ -50,8 +51,8 @@ function strokesOf(paint: (pen: Pen, chance: () => number) => void): unknown {
 }
 
 function reportMap(map: string, look: MapLook, report: Report): void {
-  const { light, sea, plaza, guises, town } = look;
-  report(`${map} colours`, [light, sea, plaza, guises, town && [town.coats, town.roofs]]);
+  const { light, sea, land, plaza, guises, town } = look;
+  report(`${map} colours`, [light, land ?? sea, plaza, guises, town && [town.coats, town.roofs]]);
   town?.styles.forEach((style, zone) => {
     const isShared = new Set(town.styles).size === 1;
     if (isShared && zone > 0) return;
@@ -59,7 +60,8 @@ function reportMap(map: string, look: MapLook, report: Report): void {
       variantsOf(model).forEach(({ build, others: _, ...measures }, variant) => report([isShared ? `${map} house ${name}` : `${map} ${look.zones[zone].place} house ${name}`, ...(variant ? [variant + 1] : [])].join(' '), [measures, shapeOf(build())]));
     }
   });
-  for (let index = 0; index < BOATS; index++) report(`${map} boat ${index}`, built((shape) => look.buildBoat(shape, 3.1, -7.3, index, index % 4)));
+  if (look.sea) for (let index = 0; index < BOATS; index++) report(`${map} boat ${index}`, built((shape) => look.buildBoat(shape, 3.1, -7.3, index, index % 4)));
+  if (look.land) report(`${map} land`, shapeOf(new Land(40, 7, look.land, new MeshBasicMaterial()).mesh.geometry));
   look.zones.forEach(({ place, tones, floor, shore, isWet, isWild, landmarks }, zone) => {
     report(`${map} ${place} colours`, [tones, floor.joints, isWet, isWild]);
     report(`${map} ${place} shore`, shore);
