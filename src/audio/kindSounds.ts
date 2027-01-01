@@ -36,6 +36,9 @@ export const KIND_WARNINGS: Readonly<Record<string, Play>> = {
   vento: together(sweep(260, 1900, 0.8, 2.4), sweep(700, 2600, 0.5, 5), knocks([2900, 2500, 3100, 2700], 0.1, 0.02, 'triangle')),
   farol: together(knocks([820, 1240], 0.12, 0.05, 'triangle'), voice([[520, 880]], 0.1, 0.32, 'sine')),
   bola: together(knocks([2100, 2500, 2100, 2700, 2300, 2800], 0.09, 0.07, 'triangle'), sweep(160, 420, 0.8, 0.8)),
+  gargola: together(voice([[140, 260], [170, 320], [130, 280]], 0.14, 0.12, 'sine'), sweep(300, 900, 0.5, 3)),
+  paraugas: together(knocks([1100, 1250, 1050, 1300, 1150], 0.06, 0.03, 'triangle'), sweep(1600, 3400, 0.2, 2)),
+  guia: together(voice([[880, 1180], [990, 1320]], 0.16, 0.12, 'triangle'), knocks([300, 260, 310, 270], 0.1, 0.05)),
   luces: voice([[110, 118], [220, 236]], 0.05, 0.6, 'square'),
   berberechos: knocks([2100, 1500], 0.09, 0.05, 'triangle'),
   percebes: together(voice([[320, 210]], 0, 0.22, 'sine'), sweep(900, 400, 0.25)),
@@ -59,6 +62,7 @@ export const CHASER_CALLS: Readonly<Record<string, Play>> = {
   xabaril: together(voice([[120, 80], [150, 85]], 0.2, 0.18), sweep(420, 180, 0.4, 2)),
   evaristo: together(voice([[1500, 1900], [1700, 1100]], 0.16, 0.12), voice([[230, 260], [250, 200]], 0.2, 0.16)),
   sebesaurio: together(voice([[260, 140], [330, 150]], 0.18, 0.26), sweep(2400, 900, 0.5, 0.8), knocks([180, 160, 180], 0.1, 0.05)),
+  tuna: together(voice([[587, 587], [587, 587], [659, 659], [740, 740], [659, 659], [554, 554], [587, 587]], 0.13, 0.15, 'triangle'), voice([[294, 294], [440, 440], [370, 370], [440, 440], [277, 277], [440, 440], [294, 294]], 0.13, 0.12, 'triangle')),
   cans: voice([[420, 260], [450, 270], [520, 280]], 0.17, 0.11),
 };
 

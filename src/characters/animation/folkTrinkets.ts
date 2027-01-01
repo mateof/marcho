@@ -49,6 +49,8 @@ const FOLK: Record<string, Record<string, Show>> = {
   fuco: { warning: bursts([0.05, 0.4].map((start) => start * FUCO_CREAKS), [0.42, 2.46, 0], 0.09, 4, 0.7) },
   xabaril: { warning: bursts([0, BEAST_WARNS / 2], [0, 0.5, 1.3], 0.13, 5, BEAST_WARNS / 2), unravel: (seconds) => loosened(Math.min(seconds, XABARIL_UNRAVELS)) },
   sebesaurio: { warning: bursts([0, BEAST_WARNS / 2], [0, 0.8, 0.1], 0.13, 6, BEAST_WARNS / 2) },
+  guia: { warning: shouts([0, 1.5, 0.2], 0.95, 0.5) },
+  tuna: { warning: (seconds) => tune(seconds, 0.05, 0.1, [0, 1.3, 0.3]), run: marching, bite: marching, proud: marching },
   evaristo: { warning: shouts([0, 1.95, 0.1], 0.95, BEAST_WARNS / PARROT_SQUAWKS) },
   pementos: { burp: bursts([0.12, 0.25], [0, 0.85, 0.02], 0.16, 6, 0.7) },
 };

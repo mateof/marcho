@@ -130,14 +130,14 @@ describe('village folk', () => {
     expect(folkTrinketsAt('xabaril', 'unravel', 0.8).filter(({ kind }) => kind === 'skein').length).toBeGreaterThan(4);
   });
 
-  it.each([['cans', 'shout'], ['faisca', 'shout'], ['roque', 'shout'], ['chelo', 'shout'], ['evaristo', 'shout'], ['necoras', 'shout'], ['farol', 'shout'], ['polbo', 'puff'], ['sebesaurio', 'puff']] as const)('%s warns with a mark that can be seen without sound and is gone while idle', (id, kind) => {
+  it.each([['cans', 'shout'], ['faisca', 'shout'], ['roque', 'shout'], ['chelo', 'shout'], ['evaristo', 'shout'], ['necoras', 'shout'], ['farol', 'shout'], ['polbo', 'puff'], ['sebesaurio', 'puff'], ['guia', 'shout'], ['tuna', 'note']] as const)('%s warns with a mark that can be seen without sound and is gone while idle', (id, kind) => {
     const { warning } = roleOf(id).clips;
     const marked = INSTANTS.filter((share) => folkTrinketsAt(id, 'warning', share * warning.seconds).some((trinket) => trinket.kind === kind && trinket.size > 0.05));
     expect(marked.length).toBeGreaterThanOrEqual(INSTANTS.length / 2);
     expect(folkTrinketsAt(id, 'idle', 0.4)).toEqual([]);
   });
 
-  it.each(['peliqueiro', 'chelo', 'necoras', 'onda', 'refacho', 'boladenadal', 'xabaril', 'evaristo', 'sebesaurio', 'cans', 'faisca', 'roque'] as const)('%s turns around its own middle because the maze moves it', (id) => {
+  it.each(['peliqueiro', 'chelo', 'necoras', 'onda', 'refacho', 'boladenadal', 'xabaril', 'evaristo', 'sebesaurio', 'cans', 'faisca', 'roque', 'guia', 'tuna', 'pandeireta', 'guitarra'] as const)('%s turns around its own middle because the maze moves it', (id) => {
     const { min, max } = boxOf(at(id, 'idle', 0));
     expect(Math.abs(min.x + max.x) / 2).toBeLessThan(0.2);
     expect(Math.abs(min.z + max.z) / 2).toBeLessThan(0.25);
@@ -293,6 +293,38 @@ describe('neighbours of Vigo', () => {
     expect(beaten.max.y).toBeLessThan(standing.max.y * 0.6);
     expect(beaten.max.y).toBeGreaterThan(0.5);
     expect(roleOf('sebesaurio').clips.eat.loops).toBe(false);
+  });
+});
+
+describe('neighbours of Santiago', () => {
+  it('spouts over most of the corridor and keeps the water to itself until then', () => {
+    const wide = (clip: string, share: number): number => {
+      const { min, max } = boxOf(at('gargola', clip, share));
+      return (max.x - min.x) * 1.25;
+    };
+    expect(wide('flame', 0.5)).toBeGreaterThan(CORRIDOR * 0.85);
+    expect(wide('flame', 0.5)).toBeLessThanOrEqual(CORRIDOR * 1.06);
+    const jet = (clip: string, share: number): number => poseAt(roleOf('gargola').clips[clip], share * roleOf('gargola').clips[clip].seconds).faces.jet;
+    for (const clip of ['idle', 'warning', 'burp']) for (const share of INSTANTS) expect(jet(clip, share), clip).toBe(0);
+  });
+
+  it('opens the umbrellas no higher than a jump and leaves them closed on the ground while they rest', () => {
+    const [resting, open] = [boxOf(at('paraugas', 'idle', 0.5)), boxOf(at('paraugas', 'out', 0.5))];
+    expect(open.max.y).toBeLessThan(0.66);
+    expect(open.max.x - open.min.x).toBeGreaterThan(0.6);
+    expect(resting.max.y).toBeLessThan(0.3);
+  });
+
+  it('takes the whole tour down the corridor without touching the walls', () => {
+    for (const share of INSTANTS) {
+      const { min, max } = boxOf(at('guia', 'run', share));
+      expect((max.x - min.x) * 1.2, `${share}`).toBeLessThan(CORRIDOR);
+    }
+  });
+
+  it('gives each minstrel a face or an instrument of his own', () => {
+    const shapes = (['tuna', 'pandeireta', 'guitarra'] as const).map((id) => roleOf(id).sculpt().data.positions.join());
+    expect(new Set(shapes).size).toBe(3);
   });
 });
 

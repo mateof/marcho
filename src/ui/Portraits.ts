@@ -51,8 +51,11 @@ const CROPS: Partial<Record<RoleId, Crop>> = {
   lector: { share: 0.52, across: 0.68, down: 0.26 },
   luces: { share: 0.6, across: 0.66, down: 0.3 },
   navallas: { share: 0.7, down: 0.32 },
+  gargola: { share: 0.62, down: 0.3 },
+  paraugas: { share: 1, down: 0.5 },
+  guia: { share: 0.62, across: 0.52, down: 0.34 },
 };
-const POSES: Partial<Record<RoleId, readonly [clip: string, seconds: number]>> = { refacho: ['run', 0.1], boladenadal: ['run', 0], luces: ['low', 0.3], sebesaurio: ['warning', 0.4], quico: ['sure', 0.8], herminia: ['idle', 1], polbo: ['watching', 0.5], navallas: ['out', 0.5], charcos: ['burst', 0.12] };
+const POSES: Partial<Record<RoleId, readonly [clip: string, seconds: number]>> = { refacho: ['run', 0.1], boladenadal: ['run', 0], luces: ['low', 0.3], sebesaurio: ['warning', 0.4], quico: ['sure', 0.8], herminia: ['idle', 1], polbo: ['watching', 0.5], navallas: ['out', 0.5], charcos: ['burst', 0.12], paraugas: ['out', 0.5], gargola: ['burp', 0.3] };
 
 const STAND_INS: Partial<Record<RoleId, RoleId>> = { vento: 'refacho', bola: 'boladenadal' };
 
