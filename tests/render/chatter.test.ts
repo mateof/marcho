@@ -11,6 +11,7 @@ import { lookOf } from '../../src/render/maps';
 import { zoneOfCell } from '../../src/render/maze/zones';
 import { HAZARD_VARIANTS } from '../../src/sim/hazards';
 import { createMatch } from '../../src/sim/match';
+import { PLAYABLE_MAPS } from '../../src/sim/maps';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { centreX, centreZ } from '../../src/sim/space';
 import type { Hazard, Level, MatchState } from '../../src/sim/types';
@@ -111,7 +112,7 @@ describe('Chatter', () => {
     expect(scene.said).toEqual([[line, undefined]]);
   });
 
-  it.each(['porto', 'redes'] as const)('tells where in %s Chelo is going when she comes, and then sells her fish', (map) => {
+  it.each(PLAYABLE_MAPS)('tells where in %s Chelo is going when she comes, and then sells her fish', (map) => {
     const track = base.exits[0].path.slice(0, 5);
     const scene = street([{ kind: 'chelo', variant: 'van', track }], 'maruxa', [], map);
     const { x, z } = scene.state.players[0];

@@ -549,7 +549,7 @@ describe('Shell', () => {
   it('offers the random place, Porto Marchar and Redes, and an old profile starts in Porto Marchar', () => {
     press('.card', 1);
     const places = overlay.querySelectorAll('input[name="map"]');
-    expect(places.map((place) => place.getAttribute('value'))).toEqual(['random', 'porto', 'redes']);
+    expect(places.map((place) => place.getAttribute('value'))).toEqual(['random', ...PLAYABLE_MAPS]);
     expect(places.find(({ checked }) => checked)?.getAttribute('value')).toBe('porto');
   });
 

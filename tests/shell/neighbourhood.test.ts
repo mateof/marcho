@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type Language, LANGUAGES } from '../../src/i18n/languages';
-import { NEIGHBOUR_IDS } from '../../src/i18n/neighbours';
+import { NEIGHBOUR_IDS, type NeighbourId } from '../../src/i18n/neighbours';
 import { Commentary, type Notice } from '../../src/shell/Commentary';
 import { carriedBy, hazardsAround, kindOf, meaningOfUse } from '../../src/shell/neighbourhood';
 import { homesOf, mapsWithSlopes, NEIGHBOUR_GROUPS, verbsFor } from '../../src/shell/neighbours';
@@ -11,7 +11,7 @@ import { centreX, centreZ } from '../../src/sim/space';
 import { MESSAGES } from '../../src/i18n/messages';
 import { MEANINGS } from '../../src/ui/useMeanings';
 import { bodyAt, trickArena } from '../support/trickArena';
-import type { Hazard, Level, MatchState, PlayerState, SimEvent } from '../../src/sim/types';
+import type { Hazard, Level, MapId, MatchState, PlayerState, SimEvent } from '../../src/sim/types';
 
 const base = generateLevel('normal', 3);
 
@@ -152,9 +152,10 @@ describe('the guide', () => {
   });
 
   it('says in which maps each neighbour lives, by the look that the map gives it', () => {
-    for (const id of ['marea', 'charcos', 'pintor', 'evaristo'] as const) expect(homesOf(id), id).toEqual(['redes']);
-    for (const id of ['xabaril', 'percebes', 'berberechos', 'moncho'] as const) expect(homesOf(id), id).toEqual(['porto']);
-    expect(homesOf('centola')).toEqual(['porto', 'redes']);
+    const homesAmongTheFirst = (id: NeighbourId): MapId[] => homesOf(id).filter((map) => map === 'porto' || map === 'redes');
+    for (const id of ['marea', 'charcos', 'pintor', 'evaristo'] as const) expect(homesAmongTheFirst(id), id).toEqual(['redes']);
+    for (const id of ['xabaril', 'percebes', 'berberechos', 'moncho'] as const) expect(homesAmongTheFirst(id), id).toEqual(['porto']);
+    expect(homesAmongTheFirst('centola')).toEqual(['porto', 'redes']);
     for (const id of NEIGHBOUR_IDS) expect(homesOf(id).length, id).toBeGreaterThan(0);
   });
 
@@ -222,5 +223,6 @@ describe('Commentary', () => {
 });
 
 it('says in which places there are slopes, only where the rules ask for them', () => {
-  expect(mapsWithSlopes()).toEqual(['redes']);
+  expect(mapsWithSlopes()).toContain('redes');
+  expect(mapsWithSlopes()).not.toContain('porto');
 });

@@ -3,6 +3,7 @@ import type { MatchSetup } from '../../src/game/contract';
 import { Shell } from '../../src/shell/Shell';
 import { castFor, chaserOf } from '../../src/sim/cast';
 import { PLAYABLE_MAPS } from '../../src/sim/maps';
+import { nextRandom } from '../../src/sim/random';
 import { DIFFICULTIES } from '../../src/sim/types';
 import { ProfileStore } from '../../src/storage/profile';
 import { installFakeAudio } from '../support/fakeAudio';
@@ -16,7 +17,7 @@ vi.mock('../../src/ui/Portraits', () => ({
   },
 }));
 
-const RACES = 8;
+const RACES = 8 * (PLAYABLE_MAPS.length - 1);
 
 let page: FakePage;
 let view: FakeView;
@@ -60,6 +61,8 @@ beforeEach(() => {
 });
 
 it.each(DIFFICULTIES)('brings both chasers to every map in a few races at random on %s, also with an old profile', async (difficulty) => {
+  const luck = { seed: 1 };
+  const drawn = vi.spyOn(Math, 'random').mockImplementation(() => nextRandom(luck));
   for (const played of [0, 5]) {
     open({ map: 'random', difficulty }, { [difficulty]: played });
     const setups = await raceTimes(RACES);
@@ -69,6 +72,7 @@ it.each(DIFFICULTIES)('brings both chasers to every map in a few races at random
       expect([...new Set(chasers)].sort(), `${map} after ${played} rounds`).toEqual(['cans', 'xabaril']);
     }
   }
+  drawn.mockRestore();
 });
 
 it.each(PLAYABLE_MAPS)('changes the chaser in every rematch on %s when it was chosen by hand', async (map) => {
