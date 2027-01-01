@@ -29,6 +29,20 @@ The use button does what its label says: with nothing more urgent at hand, it us
 
 North is always up. Any other gamepad can be set up button by button. The menus also work with the keyboard and with a gamepad.
 
+## Playing with friends
+
+Up to four people can race together, each on their own device. It works through Trebello, not through this page: on GitHub Pages there are no rooms and the button does not appear.
+
+1. Install the game in the Arcade of a Trebello that has rooms for games, and let it use them when it asks for the `realtime` permission.
+2. Choose **Xogar con amigos** and **Crear sala**.
+3. Share the link, such as `https://trebello.example.com/...`, or show its QR code. Whoever opens it gets a name and a character and enters with one tap, without an account.
+4. When everybody is ready, the one who leads the room starts the race. Empty places can go to the machine.
+
+- The menu does not stop the race: the character stands still meanwhile.
+- When a connection drops, the character waits; after eight seconds the machine drives it until its owner is back.
+- If the one who leads the room leaves, the one who has been there longest takes over. Only the owner of the Trebello can invite and remove people.
+- Whoever arrives with the race under way comes into the next one.
+
 ## Development
 
 Node.js 22 or later.
