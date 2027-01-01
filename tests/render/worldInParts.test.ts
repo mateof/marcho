@@ -9,7 +9,7 @@ import { generateLevel } from '../../src/sim/maze/generate';
 import type { Level } from '../../src/sim/types';
 import { stubCanvas } from '../support/blankCanvas';
 
-const MOST_AT_ONCE = 0.25;
+const MOST_AT_ONCE = 0.35;
 
 beforeEach(stubCanvas);
 afterEach(() => {

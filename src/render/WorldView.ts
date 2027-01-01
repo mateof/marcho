@@ -209,8 +209,10 @@ export class WorldView {
     this.signpost = new Signpost(level, walls, this.walls.footings, toy);
     yield 0.3;
     this.floor = new Floor(level, zones);
+    yield 0.35;
     this.sea = this.look.sea ? new Sea(half, this.look.sea) : null;
     this.inland = this.look.land ? new Land(half, level.seed, this.look.land, toy) : null;
+    yield 0.38;
     this.gulls = new Gulls(level, toy);
     this.lambonas = new Lambonas(level, entrants.length, toy, this.vision);
     this.exits = new Exits(level);
