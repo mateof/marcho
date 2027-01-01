@@ -269,10 +269,12 @@ export class Shell {
     });
     window.addEventListener('focus', () => {
       this.hasLostFocus = false;
+      this.comeBack();
     });
     document.addEventListener('visibilitychange', () => {
       this.audio.setAway(document.hidden);
       if (document.hidden) this.stepAway();
+      else this.comeBack();
     });
     document.addEventListener('fullscreenchange', () => this.showScreenState());
     canvas.addEventListener('webglcontextlost', () => this.loseGraphics());
@@ -309,6 +311,10 @@ export class Shell {
       this.hub.release();
       this.view.setPaused(true);
     }
+  }
+
+  private comeBack(): void {
+    if (this.isOnline && this.isRacing && !document.hidden && !this.hasLostFocus) this.view.setPaused(false);
   }
 
   private showCovered(): void {

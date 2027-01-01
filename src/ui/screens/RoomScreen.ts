@@ -165,13 +165,11 @@ export class RoomScreen {
     row.state.classList.toggle('ready', isReady);
     const hasButton = person !== null && (person.isMe || person.canRemove);
     row.button.hidden = !hasButton;
-    if (!person || !hasButton || row.button.dataset.does === String(person.isMe)) {
-      if (person && !person.isMe) row.button.setAttribute('aria-label', fill(messages.removeFriend, { name: person.name }));
-      return;
-    }
+    if (!person || !hasButton) return;
+    row.button.setAttribute('aria-label', person.isMe ? messages.characterAndOutfit : fill(messages.removeFriend, { name: person.name }));
+    if (row.button.dataset.does === String(person.isMe)) return;
     row.button.dataset.does = String(person.isMe);
     row.button.replaceChildren(icon(person.isMe ? ICONS.hanger : ICONS.cross));
-    row.button.setAttribute('aria-label', person.isMe ? messages.characterAndOutfit : fill(messages.removeFriend, { name: person.name }));
   }
 
   private showRace({ map, difficulty, lastCall, items, slaps, machines }: OnlineOptions, language: Language): void {
