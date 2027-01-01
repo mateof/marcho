@@ -4,7 +4,7 @@ import { INK_HEAD, inkUniform } from '../core/ink';
 import { Owned } from '../core/Owned';
 import { type GroundAt, SLOPE_FROM } from './ground';
 
-export const DECALS = ['dot', 'stripes', 'paw', 'eye', 'path', 'track', 'rose', 'mat', 'suitcase'] as const;
+export const DECALS = ['dot', 'stripes', 'paw', 'eye', 'path', 'track', 'rose', 'mat', 'suitcase', 'shield', 'plantPot'] as const;
 export type DecalKind = (typeof DECALS)[number];
 
 export interface Decal {
@@ -93,7 +93,7 @@ void main() {
     float step1 = abs(fract(p.y * 2.0 + abs(p.x) * 0.8 + 0.25) - 0.5) - 0.18;
     alpha = fill(edge - 0.97);
     color = mix(inkColor, mix(vTint * 0.78, vTint, fill(step1)), fill(edge - 0.87));
-  } else {
+  } else if (vKind.x < 8.5) {
     vec2 beyond = abs(p - vec2(0.0, -0.22)) - vec2(0.6, 0.32);
     float body = length(max(beyond, 0.0)) - 0.08;
     float handle = max(abs(length(p - vec2(0.0, 0.18)) - 0.36) - 0.08, 0.1 - p.y);
@@ -101,6 +101,27 @@ void main() {
     alpha = fill(length(p) - 0.98);
     color = mix(vTint, inkColor, fill(min(handle, body)));
     color = mix(color, vTint, fill(seam));
+  } else if (vKind.x < 9.5) {
+    vec2 q = vec2(abs(p.x), p.y + 0.06);
+    float body = max(max(q.y - 0.62, q.x - 0.54), length(q - vec2(-0.36, 0.2)) - 0.92);
+    float r = length(q - vec2(0.0, 0.1));
+    float ring = abs(r - 0.28) - 0.045;
+    alpha = fill(length(p) - 0.98);
+    color = mix(vTint, inkColor, fill(body));
+    color = mix(color, vTint, fill(min(ring, r - 0.11)));
+  } else {
+    float pot = max(abs(p.y + 0.42) - 0.26, abs(p.x) - 0.36 - p.y * 0.25);
+    float lip = max(abs(p.y + 0.14) - 0.08, abs(p.x) - 0.42);
+    float leaves = ellipse(p - vec2(0.0, 0.36), vec2(0.17, 0.42));
+    for (int side = 0; side < 2; side++) {
+      vec2 q = p - vec2(float(side) * 0.72 - 0.36, 0.24);
+      float lean = float(side) * 1.5 - 0.75;
+      leaves = min(leaves, ellipse(vec2(q.x * cos(lean) - q.y * sin(lean), q.x * sin(lean) + q.y * cos(lean)), vec2(0.15, 0.36)));
+    }
+    float gap = max(abs(p.y + 0.24) - 0.03, pot);
+    alpha = fill(length(p) - 0.98);
+    color = mix(vTint, inkColor, fill(min(min(pot, lip), leaves)));
+    color = mix(color, vTint, fill(gap));
   }
   float moment = vKind.y < 0.5 ? overview : vKind.y < 1.5 ? 1.0 - overview : 1.0;
   gl_FragColor = vec4(color, alpha * moment);

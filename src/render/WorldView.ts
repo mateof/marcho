@@ -40,7 +40,7 @@ import { RING } from './lambona/FallMarks';
 import { Lambonas } from './lambona/Lambonas';
 import { lookOf, type MapLook, type PlazaLook, shownAs } from './maps';
 import { buildCoast } from './maze/coast';
-import { type Decal, Decals } from './maze/Decals';
+import { type Decal, type DecalKind, Decals } from './maze/Decals';
 import { BEACONS_LIT_AT, exitPlace, Exits, UPRIGHT_ROOM } from './maze/Exits';
 import { Floor } from './maze/Floor';
 import { buildLandmarks } from './maze/landmarks';
@@ -73,6 +73,7 @@ const DETAIL_REACH = 32;
 const GUIDE_TICKS = 180;
 const STEP_SECONDS = 0.26;
 const SHED: Partial<Record<string, typeof KNOCK>> = { xabaril: WOOL, sebesaurio: LEAVES };
+const DEN_MARKS: Partial<Record<string, DecalKind>> = { evaristo: 'suitcase', tuna: 'suitcase', guerreiro: 'shield', sebesaurio: 'plantPot' };
 const SHAKE_SECONDS = 0.28;
 const STILL_FAR = 0.72;
 const GROWN_BY = 0.86;
@@ -105,7 +106,7 @@ function decalsOf(level: Level, plaza: PlazaLook): Decal[] {
   return [
     { kind: plaza.kind, x: 0, z: 0, ...square(plaza.side), color: plaza.color, when: 'always' },
     ...territory.cells.map((cell): Decal => ({ kind: 'stripes', ...at(cell), ...square(MAZE.cell), color: PALETTE.danger, when: 'overview' })),
-    { kind: ['evaristo', 'tuna'].includes(shownAs(map, chaser)) ? 'suitcase' : 'paw', ...at(territory.den), ...square(3.1), color: PALETTE.cal, when: 'overview' },
+    { kind: DEN_MARKS[shownAs(map, chaser)] ?? 'paw', ...at(territory.den), ...square(3.1), color: PALETTE.cal, when: 'overview' },
     ...hazards.map(({ cell }): Decal => ({ kind: 'dot', ...at(cell), ...square(2.2), color: PALETTE.ember, when: 'overview' })),
     ...lookouts.map((cell): Decal => ({ kind: 'eye', ...at(cell), ...square(2.5), color: PALETTE.cal, when: 'always' })),
     ...hazards.flatMap((hazard) => hazard.track.map((cell): Decal => ({ kind: 'track', ...at(cell), ...square(2.2), color: PALETTE.lilac, when: 'race' }))),
