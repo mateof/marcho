@@ -1,6 +1,6 @@
-import { smooth } from '../math';
+import { smooth, TAU } from '../math';
 import { NAVALLA_HEIGHT } from '../creatures/navalla';
-import { type Clip, type Pose, stillPose, TAU, turned } from './pose';
+import { type Clip, type Pose, stillPose, turned } from './pose';
 import { blinks, held } from './timing';
 
 const posed = (bones: Pose['bones'], faces: Pose['faces'], change: Partial<Pose> = {}): Pose => ({ ...stillPose(), bones, faces, ...change });

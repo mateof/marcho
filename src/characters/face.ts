@@ -1,14 +1,15 @@
 import { Color, Vector3 } from 'three';
 import { smooth } from './math';
-import { HEAD } from './rig';
+import { HEAD, type Point } from './rig';
 import { type Finish, loftSurface, type Sculpt, type Station, type Surface } from './Sculpt';
 import type { Mouth } from './morphs';
+import { TONES } from './tones';
 
 const SIZE = { x: 0.315, y: 0.3, z: 0.285 } as const;
 const INSIDE = 0.12;
 const NAPE = 0.03;
-const WHITE = 0xfffaf0;
-const LINE = 0x2a1830;
+const WHITE = TONES.white;
+const LINE = TONES.outline;
 const EYE_CUTS = 2;
 const LID_RAISE = 0.016;
 
@@ -43,6 +44,13 @@ export function onHead(across: number, up: number, lift: number, face?: Pick<Fac
   const direction = new Vector3(Math.sin(across) * Math.cos(up), Math.sin(up), Math.cos(across) * Math.cos(up));
   const radius = headRadius(direction, face) + lift;
   return direction.multiplyScalar(radius).add(new Vector3(HEAD.x, HEAD.y, HEAD.z));
+}
+
+export function pointsOnFace(spots: readonly (readonly [across: number, up: number, lift: number])[], face?: FaceSpec, side = 1): Point[] {
+  return spots.map(([across, up, lift]) => {
+    const { x, y, z } = onHead(side * across, up, lift, face);
+    return [x, y, z];
+  });
 }
 
 type Lift = (across: number, up: number) => number;

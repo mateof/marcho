@@ -4,6 +4,7 @@ import { SIDES } from '../limbs';
 import { HEAD, type Point } from '../rig';
 import { type Detail, Sculpt } from '../Sculpt';
 import { beastBones, type Frame, LEGS } from './frame';
+import { TONES } from '../tones';
 
 const FUR = new Color(0x7a4f48);
 const DARK = new Color(0x4a2c3c);
@@ -100,7 +101,7 @@ const float = (sculpt: Sculpt): void => {
     const along = Math.sin(around) * reach;
     return dropped ? new Vector3(across, 0.1 + Math.sin(tube) * 0.095, -0.08 - along) : new Vector3(across, 0.61 + along, -0.08 + Math.sin(tube) * 0.095);
   };
-  sculpt.grid({ columns, rows, bone: 'body', glow: 0.1, color: ({ u }) => new Color(Math.floor(u * 8 + 0.01) % 2 ? 0xfffaf0 : 0xff5a4a), at: ring(false), morphs: { gone: ring(true) } });
+  sculpt.grid({ columns, rows, bone: 'body', glow: 0.1, color: ({ u }) => new Color(Math.floor(u * 8 + 0.01) % 2 ? TONES.white : 0xff5a4a), at: ring(false), morphs: { gone: ring(true) } });
 };
 
 export function sculptXabaril(detail?: Detail): Sculpt {

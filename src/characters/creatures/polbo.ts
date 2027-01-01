@@ -1,9 +1,9 @@
 import { Color, Vector3 } from 'three';
 import { FaceSculptor, type FaceSpec } from '../face';
+import { TAU } from '../math';
 import { HEAD, type BoneSpec, type Point } from '../rig';
 import { type Detail, Sculpt } from '../Sculpt';
 
-const TAU = Math.PI * 2;
 const RIM = 0.4;
 const SKIN = new Color(0xe5607e);
 const DARK = new Color(0xb03a72);

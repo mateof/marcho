@@ -1,5 +1,5 @@
-import { mix, smooth } from '../math';
-import { carried, type Clip, over, type Pose, reach, stillPose, TAU, turned } from './pose';
+import { mix, smooth, TAU } from '../math';
+import { carried, type Clip, over, type Pose, reach, stillPose, turned } from './pose';
 import { blinks, held } from './timing';
 
 export const HERMINIA_CLIPS = ['idle', 'stop', 'pat'] as const;

@@ -3,6 +3,7 @@ import { FaceSculptor, type FaceSpec } from '../face';
 import { SIDES } from '../limbs';
 import { type BoneSpec, HEAD, type Point } from '../rig';
 import { type Detail, Sculpt } from '../Sculpt';
+import { TONES } from '../tones';
 import { fishAt } from '../wardrobe/extras';
 import { beastBones, type Frame, LEGS, resized } from './frame';
 
@@ -25,8 +26,8 @@ interface Dog {
 
 const DOGS = {
   trasno: { size: 0.92, long: 1, coat: 0xd99548, back: 0x9a5c30, belly: 0xffe3b0, collar: 0xc4263c, iris: 0x8a5a2a, ears: ['up', 'up'], tail: 'bushy', lid: 0.8 },
-  faisca: { size: 0.7, long: 0.82, coat: 0xfffaf0, back: 0xe8dff0, belly: 0xfffaf0, spot: 0x3a2c48, collar: 0x5fc8b0, iris: 0x4a7ab0, ears: ['up', 'down'], tail: 'curl', lid: 1, tuft: true },
-  roque: { size: 1.08, long: 1.12, coat: 0x6a4a5a, back: 0x4a3048, belly: 0xc99a7a, collar: 0xffc22e, iris: 0xc98a2a, ears: ['down', 'down'], tail: 'whip', lid: 0.5 },
+  faisca: { size: 0.7, long: 0.82, coat: TONES.white, back: 0xe8dff0, belly: TONES.white, spot: 0x3a2c48, collar: 0x5fc8b0, iris: 0x4a7ab0, ears: ['up', 'down'], tail: 'curl', lid: 1, tuft: true },
+  roque: { size: 1.08, long: 1.12, coat: 0x6a4a5a, back: 0x4a3048, belly: 0xc99a7a, collar: TONES.gold, iris: 0xc98a2a, ears: ['down', 'down'], tail: 'whip', lid: 0.5 },
 } satisfies Record<string, Dog>;
 
 export type DogId = keyof typeof DOGS;
@@ -72,7 +73,7 @@ const head = (sculpt: Sculpt, dog: Dog, z: number): void => {
   }
   const pale = new Color(dog.belly);
   sculpt.blob([0, 0.785, z + 0.24], [0.105, 0.07, 0.125], 9, 5, { bone: 'head', color: pale.getHex() });
-  sculpt.blob([0, 0.835, z + 0.345], [0.048, 0.036, 0.036], 7, 4, { bone: 'head', color: 0x2a1830 });
+  sculpt.blob([0, 0.835, z + 0.345], [0.048, 0.036, 0.036], 7, 4, { bone: 'head', color: TONES.outline });
   sculpt.blob([0.012, 0.858, z + 0.36], [0.014, 0.008, 0.01], 4, 2, { bone: 'head', color: 0xffffff, glow: 0.4 });
   sculpt.blob([0, 0.738, z + 0.22], [0.078, 0.032, 0.105], 8, 4, { bone: 'jaw', color: ({ y }) => new Color(y > 0.745 ? 0x7a2040 : dog.belly) });
   sculpt.hidden('tongue', [0, 0.745, z + 0.22], (tongue) => tongue.loft({ sides: 6, bone: 'jaw', front: [0, 1, 0], color: 0xff7a8a, stations: [{ at: [0.02, 0.765, z + 0.24], x: 0.04, z: 0.012 }, { at: [0.025, 0.765, z + 0.34], x: 0.045, z: 0.013 }, { at: [0.03, 0.7, z + 0.385], x: 0.045, z: 0.013 }, { at: [0.03, 0.66, z + 0.38], x: 0, z: 0 }] }));
@@ -108,7 +109,7 @@ const trunk = (sculpt: Sculpt, dog: Dog, z: number): void => {
   if (dog.spot !== undefined) sculpt.blob([-0.07, 0.6, -0.12], [0.12, 0.065, 0.13], 8, 4, { bone: 'body', color: dog.spot });
   sculpt.loft({ sides: 8, bone: 'head', front: [0, 0, 1], color: coat.getHex(), stations: [{ at: [0, 0.56, 0.22 * long], x: 0.125, z: 0.12 }, { at: [0, 0.76, z - 0.03], x: 0.12, z: 0.12 }] });
   sculpt.loft({ sides: 9, bone: 'head', front: [0, 0, 1], color: dog.collar, stations: [{ at: [0, 0.632, 0.25 * long], x: 0.125, z: 0.12 }, { at: [0, 0.655, 0.255 * long], x: 0.148, z: 0.143 }, { at: [0, 0.68, 0.265 * long], x: 0.125, z: 0.12 }] });
-  sculpt.blob([0, 0.62, 0.26 * long + 0.15], [0.026, 0.03, 0.014], 6, 2, { bone: 'head', color: 0xffd257, glow: 0.2 });
+  sculpt.blob([0, 0.62, 0.26 * long + 0.15], [0.026, 0.03, 0.014], 6, 2, { bone: 'head', color: TONES.paleGold, glow: 0.2 });
 };
 
 const tail = (sculpt: Sculpt, dog: Dog): void => {

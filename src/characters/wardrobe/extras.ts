@@ -6,6 +6,7 @@ import type { Sculpt } from '../Sculpt';
 import { strap } from './bodies';
 import type { CarriedPiece, ExtraId, FittedPiece, ThreadId } from './pieces';
 import { scraper } from './scraper';
+import { TONES } from '../tones';
 
 const GAP = 0.03;
 
@@ -35,8 +36,8 @@ const potatoes: CarriedPiece = (sculpt, { spine }) => {
   tuber([-0.055, 0.735, 0.02], 0.052, 0xd9a35c);
   tuber([0.05, 0.74, 0.015], 0.055, 0xc98e4b);
   tuber([0.0, 0.745, -0.045], 0.05, 0xe5b671);
-  sculpt.loft({ sides: 8, bone: 'back', color: 0x8a5a33, stations: [{ at: [0, 0.673, z], x: 0.128, z: 0.095 }, { at: [0, 0.705, z], x: 0.128, z: 0.095 }] });
-  crossStrap(sculpt, 0x8a5a33);
+  sculpt.loft({ sides: 8, bone: 'back', color: TONES.wood, stations: [{ at: [0, 0.673, z], x: 0.128, z: 0.095 }, { at: [0, 0.705, z], x: 0.128, z: 0.095 }] });
+  crossStrap(sculpt, TONES.wood);
 };
 
 const lantern: CarriedPiece = (sculpt) => {
@@ -102,7 +103,7 @@ const sieve: CarriedPiece = (sculpt, { spine }) => {
     rows: rim.length - 1,
     relief: 'knots',
     bone: 'back',
-    color: ({ v }) => new Color(v > 0.3 && v < 0.7 ? 0xc98a4a : 0x8a5a33),
+    color: ({ v }) => new Color(v > 0.3 && v < 0.7 ? 0xc98a4a : TONES.wood),
     at: (u, v) => {
       const [depth, reach] = rim[Math.round(v * (rim.length - 1))];
       const turn = u * Math.PI * 2;
@@ -113,7 +114,7 @@ const sieve: CarriedPiece = (sculpt, { spine }) => {
     const turn = facing * u * Math.PI * 2;
     return new Vector3(Math.cos(turn) * v * (size - 0.02), y + Math.sin(turn) * v * (size - 0.02), z - depth);
   };
-  sculpt.grid({ columns: 12, rows: 2, relief: 'flat', bone: 'back', shade: 0.4, color: ({ u, v }) => new Color(0xfff2dc).lerp(new Color(0xc9b48a), (Math.round(u * 12) + Math.round(v * 2)) % 2 ? 0.7 : 0), at: disc(0.05, -1) });
+  sculpt.grid({ columns: 12, rows: 2, relief: 'flat', bone: 'back', shade: 0.4, color: ({ u, v }) => new Color(TONES.cream).lerp(new Color(0xc9b48a), (Math.round(u * 12) + Math.round(v * 2)) % 2 ? 0.7 : 0), at: disc(0.05, -1) });
   sculpt.grid({ columns: 12, rows: 1, relief: 'flat', bone: 'back', color: 0xa8703c, at: disc(0.004, 1) });
   crossStrap(sculpt, 0xc4262e);
 };
@@ -141,7 +142,7 @@ const fish: CarriedPiece = (sculpt, { spine }) => {
   fishAt(sculpt, 'back', [-0.11, 0.6, z], -0.35, 0.72, 0x6fa3d8);
   fishAt(sculpt, 'back', [0.01, 0.615, z + 0.01], 0.06, 0.78, 0x8fc0e8);
   fishAt(sculpt, 'back', [0.12, 0.6, z], 0.42, 0.7, 0x5f8fd0);
-  crossStrap(sculpt, 0x8a5a33);
+  crossStrap(sculpt, TONES.wood);
 };
 
 const TARTAN = 0x2f8a55;
@@ -154,11 +155,11 @@ export function pipes(sculpt: Sculpt, bone: string, from: Point, tips: readonly 
       sides: 5,
       bone,
       front: [0, 0, 1],
-      color: ({ v }) => new Color(v > 0.45 && v < 0.55 ? 0xffd98a : v > 0.95 ? 0xfff2dc : 0x3a2430),
+      color: ({ v }) => new Color(v > 0.45 && v < 0.55 ? 0xffd98a : v > 0.95 ? TONES.cream : TONES.leather),
       stations: [{ at: along(0), x: thick * 0.7, z: thick * 0.7 }, { at: along(0.45), x: thick * 0.8, z: thick * 0.8 }, { at: along(0.5), x: thick * 1.35, z: thick * 1.35 }, { at: along(0.85), x: thick, z: thick }, { at: along(1), x: thick * 1.8, z: thick * 1.8 }],
     });
     const end = along(0.93);
-    sculpt.blob([end[0], end[1] - 0.02, end[2]], [0.028, 0.034, 0.028], 5, 2, { bone, color: index % 2 ? 0xffc22e : 0xc4262e });
+    sculpt.blob([end[0], end[1] - 0.02, end[2]], [0.028, 0.034, 0.028], 5, 2, { bone, color: index % 2 ? TONES.gold : 0xc4262e });
   });
 }
 

@@ -1,7 +1,7 @@
 import type { Outfit } from '../wardrobe/pieces';
 import type { PersonId } from '../people';
-import { mix, smooth } from '../math';
-import { carried, type Clip, over, type Pose, reach, stillPose, TAU, turned } from './pose';
+import { mix, smooth, TAU } from '../math';
+import { carried, type Clip, over, type Pose, reach, stillPose, turned } from './pose';
 import { blinks, held, keyed } from './timing';
 
 export const PLAYER_CLIPS = ['idle', 'run', 'jump', 'dizzy', 'cheer', 'gesture', 'slide', 'tuck'] as const;

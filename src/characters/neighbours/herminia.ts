@@ -1,11 +1,12 @@
 import { Color, Vector3 } from 'three';
 import { FaceSculptor, type FaceSpec, onHead } from '../face';
 import { hairCap, lock } from '../hair';
-import { arm, belt, hand, patch, FRONT, SIDES, torso } from '../limbs';
+import { belt, dressedArm, FRONT, patch, SIDES, torso } from '../limbs';
 import { mix } from '../math';
 import { printed } from '../prints';
 import type { Point } from '../rig';
 import { type Detail, Sculpt } from '../Sculpt';
+import { TONES } from '../tones';
 import { foot } from '../wardrobe/shoes';
 
 const SILVER = 0xe9e4ee;
@@ -63,7 +64,7 @@ export const cane = (sculpt: Sculpt): void => {
   const path: Point[] = [[x, 0, z], [x, 0.4, z], [x, 0.56, z], [x, 0.615, z + 0.022], [x, 0.63, z + 0.068], [x, 0.6, z + 0.108], [x, 0.545, z + 0.112]];
   sculpt.loft({ sides: 5, bone: 'held', front: [1, 0, 0], color: ({ v }) => new Color(WOOD).lerp(new Color(0x7a4526), v < 0.4 ? 0.35 : 0), stations: path.map((at, index) => ({ at, x: index === 0 ? 0.015 : 0.019, z: index === 0 ? 0.015 : 0.019 })) });
   sculpt.loft({ sides: 5, bone: 'held', color: 0x2f2a3a, stations: [{ at: [x, 0, z], x: 0.022, z: 0.022 }, { at: [x, 0.045, z], x: 0.021, z: 0.021 }] });
-  sculpt.loft({ sides: 5, bone: 'held', color: 0xffc22e, stations: [{ at: [x, 0.47, z], x: 0.024, z: 0.024 }, { at: [x, 0.5, z], x: 0.024, z: 0.024 }] });
+  sculpt.loft({ sides: 5, bone: 'held', color: TONES.gold, stations: [{ at: [x, 0.47, z], x: 0.024, z: 0.024 }, { at: [x, 0.5, z], x: 0.024, z: 0.024 }] });
 };
 
 export const chair = (sculpt: Sculpt): void => {
@@ -71,11 +72,11 @@ export const chair = (sculpt: Sculpt): void => {
   const post = (from: Point, to: Point, size: number): void => {
     sculpt.loft({ sides: 4, turn: Math.PI / 4, bone: 'stand', color: paint, stations: [{ at: from, x: size, z: size }, { at: to, x: size, z: size }] });
   };
-  sculpt.box([0, 0.29, -0.01], [0.46, 0.05, 0.36], { bone: 'stand', color: 0xe9c46a });
+  sculpt.box([0, 0.29, -0.01], [0.46, 0.05, 0.36], { bone: 'stand', color: TONES.brass });
   for (const side of SIDES) {
     post([side * 0.19, 0, 0.13], [side * 0.19, 0.27, 0.13], 0.03);
     post([side * 0.21, 0, -0.17], [side * 0.24, 0.72, -0.265], 0.032);
-    sculpt.blob([side * 0.242, 0.74, -0.268], [0.032, 0.032, 0.032], 5, 3, { bone: 'stand', color: 0xffc22e });
+    sculpt.blob([side * 0.242, 0.74, -0.268], [0.032, 0.032, 0.032], 5, 3, { bone: 'stand', color: TONES.gold });
   }
   for (const y of [0.44, 0.62]) sculpt.box([0, y, -0.225 - (y - 0.44) * 0.12], [0.44, 0.06, 0.022], { bone: 'stand', color: paint });
 };
@@ -85,15 +86,13 @@ export function sculptHerminia(detail?: Detail): Sculpt {
   new FaceSculptor(sculpt, { ...FACE, ears: false }).head().nose().mouths('even');
   hairCap(sculpt, { color: SILVER, streak: 0xb9b0c8, lift: 0.03, columns: 16, rows: 1, flare: (around) => (Math.abs(around) > 0.8 ? -0.05 : 0), line: (around) => (Math.abs(around) > 0.95 ? 0 : 0.46 - Math.abs(around + 0.12) * 0.12 - Math.exp(-(((around - 0.42) / 0.2) ** 2)) * 0.07) });
   scarf(sculpt);
-  for (const side of SIDES) sculpt.blob([side * 0.278, 0.965, 0.115], [0.02, 0.034, 0.02], 5, 3, { bone: 'head', color: 0xffc22e, glow: 0.25 });
+  for (const side of SIDES) sculpt.blob([side * 0.278, 0.965, 0.115], [0.02, 0.034, 0.02], 5, 3, { bone: 'head', color: TONES.gold, glow: 0.25 });
   torso(sculpt, ({ y }) => JACKET.clone().lerp(NAVY, y < 0.52 ? 0.4 : 0), { from: 1, lift: 0.006 });
-  patch(sculpt, [FRONT - 0.05, FRONT + 0.05], [0.7, 0.82], 0.012, 2, 2, { color: 0xfff2dc });
+  patch(sculpt, [FRONT - 0.05, FRONT + 0.05], [0.7, 0.82], 0.012, 2, 2, { color: TONES.cream });
   belt(sculpt, [0.475, 0.535], 0.022, 0x27447f);
-  for (const height of [0.6, 0.665]) sculpt.blob([0, height, 0.158], [0.017, 0.017, 0.016], 5, 2, { bone: 'chest', color: 0xffc22e });
+  for (const height of [0.6, 0.665]) sculpt.blob([0, height, 0.158], [0.017, 0.017, 0.016], 5, 2, { bone: 'chest', color: TONES.gold });
   for (const side of SIDES) {
-    arm(sculpt, side, [0.062, 0.078, 0.074, 0.064, 0.058], ({ v }) => JACKET.clone().lerp(NAVY, v > 0.9 ? 1 : 0));
-    arm(sculpt, side, [0.045, 0.036, 0.02], 0xfff2dc, {}, 4);
-    hand(sculpt, side, FACE.skin);
+    dressedArm(sculpt, side, { sleeve: [0.062, 0.078, 0.074, 0.064, 0.058], cloth: ({ v }) => JACKET.clone().lerp(NAVY, v > 0.9 ? 1 : 0), wrist: [0.045, 0.036, 0.02], cuff: TONES.cream, skin: FACE.skin });
   }
   sculpt.loft({
     sides: 12,

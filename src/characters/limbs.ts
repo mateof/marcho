@@ -150,3 +150,18 @@ export function hand(sculpt: Sculpt, side: Side, color: number, pose: HandPose =
   });
   finger(sculpt, side, bone, color, [[0.352, 0.455, 0.062], [0.336, 0.428, 0.09], [0.342, 0.4, 0.099]], 0.021);
 }
+
+interface DressedArm {
+  sleeve: readonly number[];
+  cloth: Paint;
+  wrist: readonly number[];
+  cuff?: number;
+  skin: number;
+  pose?: HandPose;
+}
+
+export function dressedArm(sculpt: Sculpt, side: Side, { sleeve, cloth, wrist, skin, cuff = skin, pose }: DressedArm): void {
+  arm(sculpt, side, sleeve, cloth);
+  arm(sculpt, side, wrist, cuff, {}, sleeve.length - 1);
+  hand(sculpt, side, skin, pose);
+}

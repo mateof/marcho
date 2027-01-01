@@ -6,10 +6,11 @@ import { MORPHS } from '../morphs';
 import { printed } from '../prints';
 import { type BoneSpec, HEAD, type Point } from '../rig';
 import { type Detail, Sculpt, type Station } from '../Sculpt';
+import { TONES } from '../tones';
 
 const TURQUOISE = new Color(0x1fa6a0);
 const DEEP = new Color(0x147a80);
-const CREAM = new Color(0xfff2dc);
+const CREAM = new Color(TONES.cream);
 const PINK = 0xff6fa3;
 
 export const CHELO_MORPHS = [...MORPHS, 'call'] as const;
@@ -51,7 +52,7 @@ const driver = (sculpt: Sculpt): void => {
   };
   for (const above of [true, false]) piece.grid({ columns: 8, rows: 1, bone: 'head', color: above ? 0xff8ab8 : 0xc4457a, at: brim(above) });
   sculpt.merge(piece.scaled(0.82, [HEAD.x, HEAD.y, HEAD.z], [DRIVER[0], DRIVER[1], DRIVER[2]]));
-  sculpt.loft({ sides: 6, bone: 'arm', front: [0, 1, 0], color: ({ v }) => new Color(v > 0.6 ? FACE.skin : 0xffc22e), stations: [{ at: [0.62, 0.95, 0.26], x: 0.065, z: 0.065 }, { at: [0.8, 0.99, 0.29], x: 0.06, z: 0.06 }, { at: [0.88, 1.1, 0.32], x: 0.046, z: 0.046 }, { at: [0.9, 1.2, 0.33], x: 0.04, z: 0.04 }, { at: [0.9, 1.21, 0.33], x: 0, z: 0 }] });
+  sculpt.loft({ sides: 6, bone: 'arm', front: [0, 1, 0], color: ({ v }) => new Color(v > 0.6 ? FACE.skin : TONES.gold), stations: [{ at: [0.62, 0.95, 0.26], x: 0.065, z: 0.065 }, { at: [0.8, 0.99, 0.29], x: 0.06, z: 0.06 }, { at: [0.88, 1.1, 0.32], x: 0.046, z: 0.046 }, { at: [0.9, 1.2, 0.33], x: 0.04, z: 0.04 }, { at: [0.9, 1.21, 0.33], x: 0, z: 0 }] });
   sculpt.blob([0.9, 1.24, 0.335], [0.05, 0.065, 0.055], 6, 3, { bone: 'arm', color: FACE.skin });
 };
 
@@ -84,12 +85,12 @@ const shell = (sculpt: Sculpt): void => {
       const along = above === flank > 0 ? 1 - u : u;
       return new Vector3(flank * (0.76 + v * 0.17), 1.48 - v * 0.1 - (above ? 0 : 0.01), -0.9 + along * 0.96);
     };
-    for (const above of [true, false]) sculpt.grid({ columns: stripes, rows: 1, relief: 'flat', bone: 'body', color: ({ u }) => new Color(Math.round(u * stripes) % 2 ? 0xfffaf0 : PINK), at: awning(above) });
+    for (const above of [true, false]) sculpt.grid({ columns: stripes, rows: 1, relief: 'flat', bone: 'body', color: ({ u }) => new Color(Math.round(u * stripes) % 2 ? TONES.white : PINK), at: awning(above) });
     sculpt.blob([flank * 0.46, 0.6, 1.04], [0.11, 0.11, 0.06], 7, 2, { bone: 'body', color: 0xfff0b0, glow: 0.3 });
     sculpt.hidden('call', [flank * 0.46, 0.6, 0.98], (piece) => piece.blob([flank * 0.46, 0.6, 1.07], [0.15, 0.15, 0.06], 7, 3, { bone: 'body', color: 0xffe060, glow: 0.9 }));
   }
   sculpt.loft({ sides: 5, bone: 'body', front: [0, 0, 1], color: ({ u }) => new Color(PINK).lerp(new Color(0xffb0cc), Math.round(u * 5) % 2 ? 0.5 : 0), stations: [[-0.76, 0.98, 0], [-0.74, 1.02, 0.09], [-0.4, 1.1, 0.11], [0, 1.12, 0.11], [0.4, 1.1, 0.11], [0.74, 1.02, 0.09], [0.76, 0.98, 0]].map(([x, z, size]) => ({ at: [x, 0.3, z] as const, x: size, z: size })) });
-  sculpt.box([0, 0.47, 1.07], [0.34, 0.1, 0.03], { bone: 'body', color: 0xfffaf0 });
+  sculpt.box([0, 0.47, 1.07], [0.34, 0.1, 0.03], { bone: 'body', color: TONES.white });
   sculpt.blob([-0.03, 0.47, 1.09], [0.06, 0.028, 0.01], 6, 2, { bone: 'body', color: 0x1b5f6b });
 };
 
@@ -98,17 +99,17 @@ const wheels = (sculpt: Sculpt): void => {
     for (const side of SIDES) {
       const out = (x: number, size: number): Station => ({ at: [side * x, WHEEL, z], x: size, z: size });
       const rings = [out(0.5, 0), out(0.5, WHEEL), out(0.71, WHEEL), out(0.725, WHEEL * 0.72), out(0.735, WHEEL * 0.6), out(0.75, 0)];
-      sculpt.loft({ sides: 10, bone: index ? 'wheelsBack' : 'wheelsFront', front: [0, 1, 0], color: ({ u, v }) => new Color(v > 0.7 ? (Math.round(u * 10) % 5 ? 0xfff2dc : 0xff6fa3) : 0x33304a), stations: rings });
+      sculpt.loft({ sides: 10, bone: index ? 'wheelsBack' : 'wheelsFront', front: [0, 1, 0], color: ({ u, v }) => new Color(v > 0.7 ? (Math.round(u * 10) % 5 ? TONES.cream : 0xff6fa3) : 0x33304a), stations: rings });
     }
   });
 };
 
 const rooftop = (sculpt: Sculpt): void => {
-  sculpt.loft({ sides: 10, bone: 'horn', front: [0, 1, 0], color: ({ v }) => new Color(v > 0.9 ? 0xffc22e : 0xf4f0ff), stations: [{ at: [0, 1.72, -0.14], x: 0.045, z: 0.045 }, { at: [0, 1.72, 0.06], x: 0.065, z: 0.065 }, { at: [0, 1.73, 0.26], x: 0.17, z: 0.17 }, { at: [0, 1.73, 0.28], x: 0.18, z: 0.18 }] });
+  sculpt.loft({ sides: 10, bone: 'horn', front: [0, 1, 0], color: ({ v }) => new Color(v > 0.9 ? TONES.gold : 0xf4f0ff), stations: [{ at: [0, 1.72, -0.14], x: 0.045, z: 0.045 }, { at: [0, 1.72, 0.06], x: 0.065, z: 0.065 }, { at: [0, 1.73, 0.26], x: 0.17, z: 0.17 }, { at: [0, 1.73, 0.28], x: 0.18, z: 0.18 }] });
   sculpt.blob([0, 1.73, 0.268], [0.158, 0.158, 0.014], 9, 2, { bone: 'horn', color: 0x9a2f3c, shade: 0.2 });
   sculpt.box([0, 1.6, 0.02], [0.08, 0.16, 0.08], { bone: 'horn', color: 0x6a6480 });
   [0.36, 0.5].forEach((far, index) => {
-    sculpt.hidden('call', [0, 1.73, 0.2], (piece) => piece.loft({ sides: 4, bone: 'horn', front: [0, 1, 0.01], color: 0xffd257, glow: 0.7, stations: Array.from({ length: 7 }, (_, step) => {
+    sculpt.hidden('call', [0, 1.73, 0.2], (piece) => piece.loft({ sides: 4, bone: 'horn', front: [0, 1, 0.01], color: TONES.paleGold, glow: 0.7, stations: Array.from({ length: 7 }, (_, step) => {
       const turn = -1 + step / 3;
       const reach = 0.17 + index * 0.09;
       return { at: [Math.sin(turn) * reach, 1.75, far + 0.02 + Math.cos(turn) * reach * 0.6] as const, x: step % 6 ? 0.024 : 0, z: step % 6 ? 0.024 : 0 };
@@ -124,7 +125,7 @@ const rooftop = (sculpt: Sculpt): void => {
   });
   sculpt.box([0, 1.6, -0.34], [0.14, 0.12, 0.3], { bone: 'body', color: 0x6a6480 });
   for (const side of SIDES) {
-    sculpt.blob([side * 0.105, 1.83, -0.12], [0.03, 0.045, 0.045], 6, 4, { bone: 'fish', color: 0xfffaf0 });
+    sculpt.blob([side * 0.105, 1.83, -0.12], [0.03, 0.045, 0.045], 6, 4, { bone: 'fish', color: TONES.white });
     sculpt.blob([side * 0.125, 1.83, -0.11], [0.018, 0.026, 0.026], 5, 2, { bone: 'fish', color: 0x140a1c });
     sculpt.blob([side * 0.46, 0.98, -1.09], [0.09, 0.06, 0.05], 6, 3, { bone: 'body', color: 0xff5a4a, glow: 0.3 });
   }

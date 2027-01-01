@@ -1,9 +1,9 @@
 import { Vector3 } from 'three';
+import { TAU } from '../math';
 import { printed } from '../prints';
 import type { Sculpt } from '../Sculpt';
 import type { Mend } from './pieces';
 
-const TAU = Math.PI * 2;
 const WIDE = 0.14;
 const TALL = 0.115;
 

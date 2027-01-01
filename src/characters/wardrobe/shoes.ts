@@ -2,6 +2,7 @@ import { Color } from 'three';
 import { type Side, SIDES, shoeBone } from '../limbs';
 import type { Paint, Sculpt } from '../Sculpt';
 import type { Piece, ShoesId } from './pieces';
+import { TONES } from '../tones';
 
 type Ring = readonly [z: number, height: number, half: number, tall: number];
 
@@ -59,9 +60,9 @@ const wellies: Piece = (sculpt) => {
 
 const gaiters: Piece = (sculpt) => {
   for (const side of SIDES) {
-    foot(sculpt, side, [[-0.082, 0.045, 0, 0], [-0.068, 0.045, 0.054, 0.045], [0.07, 0.044, 0.068, 0.043], [0.14, 0.038, 0.052, 0.034], [0.158, 0.035, 0, 0]], soled(0x6a3d2c, 0xe9c46a, 0.024));
+    foot(sculpt, side, [[-0.082, 0.045, 0, 0], [-0.068, 0.045, 0.054, 0.045], [0.07, 0.044, 0.068, 0.043], [0.14, 0.038, 0.052, 0.034], [0.158, 0.035, 0, 0]], soled(0x6a3d2c, TONES.brass, 0.024));
     ankle(sculpt, side, [[0.056, 0.07], [0.12, 0.062], [0.19, 0.08]], ({ v }) => new Color(v > 0.85 ? 0xc4262e : 0x2f2438));
-    sculpt.blob([side * 0.168, 0.125, 0.012], [0.01, 0.01, 0.01], 4, 2, { bone: shoeBone(side), color: 0xffd257 });
+    sculpt.blob([side * 0.168, 0.125, 0.012], [0.01, 0.01, 0.01], 4, 2, { bone: shoeBone(side), color: TONES.paleGold });
   }
 };
 

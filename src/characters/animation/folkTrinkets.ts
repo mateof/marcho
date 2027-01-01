@@ -1,11 +1,10 @@
 import { type DogId, DOG_MOUTHS } from '../beasts/dogs';
 import { SIDES } from '../limbs';
-import { smooth } from '../math';
+import { smooth, TAU } from '../math';
 import type { Point } from '../rig';
 import { BARKS, BEAST_WARNS, XABARIL_UNRAVELS } from './beastClips';
 import { NECORA_WARNS } from './creatureClips';
 import { PARROT_SQUAWKS } from './evaristoClips';
-import { TAU } from './pose';
 import { cloud, type Trinket, tune } from './trinkets';
 import { CHELO_CALLS, CHELO_SHOUTS, FARRUCO_PLAYS, FUCO_CREAKS, REMEDIOS_STEAMS } from './villagerClips';
 

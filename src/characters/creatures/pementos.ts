@@ -2,6 +2,7 @@ import { Color } from 'three';
 import type { BoneSpec, Point } from '../rig';
 import { type Detail, Sculpt } from '../Sculpt';
 import { beadEye } from './eyes';
+import { TONES } from '../tones';
 
 const GREEN = new Color(0x4f9a35);
 const LEAF = new Color(0x9ad04f);
@@ -40,7 +41,7 @@ export function sculptPementos(detail?: Detail): Sculpt {
       piece.loft({ sides: 6, bone: 'root', shade: 0, glow, color: ({ v }) => new Color(tone).lerp(new Color(0xff5a2a), v * 0.8), stations: [{ at: [x, base, z], x: size * 0.5, z: size * 0.5 }, { at: [x, base + tall * 0.25, z], x: size, z: size }, { at: [x + 0.03, base + tall * 0.6, z], x: size * 0.6, z: size * 0.6 }, { at: [x - 0.03, base + tall, z], x: 0, z: 0 }] });
     };
     tongue(GRILL + 0.42, 0.26, 1.05, 0xffb02e, 0.9);
-    for (const side of [-1, 1]) piece.loft({ sides: 5, bone: 'root', shade: 0, glow: 0.8, color: ({ v }) => new Color(0xffd257).lerp(new Color(0xff5a2a), v), stations: [{ at: [x + side * 0.1, GRILL + 0.38, z], x: 0.08, z: 0.08 }, { at: [x + side * 0.3, GRILL + 0.6, z], x: 0.13, z: 0.13 }, { at: [x + side * 0.36, GRILL + 0.98, z], x: 0, z: 0 }] });
+    for (const side of [-1, 1]) piece.loft({ sides: 5, bone: 'root', shade: 0, glow: 0.8, color: ({ v }) => new Color(TONES.paleGold).lerp(new Color(0xff5a2a), v), stations: [{ at: [x + side * 0.1, GRILL + 0.38, z], x: 0.08, z: 0.08 }, { at: [x + side * 0.3, GRILL + 0.6, z], x: 0.13, z: 0.13 }, { at: [x + side * 0.36, GRILL + 0.98, z], x: 0, z: 0 }] });
   });
   return sculpt;
 }

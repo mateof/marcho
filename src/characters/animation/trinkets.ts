@@ -1,8 +1,7 @@
-import { smooth } from '../math';
+import { smooth, TAU } from '../math';
 import type { PersonId } from '../people';
 import type { Point } from '../rig';
 import { CLAPS, DIZZY_SECONDS, JUGGLE_BEAT, JUGGLE_SECONDS, KISS_SECONDS, NOTE_BEAT, type PlayerClip, SQUEAK_SECONDS, WAVE_HITS } from './playerClips';
-import { TAU } from './pose';
 
 export const TRINKET_KINDS = ['skein', 'potato', 'moth', 'splash', 'puff', 'fish', 'note', 'shout'] as const;
 export type TrinketKind = (typeof TRINKET_KINDS)[number];
