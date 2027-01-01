@@ -45,6 +45,7 @@ npm run balance
 - `npm run dev` also serves `/tools/cover/`, which draws `public/cover.png` and `public/icon.png` to download. It is not part of the build either.
 - `npm run dev` also serves `/tools/postcard/`, which draws the postcard of a map to download. It takes `?map=porto&seed=4&radius=9&out=5`. It is not part of the build either.
 - `npm run balance` generates 10,000 mazes per difficulty, checks every rule, walks the routes and races the rivals. `npm run balance 300` is enough while changing things, and `npm run balance 300 porto` studies the map it is given.
+- `npm run art save before.json` writes down what every house, landmark, farewell, floor, wall, boat, garment, character and clip looks like. `npm run art compare before.json` names the ones that have changed since. It does not see lights or shaders.
 - `npm run check` runs types, tests and build.
 
 ### Layout
