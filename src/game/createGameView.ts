@@ -6,12 +6,14 @@ import type { Speech } from '../render/effects/Bubbles';
 import { firstGuess, QUALITY_PRESETS, QualityGovernor, type QualityLevel } from '../render/quality';
 import { Showroom } from '../render/Showroom';
 import { WorldView } from '../render/WorldView';
+import { IDLE_INPUT } from '../sim/match';
 import { levelSteps } from '../sim/maze/generate';
 import { NO_TRICKS } from '../sim/tricks';
 import { MATCH, TICK_RATE } from '../sim/tuning';
 import type { Level, MatchState } from '../sim/types';
 import type { FreeScene, GameView, MatchSetup } from './contract';
 import { MatchRun } from './MatchRun';
+import { OnlineRun } from './OnlineRun';
 
 const SLICE_MS = 10;
 const LONGEST_FRAME = 0.1;
@@ -39,7 +41,7 @@ export interface MeasuredGameView extends GameView {
 
 interface Playing {
   world: WorldView;
-  run: MatchRun;
+  run: MatchRun | OnlineRun;
 }
 
 type Mode = 'nothing' | 'match' | 'backdrop' | 'character';
@@ -146,7 +148,7 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
       world.rig.resize(Math.max(1, clientWidth), Math.max(1, clientHeight));
       world.isReduced = isReduced;
       world.setShadows(QUALITY_PRESETS[governor.level].shadowSize);
-      const run = new MatchRun(level, setup);
+      const run = setup.link ? new OnlineRun(level, setup, setup.link) : new MatchRun(level, setup);
       world.update(run.snapshot(), 0);
       await renderer.compileAsync(world.scene, world.rig.camera);
       checkTurn();
@@ -186,7 +188,7 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
   };
 
   const drawPlaying = ({ world, run }: Playing, delta: number): void => {
-    const isMoving = isRunning && !isPaused;
+    const isMoving = isRunning && (!isPaused || run.isOnline);
     const events = isMoving ? run.advance(delta) : [];
     for (const event of events) world.react(event);
     world.update(run.snapshot(), isMoving ? delta : 0);
@@ -239,6 +241,10 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
     },
     setPaused(paused) {
       isPaused = paused;
+      if (playing?.run.isOnline) {
+        if (paused) playing.run.input = IDLE_INPUT;
+        return;
+      }
       before = null;
     },
     skipOverview() {

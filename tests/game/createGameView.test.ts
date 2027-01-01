@@ -3,10 +3,13 @@ import { PEOPLE } from '../../src/characters/people';
 import type { GameView, MatchSetup } from '../../src/game/contract';
 import { createGameView } from '../../src/game/createGameView';
 import { MatchRun } from '../../src/game/MatchRun';
+import { OnlineRun } from '../../src/game/OnlineRun';
+import { OnlineRoom } from '../../src/net/OnlineRoom';
 import { Showroom } from '../../src/render/Showroom';
 import { WorldView } from '../../src/render/WorldView';
 import type { MatchState } from '../../src/sim/types';
 import { stubCanvas } from '../support/blankCanvas';
+import { CALM, FakeClock, FakeServer, raceOf } from '../support/fakeRoom';
 
 const { drawn, asked } = vi.hoisted(() => ({ drawn: [] as unknown[], asked: [] as unknown[] }));
 
@@ -115,6 +118,31 @@ describe('createGameView', () => {
     view.setPaused(false);
     pass(0.1);
     expect(seen[length] - seen[length - 1]).toBeLessThan(5);
+  });
+
+  it('goes on with a race online behind the menu, with the own player still', async () => {
+    const clock = new FakeClock();
+    const link = new OnlineRoom(new FakeServer(clock, 1).join(CALM), () => clock.now);
+    const race = raceOf({ map: 'porto', difficulty: 'easy', seed: 1 }, 1, 1);
+    const ask = vi.spyOn(OnlineRun.prototype, 'advance');
+    const seen = ticks();
+    await view.prepare({ ...race, own: 0, link }, () => {});
+    clock.pass(100);
+    link.startRace(race);
+    view.start();
+    const passOnline = (seconds: number): void => {
+      for (let frame = 0; frame < seconds * 60; frame++) {
+        clock.pass(1000 / 60);
+        pass(1 / 60);
+      }
+    };
+    passOnline(1);
+    view.setInput({ x: 127, z: 0, jump: false, act: false, item: false });
+    const before = seen.at(-1)!;
+    view.setPaused(true);
+    passOnline(1);
+    expect(seen.at(-1)! - before).toBeGreaterThan(50);
+    expect((ask.mock.contexts[0] as OnlineRun).input.x).toBe(0);
   });
 
   it('abandons a loading when another match takes its place, and gives back what it had built', async () => {

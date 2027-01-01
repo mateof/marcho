@@ -18,6 +18,7 @@ export function levelFor({ map, difficulty, seed, round }: MatchSetup): Level {
 export class MatchRun {
   readonly state: MatchState;
   readonly isShowcase: boolean;
+  readonly isOnline = false;
   input: PlayerInput = IDLE_INPUT;
   private readonly seats: Seat[];
   private before: Moment;

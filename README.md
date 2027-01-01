@@ -64,6 +64,7 @@ npm run balance
 | `src/render/maps` | The look of each map: its four zones, light, sea, square, farewell, postcard and miniature, its houses if it is a town and who takes the place of whom |
 | `src/render/hazards` | Models of the hazards by `kind`, in `../roles.ts`; if a kind has no model, the one of its mechanic, and if the map has a `guise` for it, that one |
 | `src/game` | `createGameView(canvas)`: the contract with the screens, the steps of the race and the menu scenes |
+| `src/net` | The race between several devices: what a room shares, the record of the race and the way to the rooms of Trebello |
 | `src/shell` | The way through the screens, the match to prepare and what is said about it |
 | `src/ui` | Screens, race display and touch controls, in plain DOM and CSS |
 | `src/input` | Keyboard, gamepads and touch turned into `PlayerInput` and menu commands |
@@ -365,6 +366,16 @@ The limit is 5 %. The first one is out after 62 to 70 seconds, each seat wins fr
 The time without control must not grow by more than 25 %, and in Redes on hard it does: it goes from 0.16 to 0.23 seconds for each minute of race, 38 % more. It is accepted because there is almost none to begin with: what is added is less than a tenth of a second a minute.
 
 Taking one item out of the fair moves the median by less than 3 %. The ink is the one that weighs the most: without it everybody is 2.5 % quicker. One item given at second 20 wins its owner from none to five more races in a hundred; the herbs are the strongest, and the ink gives half of that. The rivals hardly make use of the garlic, because they already keep away from the chaser: it is for people.
+
+### Racing online
+
+The rooms belong to Trebello: `src/net/trebello.ts` looks for `window.trebello.realtime` and, if it is not there, nobody can race online. Nothing else in the game looks for it, so a race alone opens no connection.
+
+Every device plays the whole race. The room only puts the inputs in order, step by step, and tells on which step somebody lost the connection. `Timeline` keeps that record and `Course` plays it: the same record gives the same race everywhere, rivals included. `OnlineRun`, which takes the place of `MatchRun` when the setup has a `link`, draws a `Forecast` instead: a copy of the last confirmed step in which the own inputs count at once and everybody else goes on as they were. Each time the record grows the forecast is made again, and `Easing` hides the difference.
+
+The own sounds are heard when they are foreseen and the rest when they are confirmed; `Heard` keeps any from being heard twice. After half a second without connection a seat stands still, and after eight seconds a machine takes it until its person comes back. Every 600 steps whoever leads sends the fingerprint of the race: a device that differs plays the record again once and, if it still differs, warns and takes the result of whoever leads.
+
+`tests/support/fakeRoom.ts` is a room with a clock of its own and a network as bad as wanted, always the same for the same seed.
 
 ### Adding a map
 
