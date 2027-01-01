@@ -60,6 +60,7 @@ npm run balance
 | `src/sim/ai` | Rivals. They decide from what they see and remember, never from the level. After two minutes they recall the map that everybody saw in the overview |
 | `src/render` | The world in 3D. It reads the race and never writes to it |
 | `src/render/maze` | Walls or houses, floors, coast, landmarks and exits, by zone, for any map |
+| `src/render/kit` | The pieces that the maps share: materials, houses, floors, shores and landmarks |
 | `src/render/maps` | The look of each map: its four zones, light, sea, square, farewell, postcard and miniature, its houses if it is a town and who takes the place of whom |
 | `src/render/hazards` | Models of the hazards by `kind`, in `../roles.ts`; if a kind has no model, the one of its mechanic, and if the map has a `guise` for it, that one |
 | `src/game` | `createGameView(canvas)`: the contract with the screens, the steps of the race and the menu scenes |
@@ -70,11 +71,29 @@ npm run balance
 | `src/i18n` | Texts in Galician, Spanish and English |
 | `src/storage` | The saved profile |
 | `src/lettering` | The typeface of the titles, made in code |
-| `tools` | Balance, the map, the world, the flat test view, the cover and the postcards |
+| `tools` | Balance, the map, the world, the flat test view, the cover, the postcards and the look of every piece |
 
 ### Changing the view
 
 `src/main.ts` creates the view in one line. `createGameView` draws the world in 3D and `tools/shell/flatView.ts` is a flat view with the real race, only to try the menus; any other needs to keep `GameView`. The screens tell the view with `setFreeArea` which part they leave free for the backdrop, the overview and the race, and with `setCovered` what the race display and the touch controls cover, so that the marks at the edge of the screen keep clear. During a race every screen shows the same amount of ground, whatever its shape. A neighbour, an event or a garment without its own text or sound does not break anything: it goes unnamed or silent.
+
+### Where to change the look
+
+What several maps or characters share is written once, so one change reaches all of them:
+
+| To change | Go to |
+| --- | --- |
+| A material: lime, glass, stone, wood, tiles | `src/render/kit/materials.ts` |
+| The body of a house, or its windows, balconies and galleries | `src/render/kit/houses.ts` and `facade.ts`. What each map puts on its fronts is in its own `houses.ts` |
+| The puddles, grass, waves and slabs of a floor | `src/render/kit/floors.ts`. Their colours are in the `floors.ts` of each map |
+| The outline of a shore | `src/render/kit/shores.ts` |
+| A landmark that appears in more than one place, such as the granary, the boats or the palm tree | `src/render/kit/landmarks/`. The rest are in the `landmarks/` of their map |
+| A tone that several characters wear | `src/characters/tones.ts` |
+| The sleeves and hands of the neighbours | `dressedArm`, in `src/characters/limbs.ts` |
+
+Save the look with `npm run art save before.json` first. `npm run art compare before.json` then names every piece that the change has reached.
+
+A piece enters `kit` when a second map needs it. Porto Marchar and Redes still have their own glass, stone, doors and tiles, side by side in `materials.ts`.
 
 ### Maps that are on their way
 
@@ -345,6 +364,8 @@ Taking one item out of the fair moves the median by less than 3 %. The ink is th
 
 1. Write its `MapRules` in `src/sim/maps/<map>.ts` and add it to `RULES_BY_MAP` in `src/sim/maps/index.ts`.
 2. Write its `MapLook` in `src/render/maps/<map>/`, with a postcard of 640 by 360, and add it to `LOOKS` in `src/render/maps/index.ts`. The names of its zones go in `src/i18n/bubbles.ts`.
+
+The tests in `tests/maps` study every map in `PLAYABLE_MAPS`, so a new one is measured as soon as it has its rules and its look.
 
 Nothing of the maze may be fixed for a place: not its layout, its exits, its solid blocks or its slopes. All of it comes out of the seed, and every race has a new one, so that knowing a place by heart gives no advantage. What makes a place recognisable is its pieces, its colours and what surrounds the maze. A test draws several mazes of each map and fails if the walls of two are the same or an exit never moves.
 
