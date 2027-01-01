@@ -1,33 +1,14 @@
 import type { ShapeBuilder } from '../../../core/ShapeBuilder';
-import { arcade } from '../../../kit/arcade';
-import { sash } from '../../../kit/landmarks/buildings';
+import { ARCADE_HOUSE, type ArcadeHouse, arcadeHouse } from '../../../kit/landmarks/buildings';
 import { fairyLights, laundry } from '../../../kit/landmarks/street';
 import { CLOTHES, MATERIALS } from '../../../kit/materials';
 import { BULBS, TONES } from '../tones';
 
-interface SailorHouse {
-  width: number;
-  bays: number;
-  floors: number;
-  coat: number;
-}
+const FRONT = ARCADE_HOUSE.depth / 2 + 0.34;
 
-const DEPTH = 2.2;
-const GROUND = 1.6;
-const FLOOR = 1.25;
-
-export function sailorHouse(shape: ShapeBuilder, x: number, { width, bays, floors, coat }: SailorHouse): void {
-  const height = GROUND + floors * FLOOR;
-  const front = DEPTH / 2;
-  shape.box([width, height, DEPTH], coat, { at: [x, height / 2, 0], glow: 0.12 }, 0.04);
-  arcade(shape, { x, z: front, width: width * 0.98, height: GROUND - 0.1, out: 0.5, bays, pillar: 0.26 }, { stone: TONES.trim, step: TONES.trim, glow: 0.1 });
-  for (let floor = 0; floor < floors; floor++) {
-    const y = GROUND + (floor + 0.5) * FLOOR;
-    for (let bay = 0; bay < bays; bay++) sash(shape, x + ((bay + 0.5) / bays - 0.5) * width * 0.94, y + 0.06, front, 0.44, 0.74, bay % 2 === 0);
-  }
-  shape.roof([DEPTH + 0.6, 1, width + 0.1], TONES.tile, { at: [x, height, 0], turn: [0, Math.PI / 2, 0] });
-  shape.box([0.4, 0.9, 0.4], TONES.granite, { at: [x + width * 0.3, height + 0.8, -0.3] }, 0.03);
-  fairyLights(shape, [x - width / 2, height - 0.02, front + 0.34], [x + width / 2, height - 0.02, front + 0.34], { count: bays * 2 + 1, size: 0.22, sag: 0.1, colours: BULBS });
+export function sailorHouse(shape: ShapeBuilder, x: number, { width, bays, floors, coat }: Pick<ArcadeHouse, 'width' | 'bays' | 'floors' | 'coat'>): void {
+  const eaves = arcadeHouse(shape, x, { width, bays, floors, coat, trim: TONES.trim, tiles: TONES.tile, chimney: TONES.granite }) - 0.02;
+  fairyLights(shape, [x - width / 2, eaves, FRONT], [x + width / 2, eaves, FRONT], { count: bays * 2 + 1, size: 0.22, sag: 0.1, colours: BULBS });
 }
 
 export function arcadeRow(shape: ShapeBuilder): void {
