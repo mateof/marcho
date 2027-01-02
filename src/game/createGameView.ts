@@ -75,11 +75,14 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
   let isReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let isDisposed = false;
   let turn = 0;
+  let loadingTurn: number | null = null;
+  let isStillDrawn = false;
   let request = 0;
   let before: number | null = null;
   let lastReport: FrameReport | null = null;
 
   const applyQuality = (): void => {
+    isStillDrawn = false;
     const { pixelRatio, shadowSize, effects } = QUALITY_PRESETS[governor.level];
     renderer.setPixelRatio(Math.min(devicePixelRatio, pixelRatio));
     playing?.world.setShadows(shadowSize);
@@ -93,6 +96,7 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
   };
 
   const fit = (): void => {
+    isStillDrawn = false;
     const { clientWidth, clientHeight } = canvas;
     if (clientWidth === 0 || clientHeight === 0) return;
     renderer.setSize(clientWidth, clientHeight, false);
@@ -116,6 +120,8 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
 
   const assemble = async (setup: MatchSetup, showcaseRadius: number | undefined, onProgress: (share: number) => void): Promise<Playing> => {
     const mine = ++turn;
+    loadingTurn = mine;
+    isStillDrawn = false;
     if (mode === 'match') isRunning = false;
     const checkTurn = (): void => {
       if (mine !== turn || isDisposed) throw new DOMException('Another scene took its place', 'AbortError');
@@ -142,6 +148,8 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
     const level = await inSlices(levelSteps(setup.difficulty, setup.seed, setup.round, setup.map), () => {});
     const world = await inSlices(WorldView.assemble({ level, entrants, atlas, speech: options.speech ?? null, showcaseRadius }), onProgress);
     try {
+      await nextFrame();
+      checkTurn();
       const { clientWidth, clientHeight } = canvas;
       world.rig.resize(Math.max(1, clientWidth), Math.max(1, clientHeight));
       world.isReduced = isReduced;
@@ -162,6 +170,7 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
     clearPlaying();
     playing = next;
     mode = nextMode;
+    loadingTurn = null;
     isRunning = nextMode === 'backdrop';
     isPaused = false;
     before = null;
@@ -187,6 +196,8 @@ export function createMeasuredGameView(canvas: HTMLCanvasElement, options: GameV
 
   const drawPlaying = ({ world, run }: Playing, delta: number): void => {
     const isMoving = isRunning && !isPaused;
+    if (loadingTurn === turn && !isMoving && isStillDrawn) return;
+    isStillDrawn = true;
     const events = isMoving ? run.advance(delta) : [];
     for (const event of events) world.react(event);
     world.update(run.snapshot(), isMoving ? delta : 0);

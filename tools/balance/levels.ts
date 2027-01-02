@@ -27,7 +27,7 @@ function isWithin(value: number, [fewest, most]: readonly [number, number]): boo
   return value >= fewest && value <= most;
 }
 
-function routeProblems(level: Level, { longRoute }: MazeRules): string[] {
+function routeProblems(level: Level, { longRoute, shortSaves }: MazeRules): string[] {
   const problems: string[] = [];
   const fromCentre = distancesFrom(level, [centreCell(level.size)]).steps;
   const long = level.exits.find(({ kind }) => kind === 'long')!;
@@ -39,7 +39,8 @@ function routeProblems(level: Level, { longRoute }: MazeRules): string[] {
   for (const exit of level.exits) {
     const steps = exit.path.length - 1;
     if (fromCentre[exit.cell] !== steps) problems.push(`${exit.kind} route is not the shortest way`);
-    if (exit.kind !== 'long' && !isWithin(longest - steps, CELLS_SAVED[exit.kind])) {
+    const saves = exit.kind === 'short' ? shortSaves[level.difficulty] : CELLS_SAVED.middle;
+    if (exit.kind !== 'long' && !isWithin(longest - steps, saves)) {
       problems.push(`${exit.kind} route of ${steps} cells beside a long one of ${longest}`);
     }
     if (exit.hazards.length < FEWEST_HAZARDS[exit.kind]) problems.push(`${exit.kind} route with ${exit.hazards.length} hazards`);

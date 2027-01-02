@@ -57,7 +57,7 @@ describe('the blocks', () => {
     let found = 0;
     for (let attempt = 0; attempt < 400 && found < 5; attempt++) {
       const grid = carve(EASY_SIZE, random);
-      const routes = openRoutes(grid, BLOCKS.longRoute.easy, random);
+      const routes = openRoutes(grid, BLOCKS.longRoute.easy, BLOCKS.shortSaves.easy, random);
       if (!routes) continue;
       fillDeadEnds(grid, routes, { longest: 4 });
       const territory = findTerritory(grid, routes, 'easy', random);

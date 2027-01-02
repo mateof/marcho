@@ -1,6 +1,7 @@
 import { Color, DirectionalLight, HemisphereLight, Matrix4, Mesh, PlaneGeometry, Scene, ShaderMaterial, type Texture, Vector3 } from 'three';
 import { createCharacterMaterial } from '../characters/characterMaterial';
 import { lengthOf } from '../sim/math';
+import { SIDES } from '../sim/maze/grid';
 import { centreX, centreZ } from '../sim/space';
 import { LOOKOUT, MATCH, MAZE, RELIEF, RULES } from '../sim/tuning';
 import { isComingAt, isStillHarmlessTo } from '../sim/tricks/shells';
@@ -24,7 +25,8 @@ import { GroundEffects } from './effects/GroundEffects';
 import { InkLayer } from './effects/InkLayer';
 import { markPixels, OwnMark } from './effects/OwnMark';
 import { PaintTracks } from './effects/PaintTracks';
-import { CONFETTI, CREAM, DUST, KNOCK, Particles, SPLASH, WOOL } from './effects/Particles';
+import { Rain } from './effects/Rain';
+import { CONFETTI, CREAM, DUST, KNOCK, LEAVES, Particles, SPLASH, WOOL } from './effects/Particles';
 import { Pickups } from './effects/Pickups';
 import { Vignette } from './effects/Vignette';
 import { Cloakroom } from './hazards/Cloakroom';
@@ -38,7 +40,7 @@ import { RING } from './lambona/FallMarks';
 import { Lambonas } from './lambona/Lambonas';
 import { lookOf, type MapLook, type PlazaLook, shownAs } from './maps';
 import { buildCoast } from './maze/coast';
-import { type Decal, Decals } from './maze/Decals';
+import { type Decal, type DecalKind, Decals } from './maze/Decals';
 import { BEACONS_LIT_AT, exitPlace, Exits, UPRIGHT_ROOM } from './maze/Exits';
 import { Floor } from './maze/Floor';
 import { buildLandmarks } from './maze/landmarks';
@@ -46,6 +48,7 @@ import { type GroundAt, groundOf } from './maze/ground';
 import { Gulls } from './maze/Gulls';
 import { ReliefView } from './maze/ReliefView';
 import { RideStage } from './maze/RideStage';
+import { Land } from './maze/Land';
 import { Sea } from './maze/Sea';
 import { Signpost } from './maze/Signpost';
 import { layTown } from './maze/town';
@@ -69,6 +72,8 @@ const MOST_OF_THE_MAP = 0.4;
 const DETAIL_REACH = 32;
 const GUIDE_TICKS = 180;
 const STEP_SECONDS = 0.26;
+const SHED: Partial<Record<string, typeof KNOCK>> = { xabaril: WOOL, sebesaurio: LEAVES };
+const DEN_MARKS: Partial<Record<string, DecalKind>> = { evaristo: 'suitcase', tuna: 'suitcase', guerreiro: 'shield', sebesaurio: 'plantPot' };
 const SHAKE_SECONDS = 0.28;
 const STILL_FAR = 0.72;
 const GROWN_BY = 0.86;
@@ -101,7 +106,7 @@ function decalsOf(level: Level, plaza: PlazaLook): Decal[] {
   return [
     { kind: plaza.kind, x: 0, z: 0, ...square(plaza.side), color: plaza.color, when: 'always' },
     ...territory.cells.map((cell): Decal => ({ kind: 'stripes', ...at(cell), ...square(MAZE.cell), color: PALETTE.danger, when: 'overview' })),
-    { kind: shownAs(map, chaser) === 'evaristo' ? 'suitcase' : 'paw', ...at(territory.den), ...square(3.1), color: PALETTE.cal, when: 'overview' },
+    { kind: DEN_MARKS[shownAs(map, chaser)] ?? 'paw', ...at(territory.den), ...square(3.1), color: PALETTE.cal, when: 'overview' },
     ...hazards.map(({ cell }): Decal => ({ kind: 'dot', ...at(cell), ...square(2.2), color: PALETTE.ember, when: 'overview' })),
     ...lookouts.map((cell): Decal => ({ kind: 'eye', ...at(cell), ...square(2.5), color: PALETTE.cal, when: 'always' })),
     ...hazards.flatMap((hazard) => hazard.track.map((cell): Decal => ({ kind: 'track', ...at(cell), ...square(2.2), color: PALETTE.lilac, when: 'race' }))),
@@ -122,37 +127,39 @@ export class WorldView {
   isReduced = false;
   private readonly owned = new Owned();
   private readonly sun = new DirectionalLight();
-  private readonly walls: WallView | TownView;
-  private readonly signpost: Signpost;
-  private readonly floor: Floor;
-  private readonly sea: Sea;
-  private readonly gulls: Gulls;
-  private readonly lambonas: Lambonas;
-  private readonly relief: ReliefView | null;
+  private walls!: WallView | TownView;
+  private signpost!: Signpost;
+  private floor!: Floor;
+  private sea!: Sea | null;
+  private inland!: Land | null;
+  private gulls!: Gulls;
+  private lambonas!: Lambonas;
+  private relief!: ReliefView | null;
   private readonly groundAt: GroundAt;
   private readonly leaps: readonly Standing[];
   private readonly deepest: number;
   private readonly highest: number;
-  private readonly exits: Exits;
-  private readonly decals: Decals;
-  private readonly guide: Decals;
-  private readonly hazards: HazardStage;
-  private readonly players: Players;
-  private readonly threads: Threads;
-  private readonly chaser: Chaser;
-  private readonly helpers: Helpers;
-  private readonly pickups: Pickups;
-  private readonly particles: Particles;
-  private readonly chatter: Chatter;
-  private readonly ownMark: OwnMark | null;
-  private readonly groundEffects: GroundEffects;
-  private readonly paintTracks: PaintTracks | null;
-  private readonly tricks: TrickStage;
-  private readonly rides: RideStage;
-  private readonly edges: EdgeMarks;
+  private exits!: Exits;
+  private decals!: Decals;
+  private guide!: Decals;
+  private hazards!: HazardStage;
+  private players!: Players;
+  private threads!: Threads;
+  private chaser!: Chaser;
+  private helpers!: Helpers;
+  private pickups!: Pickups;
+  private particles!: Particles;
+  private chatter!: Chatter;
+  private ownMark!: OwnMark | null;
+  private groundEffects!: GroundEffects;
+  private paintTracks!: PaintTracks | null;
+  private rain!: Rain | null;
+  private tricks!: TrickStage;
+  private rides!: RideStage;
+  private edges!: EdgeMarks;
   private readonly vignette = new Vignette();
   private readonly ink = new InkLayer();
-  private readonly veil: Mesh<PlaneGeometry, ShaderMaterial>;
+  private veil!: Mesh<PlaneGeometry, ShaderMaterial>;
   private readonly level: Level;
   private readonly look: MapLook;
   private readonly showcaseRadius: number | null;
@@ -167,38 +174,56 @@ export class WorldView {
   private hasFarShadow = false;
   private firstTickSeen: number | null = null;
 
-  private constructor({ level, entrants, atlas, speech, showcaseRadius }: WorldOptions) {
+  private constructor({ level, entrants, showcaseRadius }: WorldOptions) {
     this.level = level;
     this.look = lookOf(level.map);
-    const { light, plaza, sea, zones } = this.look;
+    const { light } = this.look;
     this.showcaseRadius = showcaseRadius ?? null;
-    const half = (level.size * MAZE.cell) / 2;
     this.scene.background = new Color(PALETTE.ink);
     this.sun.color.set(light.sun);
     this.sun.intensity = light.sunStrength;
     this.sun.shadow.normalBias = 0.05;
     this.sun.shadow.bias = -0.0004;
     this.scene.add(new HemisphereLight(light.sky, light.ground, light.skyStrength), this.sun, this.sun.target);
+    this.groundAt = groundOf(level);
+    this.vision = new Vision(this.groundAt);
+    this.leaps = level.streams.filter(({ kind }) => kind === 'leap').map(({ cell }) => ({ x: centreX(level.size, cell), z: centreZ(level.size, cell), reach: MAZE.cell / 2 }));
+    this.deepest = Math.min(0, ...level.heights) * RELIEF.levelHeight;
+    this.highest = Math.max(0, ...level.heights) * RELIEF.levelHeight;
+    this.strides = entrants.map(() => 0);
+    this.isDropping = entrants.map(() => false);
+  }
+
+  private *build({ level, entrants, atlas, speech }: WorldOptions): Generator<number, void> {
+    const { groundAt } = this;
+    const { plaza, town, zones } = this.look;
+    const half = (level.size * MAZE.cell) / 2;
     const toy = this.owned.keep(createToyMaterial());
     const cast = this.owned.keep(createCharacterMaterial(atlas));
     const cloakroom = new Cloakroom(cast);
     const walls = layWalls(level);
-    const groundAt = groundOf(level);
-    this.groundAt = groundAt;
-    this.vision = new Vision(groundAt);
-    this.leaps = level.streams.filter(({ kind }) => kind === 'leap').map(({ cell }) => ({ x: centreX(level.size, cell), z: centreZ(level.size, cell), reach: MAZE.cell / 2 }));
-    this.deepest = Math.min(0, ...level.heights) * RELIEF.levelHeight;
-    this.highest = Math.max(0, ...level.heights) * RELIEF.levelHeight;
-    this.walls = this.look.town ? new TownView(layTown(level, this.look.town.coats), this.look.town, groundAt) : new WallView(walls, this.look.zones, groundAt);
+    const houses = town ? layTown(level, town.coats) : [];
+    yield 0.1;
+    this.walls = town ? new TownView(houses, town, groundAt) : new WallView(walls, zones, groundAt);
+    yield 0.2;
     this.relief = ReliefView.for(level, this.walls.footings, toy);
     this.signpost = new Signpost(level, walls, this.walls.footings, toy);
+    yield 0.3;
     this.floor = new Floor(level, zones);
-    this.sea = new Sea(half, sea);
+    yield 0.35;
+    this.sea = this.look.sea ? new Sea(half, this.look.sea) : null;
+    this.inland = this.look.land ? new Land(half, level.seed, this.look.land, toy) : null;
+    yield 0.38;
     this.gulls = new Gulls(level, toy);
     this.lambonas = new Lambonas(level, entrants.length, toy, this.vision);
     this.exits = new Exits(level);
     const coast = buildCoast(half, level.seed, zones, groundAt).map((stretch) => new Mesh(this.owned.keep(stretch), toy));
-    const landmarks = buildLandmarks(level, this.look, groundAt).map((stretch) => new Mesh(this.owned.keep(stretch), toy));
+    const landmarks: Mesh[] = [];
+    for (const side of SIDES) {
+      yield 0.4 + side * 0.05;
+      landmarks.push(...buildLandmarks(level, this.look, groundAt, [side]).map((stretch) => new Mesh(this.owned.keep(stretch), toy)));
+    }
+    yield 0.6;
     for (const stretch of coast) stretch.receiveShadow = true;
     for (const stretch of landmarks) stretch.castShadow = true;
     for (const cover of [this.walls.group, ...landmarks]) cover.renderOrder = COVERS_ORDER;
@@ -210,15 +235,21 @@ export class WorldView {
       groundAt,
     );
     this.hazards = new HazardStage(level, this.vision, { cloakroom, toy });
+    yield 0.65;
     this.players = new Players(entrants, cast, level, this.vision);
+    yield 0.75;
     this.threads = new Threads(level, entrants.length);
     this.chaser = new Chaser(level, cloakroom, this.vision);
+    yield 0.8;
     this.helpers = new Helpers(level, cloakroom, this.vision);
     this.pickups = new Pickups(level, entrants.length, toy, this.vision);
     this.edges = new EdgeMarks(groundAt);
     this.particles = new Particles(toy);
+    yield 0.85;
     this.rides = new RideStage(level, entrants.length, toy, this.vision, this.particles, groundAt);
+    yield 0.9;
     this.tricks = new TrickStage(level, toy, this.vision, groundAt, this.rides.lieAt);
+    yield 0.95;
     this.chatter = new Chatter(level, entrants[0].role, this.vision, this.helpers, speech);
     this.ownMark = speech && this.showcaseRadius === null ? new OwnMark(speech('you')) : null;
     if (this.ownMark) this.scene.add(this.ownMark.sprite);
@@ -229,12 +260,13 @@ export class WorldView {
     this.groundEffects = new GroundEffects(level, entrants.length, toy, grips);
     this.paintTracks = shownAs(level.map, 'berberechos') === 'charcos' ? new PaintTracks(entrants.length, groundAt) : null;
     if (this.paintTracks) this.scene.add(this.paintTracks.mesh);
-    this.strides = entrants.map(() => 0);
-    this.isDropping = entrants.map(() => false);
+    this.rain = this.look.rain ? new Rain(this.look.rain, level.seed) : null;
+    if (this.rain) this.scene.add(this.rain.mesh);
     this.veil = this.createVeil();
     if (this.relief) this.scene.add(this.relief.group);
+    for (const around of [this.sea, this.inland]) if (around) this.scene.add(around.mesh);
     this.scene.add(
-      ...coast, ...landmarks, this.sea.mesh, this.gulls.mesh, this.lambonas.group, this.floor.mesh, this.walls.group, this.signpost.group, this.exits.group, this.decals.mesh, this.guide.mesh, this.hazards.group, this.threads.mesh,
+      ...coast, ...landmarks, this.gulls.mesh, this.lambonas.group, this.floor.mesh, this.walls.group, this.signpost.group, this.exits.group, this.decals.mesh, this.guide.mesh, this.hazards.group, this.threads.mesh,
       this.players.group, this.chaser.group, this.helpers.group, this.pickups.group, this.particles.mesh, this.chatter.group, this.groundEffects.group, this.tricks.group, this.rides.group, this.vignette.mesh, this.ink.mesh, this.edges.mesh, this.veil,
     );
   }
@@ -244,6 +276,7 @@ export class WorldView {
     const world = new WorldView(options);
     let isReady = false;
     try {
+      for (const share of world.build(options)) yield 0.05 + share * 0.35;
       yield 0.4;
       for (const share of world.hazards.build()) yield 0.4 + share * 0.5;
       isReady = true;
@@ -296,7 +329,7 @@ export class WorldView {
       this.gulls.scare(event.exit, this.seconds);
     } else if (event.type === 'chaserDefeated') {
       const at = { x: chaser.x, z: chaser.z };
-      this.pickups.throwFrom(event.player, places[event.player], at, () => this.particles.burst({ ...(shownAs(this.level.map, this.level.chaser) === 'xabaril' ? WOOL : KNOCK), ...this.above(at, 0.9) }));
+      this.pickups.throwFrom(event.player, places[event.player], at, () => this.particles.burst({ ...(SHED[shownAs(this.level.map, this.level.chaser)] ?? KNOCK), ...this.above(at, 0.9) }));
     }
   }
 
@@ -338,6 +371,7 @@ export class WorldView {
     this.pickups.update(state, places, this.seconds, delta, isOverview);
     this.groundEffects.update(state, places, this.seconds);
     this.paintTracks?.update(state, places, this.seconds);
+    this.rain?.update(this.rig.focus, this.seconds, !this.isReduced && !isOverview);
     this.walk(state, delta);
     this.tricks.isStill = this.isReduced;
     this.tricks.update(snapshot, this.players.bodies(), this.seconds, delta);
@@ -351,7 +385,7 @@ export class WorldView {
     this.guide.update(journey.overview, 0);
     const sinceStart = tick - this.firstTick(state);
     this.guide.mesh.visible = sinceStart < GUIDE_TICKS && isOverview;
-    this.sea.update(this.seconds);
+    this.sea?.update(this.seconds);
     this.gulls.mesh.visible = !isOverview;
     this.gulls.update(this.isReduced ? 0 : this.seconds);
     this.edges.update(me, this.rig, isOverview || this.showcaseRadius !== null ? [] : this.marks(snapshot));
@@ -497,11 +531,14 @@ export class WorldView {
 
   dispose(): void {
     for (const part of [
-      this.walls, this.signpost, this.floor, this.sea, this.gulls, this.lambonas, this.exits, this.decals, this.guide, this.hazards, this.players, this.threads, this.chaser, this.helpers, this.pickups, this.particles, this.chatter, this.groundEffects, this.tricks, this.rides, this.vignette, this.ink, this.edges, this.owned,
-    ]) part.dispose();
+      this.walls, this.signpost, this.floor, this.gulls, this.lambonas, this.exits, this.decals, this.guide, this.hazards, this.players, this.threads, this.chaser, this.helpers, this.pickups, this.particles, this.chatter, this.groundEffects, this.tricks, this.rides, this.vignette, this.ink, this.edges, this.owned,
+    ]) part?.dispose();
     this.relief?.dispose();
+    this.sea?.dispose();
+    this.inland?.dispose();
     this.ownMark?.dispose();
     this.paintTracks?.dispose();
+    this.rain?.dispose();
     this.sun.shadow.map?.dispose();
     this.sun.dispose();
     this.scene.clear();

@@ -30,6 +30,10 @@ export function ceilingCurve(): Float32Array<ArrayBuffer> {
   return curve;
 }
 
+export function wakeSoundHardware(): void {
+  navigator.mediaDevices?.enumerateDevices().catch((error: unknown) => console.warn('The sound hardware could not be woken early', error));
+}
+
 export class GameAudio implements Instrument {
   private graph: Graph | null = null;
   private effectsVolume = 0.8;

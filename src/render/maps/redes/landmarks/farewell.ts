@@ -3,12 +3,12 @@ import { placing, slabPath } from '../../../kit/farewell';
 import { netRacks, rowingBoat } from '../../../kit/landmarks/shore';
 import { garland } from '../../../kit/landmarks/street';
 import { palm } from '../../../kit/landmarks/trees';
-import { oldCoach } from '../../../kit/landmarks/vehicles';
+import { bicycle, oldCoach } from '../../../kit/landmarks/vehicles';
 import { MATERIALS } from '../../../kit/materials';
 import { SEA_LEVEL } from '../../../maze/coast';
 import type { Spot } from '../../index';
 import { cabbages } from './gardens';
-import { bicycle, tractor } from './rides';
+import { tractor } from './rides';
 
 const PATHS = [
   [0xe6cfa6, 0xf7e8c8],

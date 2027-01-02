@@ -5,10 +5,10 @@ import { MESSAGES, type Messages } from '../i18n/messages';
 import type { ItemId, TrickId } from '../sim/tricks/types';
 import { ITEM_HELP } from '../ui/FairList';
 import { neighbourText } from '../i18n/neighbours';
-import { shownAs } from '../render/maps';
+import { shoutFor, shownAs } from '../render/maps';
 import { lengthOf } from '../sim/math';
 import { sideOfSlide, SLIDES } from '../sim/slides';
-import { GULLS, MATCH, TICK_RATE } from '../sim/tuning';
+import { GULLS, TICK_RATE } from '../sim/tuning';
 import type { Level, MatchState, SimEvent } from '../sim/types';
 import { type GroundAhead, isHunting, kindOf } from './neighbourhood';
 
@@ -39,9 +39,14 @@ const USED: Partial<Record<ItemId, keyof Messages>> = { queimada: 'queimadaOn', 
 const WARNED: Partial<Record<TrickId, keyof Messages>> = { vieira: 'vieiraWarns', tinta: 'tintaWarns', polbo: 'polboWarns', orballo: 'orballo', chestnut: 'chestnutWarns', loaf: 'loafWarns' };
 const LANDED: Partial<Record<TrickId, keyof Messages>> = { chestnut: 'scalded', loaf: 'scalded', fire: 'scalded', platano: 'platanoHit', polbo: 'polboHit' };
 const TOLD_TO_THE_THROWER: readonly TrickId[] = ['vieira', 'tinta', 'polbo', 'chestnut', 'loaf'];
+const BEATEN: Partial<Record<string, keyof Messages>> = { evaristo: 'evaristoBeaten', guerreiro: 'warriorBeaten', sebesaurio: 'sebesaurioBeaten', tuna: 'tunaBeaten' };
+const SEATED: Partial<Record<string, keyof Messages>> = { tuna: 'tunaSits' };
+const RELEASED: Partial<Record<string, keyof Messages>> = { tuna: 'tunaLetsGo' };
 const FIRE_SEEN = 6;
 const GROUND_HINTS: Record<GroundAhead, keyof Messages> = { drop: 'dropAhead', uphill: 'uphillAhead', leap: 'streamAhead' };
 const ARROWS = ['→', '↓', '←', '↑'];
+
+const secondsLeft = ({ endsAt, tick }: MatchState): number => Math.ceil((endsAt - tick) / TICK_RATE);
 
 export class Commentary {
   private isChased = false;
@@ -124,17 +129,17 @@ export class Commentary {
       }
       case 'chaserDefeated':
         this.isChased = false;
-        return { text: shownAs(level.map, level.chaser) === 'evaristo' ? messages.evaristoBeaten : messages.chaserBeaten, tone: 'good' };
+        return { text: messages[BEATEN[shownAs(level.map, level.chaser)] ?? 'chaserBeaten'], tone: 'good' };
       case 'bite':
         return { text: chaser?.hit ?? messages.chaserBehind, tone: 'alert' };
       case 'shout':
-        return { text: this.passDog, tone: 'good', isInBubble: true };
+        return { text: bubbleText(shoutFor(level.map, level.chaser), {}, this.language), tone: 'good', isInBubble: true };
       case 'letGo':
         this.isChased = false;
-        return { text: messages.dogLetsGo, tone: 'good' };
+        return { text: messages[RELEASED[shownAs(level.map, level.chaser)] ?? 'dogLetsGo'], tone: 'good' };
       case 'dogSits':
         this.isChased = false;
-        return { text: messages.dogSits, tone: 'good' };
+        return { text: messages[SEATED[shownAs(level.map, level.chaser)] ?? 'dogSits'], tone: 'good' };
       case 'pickup':
         return { text: messages.gotChestnut, tone: 'good' };
       case 'loaf':
@@ -187,8 +192,7 @@ export class Commentary {
       case 'lookout':
         return { text: messages.lookout, tone: 'good' };
       case 'finish':
-        this.someoneIsOut = true;
-        return null;
+        return this.readOwnExit(state);
       default:
         return null;
     }
@@ -224,12 +228,14 @@ export class Commentary {
     const isFirst = !this.someoneIsOut;
     this.someoneIsOut = true;
     if (!isFirst || state.players[PLAYER].mode === 'out') return null;
-    const seconds = Math.ceil(Math.min(MATCH.courtesyTicks, state.endsAt - state.tick) / TICK_RATE);
-    return { text: fill(this.messages.rivalOut, { name: this.nameOf(event.player), seconds }), tone: 'alert' };
+    return { text: fill(this.messages.rivalOut, { name: this.nameOf(event.player), seconds: secondsLeft(state) }), tone: 'alert' };
   }
 
-  private get passDog(): string {
-    return bubbleText('passDog', {}, this.language);
+  private readOwnExit(state: MatchState): Notice | null {
+    const isFirst = !this.someoneIsOut;
+    this.someoneIsOut = true;
+    if (!isFirst || state.players.every(({ mode }) => mode === 'out')) return null;
+    return { text: this.messages.youOut, detail: fill(this.messages.othersHave, { seconds: secondsLeft(state) }), tone: 'good', isInBubble: true };
   }
 
   private get messages(): Messages {

@@ -1,4 +1,5 @@
 import type { ShapeBuilder } from '../../core/ShapeBuilder';
+import { arcade } from '../arcade';
 import { MATERIALS } from '../materials';
 
 interface Facade {
@@ -44,4 +45,32 @@ export function gabledHouse(shape: ShapeBuilder, x: number, { width, depth, floo
     for (let bar = 0; bar < 6; bar++) shape.panel(0.07, 0.3, MATERIALS.lime, { at: [x + (bar / 5 - 0.5) * width * 0.82, y - 0.22, front + 0.4] });
     shape.box([0.6, 0.16, 0.16], MATERIALS.petal, { at: [x + width * 0.18, y - 0.02, front + 0.42] }, 0.04);
   }
+}
+
+export interface ArcadeHouse {
+  width: number;
+  bays: number;
+  floors: number;
+  coat: number;
+  trim: number;
+  tiles: number;
+  chimney?: number;
+  head?: 'arch' | 'lintel';
+}
+
+export const ARCADE_HOUSE = { depth: 2.2, ground: 1.6, floor: 1.25 };
+
+export function arcadeHouse(shape: ShapeBuilder, x: number, { width, bays, floors, coat, trim, tiles, chimney, head }: ArcadeHouse): number {
+  const { depth, ground, floor: storey } = ARCADE_HOUSE;
+  const height = ground + floors * storey;
+  const front = depth / 2;
+  shape.box([width, height, depth], coat, { at: [x, height / 2, 0], glow: 0.12 }, 0.04);
+  arcade(shape, { x, z: front, width: width * 0.98, height: ground - 0.1, out: 0.5, bays, pillar: 0.26, head }, { stone: trim, step: trim, glow: 0.1 });
+  for (let floor = 0; floor < floors; floor++) {
+    const y = ground + (floor + 0.5) * storey;
+    for (let bay = 0; bay < bays; bay++) sash(shape, x + ((bay + 0.5) / bays - 0.5) * width * 0.94, y + 0.06, front, 0.44, 0.74, bay % 2 === 0);
+  }
+  shape.roof([depth + 0.6, 1, width + 0.1], tiles, { at: [x, height, 0], turn: [0, Math.PI / 2, 0] });
+  if (chimney) shape.box([0.4, 0.9, 0.4], chimney, { at: [x + width * 0.3, height + 0.8, -0.3] }, 0.03);
+  return height;
 }

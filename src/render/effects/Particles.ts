@@ -40,6 +40,7 @@ export interface Burst {
 export const DUST: Omit<Burst, 'x' | 'y' | 'z'> = { count: 6, speed: 1.3, rise: 0.9, size: 0.17, lasts: 0.4, weight: 0.1, colours: [0xf0d3a4, 0xd9b98c] };
 export const KNOCK: Omit<Burst, 'x' | 'y' | 'z'> = { count: 10, speed: 3.2, rise: 3.4, size: 0.17, lasts: 0.7, weight: 1, colours: [0xffd34d, 0xff6b3d, 0xfff6e3] };
 export const WOOL: Omit<Burst, 'x' | 'y' | 'z'> = { count: 26, speed: 3.6, rise: 5, size: 0.24, lasts: 1.3, weight: 1, colours: PLAYER_COLOURS };
+export const LEAVES: Omit<Burst, 'x' | 'y' | 'z'> = { count: 26, speed: 3, rise: 4.6, size: 0.24, lasts: 1.3, weight: 0.5, colours: [0x4f9440, 0x93c65c, 0xb4dc5a], isFlat: true };
 export const CONFETTI: Omit<Burst, 'x' | 'y' | 'z'> = { count: 70, speed: 3.4, rise: 8.5, size: 0.17, lasts: 2.6, weight: 0.42, colours: [...PLAYER_COLOURS, 0xfff6e3], isFlat: true };
 export const SPLASH: Omit<Burst, 'x' | 'y' | 'z'> = { count: 8, speed: 1.6, rise: 2.4, size: 0.13, lasts: 0.5, weight: 1, colours: [0xeafcff, 0x8fd4e6] };
 

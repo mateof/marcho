@@ -10,7 +10,7 @@ import { type Scene, sceneIn, standOn } from '../support/scene';
 const ACTING = { ...STILL, act: true };
 const FARRUCO = 0;
 const QUICO = 2;
-const SEEDS = 30;
+const SEEDS = 40;
 
 function atThePiper(seed: number, players = 1): Scene {
   const scene = sceneIn('normal', seed, FARRUCO + (seed % 2), players);

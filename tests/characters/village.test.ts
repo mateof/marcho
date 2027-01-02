@@ -130,14 +130,14 @@ describe('village folk', () => {
     expect(folkTrinketsAt('xabaril', 'unravel', 0.8).filter(({ kind }) => kind === 'skein').length).toBeGreaterThan(4);
   });
 
-  it.each([['cans', 'shout'], ['faisca', 'shout'], ['roque', 'shout'], ['chelo', 'shout'], ['evaristo', 'shout'], ['necoras', 'shout'], ['farol', 'shout'], ['polbo', 'puff']] as const)('%s warns with a mark that can be seen without sound and is gone while idle', (id, kind) => {
+  it.each([['cans', 'shout'], ['faisca', 'shout'], ['roque', 'shout'], ['chelo', 'shout'], ['evaristo', 'shout'], ['necoras', 'shout'], ['farol', 'shout'], ['saba', 'shout'], ['arqueologa', 'shout'], ['polbo', 'puff'], ['guerreiro', 'puff'], ['muino', 'puff'], ['sebesaurio', 'puff'], ['guia', 'shout'], ['tuna', 'note']] as const)('%s warns with a mark that can be seen without sound and is gone while idle', (id, kind) => {
     const { warning } = roleOf(id).clips;
     const marked = INSTANTS.filter((share) => folkTrinketsAt(id, 'warning', share * warning.seconds).some((trinket) => trinket.kind === kind && trinket.size > 0.05));
     expect(marked.length).toBeGreaterThanOrEqual(INSTANTS.length / 2);
     expect(folkTrinketsAt(id, 'idle', 0.4)).toEqual([]);
   });
 
-  it.each(['peliqueiro', 'chelo', 'necoras', 'onda', 'refacho', 'xabaril', 'evaristo', 'cans', 'faisca', 'roque'] as const)('%s turns around its own middle because the maze moves it', (id) => {
+  it.each(['peliqueiro', 'chelo', 'necoras', 'onda', 'refacho', 'moa', 'xabaril', 'evaristo', 'guerreiro', 'boladenadal', 'sebesaurio', 'cans', 'faisca', 'roque', 'guia', 'tuna', 'pandeireta', 'guitarra'] as const)('%s turns around its own middle because the maze moves it', (id) => {
     const { min, max } = boxOf(at(id, 'idle', 0));
     expect(Math.abs(min.x + max.x) / 2).toBeLessThan(0.2);
     expect(Math.abs(min.z + max.z) / 2).toBeLessThan(0.25);
@@ -246,6 +246,138 @@ describe('neighbours of A Coruña', () => {
   });
 });
 
+describe('neighbours of Castros', () => {
+  const topOf = (id: RoleId, clip: string, share: number, bones?: (bone: string) => boolean): number => {
+    const body = at(id, clip, share);
+    return boxOf(bones ? part(body, bones) : body).max.y;
+  };
+  const faceOf = (id: RoleId, clip: string, name: string, share: number): number => poseAt(roleOf(id).clips[clip], share * roleOf(id).clips[clip].seconds).faces[name];
+
+  it('makes the grain jump out of the sacks before the millstone comes', () => {
+    expect(topOf('muino', 'warning', 0.5)).toBeGreaterThan(topOf('muino', 'idle', 0) * 1.25);
+    expect(topOf('muino', 'jump', 0.25)).toBeGreaterThan(topOf('muino', 'warning', 0.5));
+  });
+
+  it('rolls a millstone as wide as the corridor that fits between the walls and rests flattened', () => {
+    for (const share of INSTANTS) {
+      const { min, max } = boxOf(at('moa', 'run', share));
+      expect(max.x - min.x, `${share}`).toBeGreaterThan(CORRIDOR * 0.85);
+      expect(max.x - min.x, `${share}`).toBeLessThanOrEqual(CORRIDOR * 1.04);
+      expect(max.y, `${share}`).toBeGreaterThan(JUMP);
+    }
+    expect(topOf('moa', 'idle', 0)).toBeLessThan(topOf('moa', 'run', 0) * 0.65);
+  });
+
+  it('swells the bellows of the blacksmith for seven tenths of a second before a blaze too tall to jump', () => {
+    const { warning } = roleOf('ferreiro').clips;
+    expect(warning.seconds).toBe(0.7);
+    const swollen = [0, 0.25, 0.5, 0.9].map((share) => faceOf('ferreiro', 'warning', 'prop', share));
+    expect(swollen).toEqual([...swollen].sort((one, other) => one - other));
+    expect(swollen[3]).toBeGreaterThan(0.9);
+    expect(topOf('ferreiro', 'flame', 0.5, (bone) => bone === 'stand')).toBeGreaterThan(JUMP * 1.5);
+    expect(topOf('ferreiro', 'idle', 0, (bone) => bone === 'stand')).toBeLessThan(JUMP);
+  });
+
+  it('shows the eye of the archaeologist in the lens only while she looks', () => {
+    for (const share of INSTANTS) {
+      expect(faceOf('arqueologa', 'idle', 'prop', share)).toBe(0);
+      expect(faceOf('arqueologa', 'warning', 'prop', share)).toBe(0);
+      expect(faceOf('arqueologa', 'watching', 'prop', share)).toBe(1);
+    }
+  });
+
+  it('wakes the stone warrior with the warning and sits him down with the chestnut', () => {
+    expect(faceOf('guerreiro', 'idle', 'blink', 0.5)).toBe(1);
+    expect(faceOf('guerreiro', 'warning', 'blink', 0.9)).toBe(0);
+    expect(Object.keys(roleOf('guerreiro').clips)).not.toContain('unravel');
+    expect(faceOf('guerreiro', 'eat', 'prop', 0.5)).toBe(1);
+    expect(faceOf('guerreiro', 'run', 'prop', 0.5)).toBe(0);
+    expect(topOf('guerreiro', 'eat', 0.5)).toBeLessThan(topOf('guerreiro', 'idle', 0) - 0.2);
+  });
+});
+
+describe('neighbours of Vigo', () => {
+  const stringsOf = (clip: string, share: number): Box3 => {
+    const body = at('luces', clip, share);
+    return boxOf({ ...body, triangles: part(body, (bone) => bone === 'root').triangles.filter((corners) => corners.every((index) => body.points[index].z > 0.35 && body.points[index].z < 2.1)) });
+  };
+  const faceOf = (clip: string, name: string, share: number): number => {
+    const { clips } = roleOf('luces');
+    return poseAt(clips[clip], share * clips[clip].seconds).faces[name] ?? 0;
+  };
+
+  it('leaves the lights on the ground while they rest, hangs the first string where a jump clears it and the second where it does not', () => {
+    for (const clip of ['idle', 'warning']) expect(stringsOf(clip, 0.9).max.y, clip).toBeLessThan(0.2);
+    expect(stringsOf('low', 0.5).min.y).toBeGreaterThan(0.2);
+    expect(stringsOf('low', 0.5).max.y).toBeLessThan(0.5);
+    expect(stringsOf('double', 0.5).max.y).toBeGreaterThan(0.9);
+  });
+
+  it('lights the bulbs little by little while they warn and never lets them flicker', () => {
+    const shares = INSTANTS.map((share) => faceOf('warning', 'dots', share));
+    expect(shares[0]).toBe(0);
+    shares.forEach((share, index) => expect(share).toBeGreaterThanOrEqual(shares[Math.max(0, index - 1)]));
+    for (const clip of ['low', 'double']) for (const share of INSTANTS) expect([faceOf(clip, 'dots', share), faceOf(clip, 'low', share)], clip).toEqual([1, 1]);
+  });
+
+  it('rolls a bauble that fills most of the corridor, fits between the walls and grows while it warns', () => {
+    for (const share of INSTANTS) {
+      const { min, max } = boxOf(at('boladenadal', 'run', share));
+      expect(max.x - min.x, `${share}`).toBeGreaterThan(CORRIDOR * 0.75);
+      expect(max.x - min.x, `${share}`).toBeLessThan(CORRIDOR);
+    }
+    const heights = [['idle', 0], ['warning', 0.5], ['run', 0]].map(([clip, share]) => boxOf(at('boladenadal', clip as string, share as number)).max.y);
+    expect(heights).toEqual([...heights].sort((one, other) => one - other));
+    expect(heights[0]).toBeLessThan(heights[2] * 0.55);
+  });
+
+  it('rings the bells before the bauble comes and not while they rest', () => {
+    const ring = (clip: string, share: number): number => poseAt(roleOf('bola').clips[clip], share * roleOf('bola').clips[clip].seconds).faces.ring;
+    for (const share of INSTANTS) expect(ring('idle', share)).toBe(0);
+    expect(ring('warning', 0.5)).toBe(1);
+    expect(ring('jingle', 0.5)).toBe(1);
+  });
+
+  it('leaves a small hedge in the shape of a sheep when the hedgeosaur is beaten', () => {
+    const [standing, beaten] = [boxOf(at('sebesaurio', 'idle', 0)), boxOf(at('sebesaurio', 'eat', 1))];
+    expect(beaten.max.y).toBeLessThan(standing.max.y * 0.6);
+    expect(beaten.max.y).toBeGreaterThan(0.5);
+    expect(roleOf('sebesaurio').clips.eat.loops).toBe(false);
+  });
+});
+
+describe('neighbours of Santiago', () => {
+  it('spouts over most of the corridor and keeps the water to itself until then', () => {
+    const wide = (clip: string, share: number): number => {
+      const { min, max } = boxOf(at('gargola', clip, share));
+      return (max.x - min.x) * 1.25;
+    };
+    expect(wide('flame', 0.5)).toBeGreaterThan(CORRIDOR * 0.85);
+    expect(wide('flame', 0.5)).toBeLessThanOrEqual(CORRIDOR * 1.06);
+    const jet = (clip: string, share: number): number => poseAt(roleOf('gargola').clips[clip], share * roleOf('gargola').clips[clip].seconds).faces.jet;
+    for (const clip of ['idle', 'warning', 'burp']) for (const share of INSTANTS) expect(jet(clip, share), clip).toBe(0);
+  });
+
+  it('opens the umbrellas no higher than a jump and leaves them closed on the ground while they rest', () => {
+    const [resting, open] = [boxOf(at('paraugas', 'idle', 0.5)), boxOf(at('paraugas', 'out', 0.5))];
+    expect(open.max.y).toBeLessThan(0.66);
+    expect(open.max.x - open.min.x).toBeGreaterThan(0.6);
+    expect(resting.max.y).toBeLessThan(0.3);
+  });
+
+  it('takes the whole tour down the corridor without touching the walls', () => {
+    for (const share of INSTANTS) {
+      const { min, max } = boxOf(at('guia', 'run', share));
+      expect((max.x - min.x) * 1.2, `${share}`).toBeLessThan(CORRIDOR);
+    }
+  });
+
+  it('gives each minstrel a face or an instrument of his own', () => {
+    const shapes = (['tuna', 'pandeireta', 'guitarra'] as const).map((id) => roleOf(id).sculpt().data.positions.join());
+    expect(new Set(shapes).size).toBe(3);
+  });
+});
+
 describe('flock', () => {
   const material = new MeshBasicMaterial();
 
@@ -293,5 +425,30 @@ describe('flock', () => {
     const pose = { ...clips.raise.at(0.2), shift: [0, 0, 0] as const, stretch: 1 };
     const [mine, theirs] = [flockMatrices(bones, pose), boneMatrices(bones, pose)];
     for (const { name } of bones) mine.get(name)?.elements.forEach((value, index) => expect(value).toBeCloseTo(theirs.get(name)?.elements[index] ?? Number.NaN));
+  });
+});
+
+describe('neighbours of Corme', () => {
+  const linenOf = (clip: string, share: number): Box3 => boxOf(part(at('saba', clip, share), (bone) => bone === 'linen'));
+  const topOf = (clip: string, share: number): number => boxOf(at('nasas', clip, share)).max.y;
+
+  it('holds the sheet above the hats until it falls', () => {
+    for (const clip of ['idle', 'warning']) for (const share of INSTANTS) expect(linenOf(clip, share).min.y, `${clip} ${share}`).toBeGreaterThan(PLAYER_WITH_HAT * 0.9);
+  });
+
+  it('shuts the corridor with the sheet from wall to wall, and too high to jump', () => {
+    for (const share of INSTANTS) {
+      const { min, max } = linenOf('drop', share);
+      expect(max.x - min.x).toBeGreaterThan(CORRIDOR * 0.75);
+      expect(max.x - min.x).toBeLessThan(CORRIDOR);
+      expect(min.y).toBeLessThan(0.15);
+      expect(max.y).toBeGreaterThan(JUMP * 2);
+    }
+  });
+
+  it('keeps the traps flat while they rest and opens them before they snap, always below a jump', () => {
+    for (const share of INSTANTS) expect(topOf('idle', share)).toBeLessThan(0.35);
+    expect(topOf('warning', 0.9)).toBeGreaterThan(topOf('idle', 0) * 1.4);
+    for (const share of INSTANTS) expect(topOf('snap', share), String(share)).toBeLessThan(JUMP);
   });
 });

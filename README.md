@@ -61,7 +61,7 @@ npm run balance
 | `src/render` | The world in 3D. It reads the race and never writes to it |
 | `src/render/maze` | Walls or houses, floors, coast, landmarks and exits, by zone, for any map |
 | `src/render/kit` | The pieces that the maps share: materials, houses, floors, shores and landmarks |
-| `src/render/maps` | The look of each map: its four zones, light, sea, square, farewell, postcard and miniature, its houses if it is a town and who takes the place of whom |
+| `src/render/maps` | The look of each map: its four zones, light, sea or land around it, square, farewell, postcard and miniature, its houses if it is a town and who takes the place of whom |
 | `src/render/hazards` | Models of the hazards by `kind`, in `../roles.ts`; if a kind has no model, the one of its mechanic, and if the map has a `guise` for it, that one |
 | `src/game` | `createGameView(canvas)`: the contract with the screens, the steps of the race and the menu scenes |
 | `src/shell` | The way through the screens, the match to prepare and what is said about it |
@@ -85,30 +85,56 @@ What several maps or characters share is written once, so one change reaches all
 | --- | --- |
 | A material: lime, glass, stone, wood, tiles | `src/render/kit/materials.ts` |
 | The body of a house, or its windows, balconies and galleries | `src/render/kit/houses.ts` and `facade.ts`. What each map puts on its fronts is in its own `houses.ts` |
-| A dry stone wall, a grassy bank, a granite parapet or a railing | `src/render/kit/walls.ts` |
+| A dry stone wall, a grassy bank, a granite parapet, a railing or a hedge | `src/render/kit/walls.ts` |
+| An arcade with its dark back and its step, with as many bays as it is asked for | `src/render/kit/arcade.ts` |
+| A rock, on the beach, on the cape or in a wall | `src/render/kit/rocks.ts` |
 | The puddles, grass, waves and slabs of a floor | `src/render/kit/floors.ts`. Their colours are in the `floors.ts` of each map |
 | The outline of a shore | `src/render/kit/shores.ts` |
-| A landmark that appears in more than one place, such as the granary, the boats or the palm tree | `src/render/kit/landmarks/`. The rest are in the `landmarks/` of their map |
+| The boats around a map, or whoever stands at both ends of the stretch of a wave | `src/render/kit/fleet.ts` and `troupes.ts` |
+| A landmark that appears in more than one place, such as the granary, the boats, the crane, the fairy lights or the palm tree | `src/render/kit/landmarks/`. The rest are in the `landmarks/` of their map |
 | A tone that several characters wear | `src/characters/tones.ts` |
+| The open top of an umbrella | `canopy`, in `src/characters/canopy.ts` |
 | The sleeves and hands of the neighbours | `dressedArm`, in `src/characters/limbs.ts` |
 
 Save the look with `npm run art save before.json` first. `npm run art compare before.json` then names every piece that the change has reached.
 
-A piece goes into `kit` when other maps can use it; what only makes sense in one place stays in the folder of its map. Porto Marchar and Redes still have their own glass, stone, doors and tiles, side by side in `materials.ts`. A Coruña uses the ones of Redes, and adds granite, ironwork and gorse. The colours that only A Coruña repeats are in its `tones.ts`.
+A piece goes into `kit` when other maps can use it; what only makes sense in one place stays in the folder of its map. Porto Marchar and Redes still have their own glass, stone, doors and tiles, side by side in `materials.ts`. The other maps use the ones of Redes, and A Coruña adds granite, ironwork and gorse. The colours that a single map repeats are in its `tones.ts`.
 
 ### Maps that are on their way
 
-`UPCOMING_MAPS`, in `src/sim/maps/index.ts`, lists the maps that already have rules and a look but cannot be chosen in the game. It is empty now: Porto Marchar, A Coruña and Redes can be played. The tools open any map, listed or not: `/tools/world/?map=redes&play`, `/tools/mazes/?map=redes`, `/tools/postcard/?map=redes&seed=9&out=3` and `npm run balance 300 redes`. Taking a map out of the list publishes it.
+`UPCOMING_MAPS`, in `src/sim/maps/index.ts`, lists the maps that already have rules and a look but cannot be chosen in the game. It is empty now: the seven maps can be played. The tools open any map, listed or not: `/tools/world/?map=redes&play`, `/tools/mazes/?map=redes`, `/tools/postcard/?map=redes&seed=9&out=3` and `npm run balance 300 redes`. Taking a map out of the list publishes it.
 
 A map with a `town` in its look has houses instead of walls. `layTown` turns the walls and the solid cells of the maze into buildings, always from the seed, and `TownView` draws the nearest ones in detail for as long as the triangles last. `groundOf(level)`, in `src/render/maze/ground.ts`, is the only place that says how high the ground is: everything that is drawn on it, from the houses to the shadows, asks there. `Place.height` is the height above that ground, so a jump is the same on a slope.
 
-The `styles` of a town are its houses, one `HouseStyle` for each of its four zones. Redes repeats the same one; A Coruña has glass galleries in A Mariña, stone houses in A Cidade Vella, dry walls and grassy banks in A Torre and parapets with terraces in O Paseo. A model may have `others`, which take turns with it by the seed: that is why no two terraces in a row of O Paseo need look the same. Two styles may share a model, and every model that differs is one more draw call, so share the ones that look alike.
+The `styles` of a town are its houses, one `HouseStyle` for each of its four zones:
+
+| Map | Its houses |
+| --- | --- |
+| A Coruña | Glass galleries in A Mariña, stone houses in A Cidade Vella, dry walls and grassy banks in A Torre, parapets with terraces in O Paseo |
+| Vigo | Arcades in O Berbés, shops and domes in O Ensanche, stacks of containers in O Porto, hedges and gardens in O Monte |
+| Castros | Round huts in A Croa and As Cabanas, dug-out ruins in A Croa, bastions in A Muralla, engraved rocks in O Con. All on a square base that fills the block, so that no round corner looks like a way through |
+| Corme | Patched white houses in Os Carreixos, fish boxes and boat sheds in O Peirao, rocks in O Cabo, dunes with upturned boats in O Areal |
+| Redes | The same ones in the four zones |
+| Santiago | Porches with straight lintels in Os Soportais, golden fronts in A Praza Grande (one seen from behind, like a stage set, with a cat asleep on it), stalls with awnings in O Mercado, hedges, oaks and camellias in A Alameda |
+
+A model may have `others`, which take turns with it by the seed: that is why no two terraces in a row of O Paseo need look the same. Two styles may share a model, and every model that differs is one more draw call, so share the ones that look alike.
 
 `ReliefView` draws what the relief adds: the lip and the wall of each drop, with its nets at the foot, and the water, the banks and the crossing of each stream. It does not exist on a level map. A drop is open on one side only, so `isWalled(level, cell, side)`, in `src/render/maze/wallLayout.ts`, is what says whether to draw a wall, and never `passages` alone.
 
 Which way is up has to be clear at a glance: the floor is lighter the higher it is, stairs have dark risers and light treads, and each flight goes from dark at its foot to light at its top. No slope carries an arrow, because it can be walked both ways: only the drops, which have one way, are marked with triangles. A stream to jump has pale stone banks, and the houses that would hide it stay low during the race. `Silhouette` shows the own player, in their colour, through the walls and the relief that cover them; those are drawn first, with `COVERS_ORDER`. The floor skips the pixels the silhouette has painted (`SILHOUETTE_STENCIL`), so the street above a drop does not hide whoever is at its foot.
 
-The `guises` of a look change how a neighbour looks, is called and sounds in that map, and never how it behaves: in Redes the tide takes the place of the barnacles, wet paint of the cockles, Moncho paints and don Evaristo chases instead of the boar; in A Coruña the wind of O Orzán takes the place of the barnacles and a nosy lamp of the octopus. A guise of the wave says what rolls along the corridor with `roller`, and one of the gaze says with `grip` whether it holds on with an arm or with a beam of light. Each one has its own text in `src/i18n/neighbours.ts` and its own card in the guide, which says in which maps every neighbour lives.
+The `guises` of a look change how a neighbour looks, is called and sounds in that map, and never how it behaves:
+
+| Map | Who takes the place of whom |
+| --- | --- |
+| A Coruña | The wind of O Orzán, of the barnacles; a nosy lamp, of the octopus |
+| Vigo | A giant bauble, of the barnacles; strings of lights, of the price scanner; a hedge in the shape of a dinosaur, of the boar |
+| Castros | A millstone, of the barnacles; a blacksmith, of the peppers; an archaeologist, of the octopus; a stone warrior, of the boar |
+| Corme | A sheet on its line, of the spider crab; the fishing pots, of the razor clams |
+| Redes | The tide, of the barnacles; wet paint, of the cockles; Moncho with his paint; don Evaristo, of the boar |
+| Santiago | A gargoyle that spouts water, of the peppers; umbrellas, of the razor clams; a guided tour, of the parade; a band of student minstrels, of the dogs |
+
+What the player shouts at the pack also comes from its guise, with `shout`: «Outro día!» to the minstrels and, if it says nothing, «Pasa, can!». A guise of the wave says what rolls along the corridor with `roller`, and one of the gaze says with `grip` whether it holds on with an arm or with a beam of light. Each one has its own text in `src/i18n/neighbours.ts` and its own card in the guide, which says in which maps every neighbour lives.
 
 ### Contract for the drawing
 
@@ -130,9 +156,13 @@ Call `stepMatch` 60 times per second (`TICK_RATE`). The drawing reads `level` an
 
 **Space.** `x` grows to the east and `z` to the south, with the origin in the middle of the maze. `centreX` and `centreZ` give the middle of a cell and `cellAt` the cell of a point, or -1 outside. A cell measures `MAZE.cell` and leaves a corridor of `MAZE.corridor`. Sides are 0 east, 1 south, 2 west and 3 north; `isOpen(level, cell, side)` tells whether there is a gap. The openings to the outside are only in `level.exits` and `level.passages`.
 
-**Blocks.** The rules of each map include the `MazeRules` of `src/sim/maze/rules.ts`: the length of the long route, the share of dead ends that become loops and how many cells of each remaining dead end are filled. Porto Marchar uses `THIN_WALLS`, which fills nothing. `BLOCKS` fills up to 4 cells, about an eighth of the maze, and `DENSE_BLOCKS` up to 6, about a fifth. `isSolid(level, cell)` tells a filled cell, whose four sides are shut, so a building can take the whole of it and join the solid cells beside it. Nobody and nothing is ever in one, and every other cell can be reached from the centre.
+**Blocks.** The rules of each map include the `MazeRules` of `src/sim/maze/rules.ts`: the length of the long route, the share of dead ends that become loops how many cells of each remaining dead end are filled and, in `shortSaves`, how many cells the short route saves. Porto Marchar saves fewer on easy and normal, 6 to 11 instead of 9 to 15, because an expert got out by it up to a fifth sooner. Porto Marchar uses `THIN_WALLS`, which fills nothing. `BLOCKS` fills up to 4 cells, about an eighth of the maze, and `DENSE_BLOCKS` up to 6, about a fifth. `isSolid(level, cell)` tells a filled cell, whose four sides are shut, so a building can take the whole of it and join the solid cells beside it. Nobody and nothing is ever in one, and every other cell can be reached from the centre.
 
-**Relief.** The rules of a map may ask for `relief` (`GENTLE_RELIEF`, `HILLY_RELIEF` or `STEEP_RELIEF`) and `streams` (`BROOK`). Redes and A Coruña use `GENTLE_RELIEF` with `BROOK`, and A Coruña raises its hills from one zone with `zone`, that of the tower; Porto Marchar has neither, so its `heights` are all 0 and its lists are empty.
+**Rain.** A look may ask for `rain`, the number of drops. `src/render/effects/Rain.ts` draws them in one piece around the camera, under 15 % opacity so that they never hide a danger. It does not rain from above, when the whole maze is in sight, or for whoever asks for less motion. Only Santiago has it.
+
+**What is around the maze.** A look has either `sea`, with its boats, or `land`, for a place away from the coast: `src/render/maze/Land.ts` lays fields up to the horizon, with oak groves and low round hills that fade into the mist, in one draw call and always from the seed. Its shores use the `field` profile, which stays level. Only Santiago has `land`.
+
+**Relief.** The rules of a map may ask for `relief` (`GENTLE_RELIEF`, `HILLY_RELIEF` or `STEEP_RELIEF`) and `streams` (`BROOK`), and raise their hills from one zone with `zone`. Redes, A Coruña, Corme and Santiago use `GENTLE_RELIEF`, the last three with `top: 4` and from A Torre, O Cabo and A Alameda; Castros uses `HILLY_RELIEF` from A Croa, and Vigo `STEEP_RELIEF` from O Monte. Porto Marchar has neither relief nor streams, so its `heights` are all 0 and its lists are empty.
 
 `level.heights[cell]` is a whole number of levels of `RELIEF.levelHeight` metres, 0 at the plaza and negative below it. Two cells side by side, with or without a wall between them, differ in one level at most, except at a drop. Between two open cells one level is a slope and does not change the pace. The plaza, the territory, the last three cells of each route, the cells of every standing hazard and those of every stream are flat; the `track` of a convoy may climb.
 
@@ -216,6 +246,8 @@ More about a player:
 `ticksLeft` is what is left of the phase. Within `GULLS.radius` of the shadow at the end of `falling` it is a hit: the player goes at `GULLS.stainedPace` for two seconds, wiping as they walk, and can still jump and use things. Jumping does not dodge it; braking, turning or going back does.
 
 All the players get their gull at the same tick, chosen by the seed: the first from 20 to 24 seconds in, then one every 23 to 27, four at most. It is lost for whoever is stunned, pulled, held, protected, bitten, stained, chased, in a truce, on a lookout, falling, or two cells or less from a hazard, a drop or a stream to leap. There are none once somebody is out, nor in round 0 on easy. `createMatch(level, { players, round, gulls })` takes `none`, `rare` or `common`, which is the default: each map chooses.
+
+**The last call.** When the first one is out, `state.endsAt` comes forward to `courtesyTicks` later, unless the general limit is nearer; nobody after them moves it again. `createMatch(level, { players, round, courtesyTicks })` takes it from the race settings, 30 or 60 seconds, and is 20 seconds without it. Whoever is still inside at that tick has no `finishedAt`: they keep their order by the cells left, but the results show them with no place.
 
 **The rest.** `level.chaser` is `xabaril` or `cans`. `state.chaser` has a position, a facing and a `mode` (`asleep`, `warning`, `chasing`, `returning`, `defeated` and, for the dogs, `biting` and `sitting`). `state.pack` has the other dogs, which only follow. The chestnut `level.weapons[i]` is there while `state.weapons[i].readyAt <= state.tick`. `standingsOf(level, state)` gives the ranking.
 
@@ -342,7 +374,7 @@ What each body does is in `ANTICS`, in `src/characters/animation/antics.ts`: pos
 
 **Turbos.** A map with `hasTurbos` has two coffee pots on each of the four routes, in `level.turbos`, always the same number so that none gets cheaper than another. They stand `TURBOS.aside` metres from the middle of a straight, level street, three cells or more from hazards, drops, streams and the territory. Whoever comes within `TURBOS.reach` gets the `rush` effect, 1.35 times the pace for a second and a half: running down the middle is enough, and keeping to the other side avoids it. `player.sips` has the ones each player has drunk and when they may again, twelve seconds later, so nobody takes it from another. The drawing lays the ones you have drunk on their side. The rivals work out their crossings with the pace they have (`src/sim/ai/pace.ts`).
 
-**Slides.** A map with `slides` has that many by difficulty, two, two and three, in `level.slides`. Each one crosses two to five solid cells in a straight line, from its mouth, `path[0]`, to its foot, and only that way: its cells stay solid in `level.open`, and `level.passages` has the one-way steps. They are there for fun, not as shortcuts: the mouth lies three steps or less from a route, the foot leaves you a little further on along the way to the same exit, and no route gets more than 3 % cheaper or dearer, counting `cheapestRoutes`, so nobody needs one. The mouth and the foot are on level ground, never on a slope, a stream or a drop, and the foot is never higher than the mouth; the cells between them are levelled with the foot. `placeSlides` may build over side alleys that no route uses, as long as nobody is shut in and every drop still saves its six cells, and it spreads the slides over different routes. Each rival fancies about half of the slides (`mind.fancied`), and those count as free when working out the way. Whoever runs into the mouth goes down three lanes: sideways changes lane, downhill crouches, uphill brakes and `jump` hops over what lies there. `freeLanesAt` says which lanes have nothing on them at each point. The sides are those of the screen. The one of the park is 1.4 times the pace, answers at once and has a brake; the one of water is 1.6 times, drifts, has no brake and washes the ink and the stain off. A clean run ends in a short rush. `RideStage.lifted` raises whoever is on one, and the height of the ground comes only from `groundAt`, which goes down from the mouth to the foot under the slide.
+**Slides.** A map with `slides` has that many by difficulty, two, two and three, in `level.slides`. Vigo has one on easy, because its slopes leave little level ground. Each one crosses two to five solid cells in a straight line, from its mouth, `path[0]`, to its foot, and only that way: its cells stay solid in `level.open`, and `level.passages` has the one-way steps. They are there for fun, not as shortcuts: the mouth lies three steps or less from a route, the foot leaves you a little further on along the way to the same exit, and no route gets more than 3 % cheaper or dearer, counting `cheapestRoutes`, so nobody needs one. The mouth and the foot are on level ground, never on a slope, a stream or a drop, and the foot is never higher than the mouth; the cells between them are levelled with the foot. `placeSlides` may build over side alleys that no route uses, as long as nobody is shut in and every drop still saves its six cells, and it spreads the slides over different routes. Each rival fancies about half of the slides (`mind.fancied`), and those count as free when working out the way. Whoever runs into the mouth goes down three lanes: sideways changes lane, downhill crouches, uphill brakes and `jump` hops over what lies there. `freeLanesAt` says which lanes have nothing on them at each point. The sides are those of the screen. The one of the park is 1.4 times the pace, answers at once and has a brake; the one of water is 1.6 times, drifts, has no brake and washes the ink and the stain off. A clean run ends in a short rush. `RideStage.lifted` raises whoever is on one, and the height of the ground comes only from `groundAt`, which goes down from the mouth to the foot under the slide.
 
 `isCarried(player)` is true while falling or on a slide: nothing hurts them and their hands are busy. On a slide no item is used, nothing is thrown and nobody slaps or is slapped: what was already coming fails, and a hand that was up or a shell that was spinning is lost by getting on. What they had on goes on wearing off, and the cloud goes down with them without passing to anybody. Shells bounce at the mouth and at the foot (`isStreetAhead`), and whoever is slipping, seated or gripped stays at the mouth.
 

@@ -1,5 +1,5 @@
 import type { BufferGeometry } from 'three';
-import { SIDES, STEP_X, STEP_Z } from '../../sim/maze/grid';
+import { type Side, SIDES, STEP_X, STEP_Z } from '../../sim/maze/grid';
 import { centreX, centreZ } from '../../sim/space';
 import { MAZE } from '../../sim/tuning';
 import type { Level } from '../../sim/types';
@@ -25,9 +25,9 @@ export function landmarkRow(widths: readonly number[], half: number, gate: numbe
   return row;
 }
 
-export function buildLandmarks({ size, seed, exits }: Level, { zones, farewell, buildBoat }: MapLook, groundAt: GroundAt): BufferGeometry[] {
+export function buildLandmarks({ size, seed, exits }: Level, { zones, farewell, buildBoat }: MapLook, groundAt: GroundAt, sides: readonly Side[] = SIDES): BufferGeometry[] {
   const half = (size * MAZE.cell) / 2;
-  return SIDES.flatMap((side) => {
+  return sides.flatMap((side) => {
     const stretches = new Map<number, ShapeBuilder>();
     const shapeAt = (along: number): ShapeBuilder => {
       const stretch = Math.floor((along + half) / STRETCH);
@@ -50,7 +50,7 @@ export function buildLandmarks({ size, seed, exits }: Level, { zones, farewell, 
     }
     [-0.62, -0.2, 0.28, 0.7].forEach((share, index) => {
       const [x, z] = at(share * half, 17 + ((index * 7) % 4) * 3.4);
-      buildBoat(shapeAt(share * half), x, z, index, side);
+      buildBoat?.(shapeAt(share * half), x, z, index, side);
     });
     return [...stretches.values()].map((shape) => shape.build());
   });

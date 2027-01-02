@@ -134,6 +134,7 @@ export class Shell {
       chooseMap: (map) => this.changeSettings({ map }),
       chooseDifficulty: (difficulty) => this.changeSettings({ difficulty }),
       chooseRivals: (rivals) => this.changeSettings({ rivals }),
+      chooseLastCall: (lastCall) => this.changeSettings({ lastCall }),
       play: () => this.playNew(),
       back: () => this.goBack(),
     });
@@ -204,6 +205,10 @@ export class Shell {
 
   private get isRacing(): boolean {
     return this.stack.current === null && this.setup !== null;
+  }
+
+  private get isOut(): boolean {
+    return this.last?.state.players[PLAYER].mode === 'out';
   }
 
   private get isCalm(): boolean {
@@ -284,7 +289,14 @@ export class Shell {
       this.goBack();
       return;
     }
-    if (this.isRacing && event.code === 'Enter' && document.activeElement === document.body) this.view.skipOverview();
+    if (this.isRacing && event.code === 'Enter' && document.activeElement === document.body) {
+      if (this.isOut) {
+        event.preventDefault();
+        this.openResults();
+        return;
+      }
+      this.view.skipOverview();
+    }
     const command = MENU_KEYS[event.code];
     if (!command || this.isRacing) return;
     event.preventDefault();
@@ -297,7 +309,7 @@ export class Shell {
     else if (command === 'pause') {
       if (this.isRacing || current === 'pause') this.goBack();
     } else if (current !== null) runCommand(this.screens[current], command);
-    else if (command === 'accept' && this.last?.state.players[PLAYER].mode === 'out') this.openResults();
+    else if (command === 'accept' && this.isOut) this.openResults();
   }
 
   private open(id: ScreenId): void {
@@ -599,7 +611,7 @@ export class Shell {
     for (const event of events) {
       if (this.isRacing) this.sound.hear(event, level);
       if (event.type === 'finish' && event.player === PLAYER) this.noteTime(state);
-      const notice = this.isRacing && event.type === 'basket' && event.player === PLAYER && this.store.noteHint(event.item) ? this.commentary.itemHelp(event.item) : this.commentary.read(event, state, level);
+      const notice = this.isRacing && event.type === 'basket' && event.player === PLAYER && this.store.noteItemHint(event.item) ? this.commentary.itemHelp(event.item) : this.commentary.read(event, state, level);
       if (notice && this.isRacing) this.hud.say(notice);
       if (event.type === 'slideStarts' && event.player === PLAYER && this.isRacing && SLIDE_HINTS.some((hint) => this.store.noteHint(hint))) this.hud.say(this.commentary.slideHelp(event.slide, level));
       if (event.type === 'gullFixes' && event.player === PLAYER && this.isRacing && isDodgedByBraking(state) && this.store.noteHint(GULL_HINT)) this.hud.say(this.commentary.gullWarning());

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PEOPLE } from '../../src/characters/people';
+import { ITEM_IDS } from '../../src/sim/tricks/types';
 import { type KeyValueStore, parseProfile, ProfileStore } from '../../src/storage/profile';
 
 function memoryStore(): KeyValueStore {
@@ -63,8 +64,8 @@ describe('profile', () => {
     expect(parseProfile(null, 'gl').settings.map).toBe('porto');
   });
 
-  it('opens in Porto Marchar when the saved map cannot be played, and keeps the times of the maps that will come', () => {
-    const saved = { settings: { map: 'corme', difficulty: 'hard' }, records: { easy: 50 }, mapRecords: { corme: { easy: 70 }, atlantida: { easy: 9 } } };
+  it('opens in Porto Marchar when the saved map cannot be played, and keeps only the times of the maps that exist', () => {
+    const saved = { settings: { map: 'atlantida', difficulty: 'hard' }, records: { easy: 50 }, mapRecords: { corme: { easy: 70 }, atlantida: { easy: 9 } } };
     const { settings, records, mapRecords } = parseProfile(JSON.stringify(saved), 'gl');
     expect(settings).toMatchObject({ map: 'porto', difficulty: 'hard' });
     expect(records.easy).toBe(50);
@@ -102,6 +103,21 @@ describe('profile', () => {
       vigo: { easy: 0, normal: 0, hard: 0 },
       redes: { easy: 0, normal: 0, hard: 2 },
     });
+  });
+
+  it.each(ITEM_IDS)('keeps the hint of the item %s apart from that of a neighbour, also between visits', (id) => {
+    const store = memoryStore();
+    const first = new ProfileStore('gl', store);
+    expect([first.noteHint(id), first.noteItemHint(id), first.noteItemHint(id)]).toEqual([true, true, false]);
+    expect(new ProfileStore('gl', store).noteItemHint(id)).toBe(false);
+  });
+
+  it('remembers from an old profile every hint that could only be of an item, and who was met', () => {
+    const store = memoryStore();
+    store.setItem('marcho:profile', JSON.stringify({ hintsSeen: [...ITEM_IDS, 'cans', 'slap'] }));
+    const profile = new ProfileStore('gl', store);
+    expect(ITEM_IDS.filter((id) => profile.noteItemHint(id))).toEqual(['paraugas', 'polbo']);
+    expect(['paraugas', 'polbo', 'cans', 'slap'].filter((id) => profile.noteHint(id))).toEqual([]);
   });
 
   it.each([

@@ -1,11 +1,11 @@
 import { haystack, horreo } from '../../kit/landmarks/farm';
-import { dorna } from '../../kit/landmarks/shore';
+import { crane, dorna } from '../../kit/landmarks/shore';
 import { bunting } from '../../kit/landmarks/street';
 import { shore } from '../../kit/shores';
 import type { Landmark, WalledZone, WalledZones } from '../index';
 import { cobbles, earth, sand, slabs } from './floors';
 import { cow, oak } from './landmarks/corredoira';
-import { bollards, crane, lighthouse, nets } from './landmarks/peirao';
+import { bollards, lighthouse, nets } from './landmarks/peirao';
 import { boulder, parasol } from './landmarks/praia';
 import { bus, chapel, townHouse } from './landmarks/praza';
 import { corredoiraPost, corredoiraRun } from './walls/corredoira';

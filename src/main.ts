@@ -1,4 +1,5 @@
 import './ui/styles.css';
+import { wakeSoundHardware } from './audio/GameAudio';
 import { createGameView } from './game/createGameView';
 import { speechOf } from './i18n/bubbles';
 import { MESSAGES } from './i18n/messages';
@@ -23,6 +24,7 @@ async function boot(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#scene');
   const overlay = document.querySelector<HTMLElement>('#overlay');
   if (!canvas || !overlay) throw new Error('The page has no scene or overlay');
+  wakeSoundHardware();
   const store = new ProfileStore(preferredLanguage(navigator.languages));
   const { noWebgl, loadFailed, tryAgain } = MESSAGES[store.profile.settings.language];
   await loadFont().catch((error: unknown) => console.warn('The lettering could not load', error));

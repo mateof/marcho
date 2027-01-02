@@ -173,7 +173,7 @@ function stretchTo(
   return null;
 }
 
-export function openRoutes(grid: Grid, longRoute: Range, random: RandomSource): Route[] | null {
+export function openRoutes(grid: Grid, longRoute: Range, shortSaves: Range, random: RandomSource): Route[] | null {
   const branches = branchesOf(grid, distancesFrom(grid, [centreCell(grid.size)]));
   const lanes = assignBranches(grid, branches, random);
   if (!lanes) return null;
@@ -183,7 +183,8 @@ export function openRoutes(grid: Grid, longRoute: Range, random: RandomSource): 
     const kind = ORDER[index];
     if (kind !== 'long') {
       const longest = routes[0].path.length - 1;
-      range = [longest - CELLS_SAVED[kind][1], longest - CELLS_SAVED[kind][0]];
+      const [fewest, most] = kind === 'short' ? shortSaves : CELLS_SAVED[kind];
+      range = [longest - most, longest - fewest];
     }
     const exit = cells[Math.floor(nextRandom(random) * cells.length)];
     const path = stretchTo(grid, branches, exit, range, FEWEST_SLOTS[kind], random);

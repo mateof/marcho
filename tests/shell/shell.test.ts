@@ -472,6 +472,56 @@ describe('Shell', () => {
     expect(overlay.querySelectorAll('.time').map(({ textContent }) => textContent)).toEqual(['0:30.0', '0:31.6', 'Correndo']);
   });
 
+  it('leaves without a place or a time whoever is still inside at the end, and says that they did not make it', async () => {
+    await race();
+    getOut(1, 1800);
+    view.state.over = true;
+    happen({ type: 'over' });
+    pass(3);
+    expect(overlay.querySelector('.results h2')?.textContent).toBe('Non chegaches a tempo');
+    expect(overlay.querySelectorAll('td.place').map(({ textContent }) => textContent)).toEqual(['1', '·', '·']);
+    expect(overlay.querySelectorAll('td.time').map(({ textContent }) => textContent)).toEqual(['0:30.0', 'Non chegou a tempo', 'Non chegou a tempo']);
+    expect(store.profile.records.easy).toBeNull();
+  });
+
+  it.each([
+    { slaps: false, items: false },
+    { slaps: false, items: true },
+    { slaps: true, items: false },
+  ])('keeps no time of either kind for whoever did not make it, with %o', async (rules) => {
+    Object.assign(store.profile.settings, rules);
+    await race();
+    getOut(1, 1800);
+    view.state.over = true;
+    happen({ type: 'over' });
+    pass(3);
+    expect(screen()).toBe('results');
+    expect(overlay.querySelector('.record')?.hidden).toBe(true);
+    expect(store.profile.records.easy).toBeNull();
+    expect(store.profile.trickRecords).toEqual({});
+  });
+
+  it('goes to the results with Enter once the player is out, without waiting for the others', async () => {
+    await race();
+    key('Enter');
+    expect(screen()).toBe('playing');
+    getOut(0, 1800);
+    key('Enter');
+    expect(screen()).toBe('results');
+  });
+
+  it('remembers the time for the others and gives it to the race', async () => {
+    expect(store.profile.settings.lastCall).toBe('30');
+    press('.card', 1);
+    const [, minute] = overlay.querySelectorAll('input').filter(({ name }) => name === 'last-call');
+    minute.checked = true;
+    send(minute, 'change');
+    expect(store.profile.settings.lastCall).toBe('60');
+    key('Escape');
+    await race();
+    expect(view.setups[0].courtesyTicks).toBe(3600);
+  });
+
   it('takes a new maze and round for the rematch, and the same ones for the same maze', async () => {
     await race();
     getOut(0, 1800);
@@ -763,6 +813,13 @@ describe('Shell', () => {
     expect(said()).toBe(MESSAGES.gl.vieira);
     happen({ type: 'basket', player: 1, basket: 1, item: 'queimada' });
     expect(said()).toBe(MESSAGES.gl.vieira);
+  });
+
+  it.each(['paraugas', 'polbo'] as const)('explains the item %s although the neighbour of the same name was already met', async (item) => {
+    store.noteHint(item);
+    await race();
+    happen({ type: 'basket', player: 0, basket: 0, item });
+    expect(overlay.querySelector('.hud-notice')?.textContent).toBe(MESSAGES.gl[item] + MESSAGES.gl[`${item}Does`]);
   });
 
   it('says once that the hand is full when running over a basket', async () => {

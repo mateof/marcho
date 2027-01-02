@@ -9,7 +9,9 @@ import { MESSAGES } from '../../src/i18n/messages';
 import { NEIGHBOUR_IDS, neighbourName, neighbourText } from '../../src/i18n/neighbours';
 import { personText, pieceName } from '../../src/i18n/people';
 import { glyphFor } from '../../src/lettering/glyphs';
-import { MAP_IDS } from '../../src/sim/types';
+import { rulesOf } from '../../src/sim/maps';
+import { MAP_IDS, type MapId } from '../../src/sim/types';
+import { homesOf } from '../../src/shell/neighbours';
 import { PIECES, SLOTS } from '../../src/shell/outfits';
 
 const SOURCES = new URL('../../src/', import.meta.url);
@@ -48,8 +50,8 @@ describe('messages', () => {
 });
 
 describe('neighbour texts', () => {
-  it('tell the twenty-five neighbours apart', () => {
-    expect(NEIGHBOUR_IDS).toHaveLength(25);
+  it('tell the thirty-eight neighbours apart', () => {
+    expect(NEIGHBOUR_IDS).toHaveLength(38);
   });
 
   it.each(LANGUAGES)('explain in %s who each one is and how to get past', (language) => {
@@ -60,6 +62,27 @@ describe('neighbour texts', () => {
         expect(text?.[part], `${id} ${part}`).not.toContain('\u2014');
       }
     }
+  });
+
+  it.each([['chestnut', /casta[ñn]a|chestnut/i], ['loaf', /\bbolo\b|bollo|loaf/i]] as const)('only offer a %s to throw where there is one', (carried, name) => {
+    const givesIt = (map: MapId): boolean => carried === 'chestnut' || rulesOf(map).cast.town.flat().includes('remedios');
+    for (const language of LANGUAGES) {
+      const offering = NEIGHBOUR_IDS.filter((id) => Object.values(neighbourText(id, language)!).some((text) => name.test(text)));
+      expect(offering, language).not.toEqual([]);
+      for (const id of offering) expect(homesOf(id).filter((map) => !givesIt(map)), `${id} ${language}`).toEqual([]);
+    }
+  });
+
+  it.each(LANGUAGES)('ask in %s to wait for the forge to die down, never for its blaze', (language) => {
+    expect(neighbourText('ferreiro', language)?.hint).toBe(neighbourText('pementos', language)?.hint);
+  });
+
+  it('never say that the bauble comes downhill, because it also rolls on the flat', () => {
+    for (const language of LANGUAGES) expect(neighbourText('bola', language)?.hint).not.toMatch(/abaixo|abajo|down/i);
+  });
+
+  it.each(LANGUAGES)('tell in %s how to get away from everybody who takes you along', (language) => {
+    for (const id of ['peliqueiro', 'guia']) expect(neighbourText(id, language)?.how, id).toMatch(/nun cruce, empuxa|en un cruce, empuja|at a crossing, push/);
   });
 
   it('send nobody to a nook, because the maze has none', () => {

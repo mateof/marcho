@@ -5,7 +5,7 @@ import { createMatch } from '../../src/sim/match';
 import { generateLevel } from '../../src/sim/maze/generate';
 import { neighbour, SIDES } from '../../src/sim/maze/grid';
 import { centreX, centreZ } from '../../src/sim/space';
-import { GULLS } from '../../src/sim/tuning';
+import { GULLS, MATCH } from '../../src/sim/tuning';
 import type { ChaserState, Hazard, HazardKind, Level, MapId, PlayerState, SimEvent } from '../../src/sim/types';
 
 const levelWith = (map: MapId, kind: HazardKind): Level => {
@@ -59,15 +59,46 @@ describe('what the race says about each neighbour', () => {
   });
 
   it.each([
-    ['gl', 'Quedou comendo!', 'Foise contento!'],
-    ['es', '¡Se ha quedado comiendo!', '¡Se ha ido contento!'],
-    ['en', 'He stays there, eating!', 'Off it goes, happy!'],
-  ] as const)('tells in %s that don Evaristo stays eating, and only the others leave', (language, stays, leaves) => {
+    ['gl', 'Quedou comendo!', 'Sentou a quentar as mans!', 'Foise contento!'],
+    ['es', '¡Se ha quedado comiendo!', '¡Se ha sentado a calentarse las manos!', '¡Se ha ido contento!'],
+    ['en', 'He stays there, eating!', 'He sits down to warm his hands!', 'Off it goes, happy!'],
+  ] as const)('tells in %s that don Evaristo stays eating and the stone warrior sits down, and only the others leave', (language, stays, sits, leaves) => {
     const told = (map: MapId, chaser: Level['chaser']): string | undefined => {
       const level = { ...levelWith(map, 'percebes'), chaser };
       return new Commentary(language, () => 'Suso').read({ type: 'chaserDefeated', player: 0 }, createMatch(level, { players: 1 }), level)?.text;
     };
-    expect([told('redes', 'xabaril'), told('redes', 'cans'), told('porto', 'xabaril'), told('porto', 'cans')]).toEqual([stays, leaves, leaves, leaves]);
+    expect([told('redes', 'xabaril'), told('redes', 'cans'), told('castros', 'xabaril'), told('castros', 'cans'), told('porto', 'xabaril'), told('porto', 'cans')]).toEqual([stays, leaves, sits, leaves, leaves, leaves]);
+  });
+
+  it('says what the guise of the pack asks for when you shout at it, and still «Pasa, can!» to the dogs', () => {
+    const texts = (['santiago', 'porto', 'vigo'] as const).map((map) => {
+      const level = { ...levelWith(map, 'chelo'), chaser: 'cans' as const };
+      return commentary.read({ type: 'shout', player: 0, count: 1 }, createMatch(level, { players: 1 }), level)?.text;
+    });
+    expect(texts).toEqual(['Outro día!', 'Pasa, can!', 'Pasa, can!']);
+    expect(commentary.hint('tuna')?.text).toBe('Bérralles: Outro día!');
+    expect(commentary.hint('cans')?.text).toBe('Bérralles: Pasa, can!');
+  });
+
+  it.each([['dogSits', 'Cantádelle a outro!', 'Bo can!'], ['chaserDefeated', 'Merendan eles!', 'Foise contento!']] as const)('never takes the minstrels for dogs when they get %s', (type, toMinstrels, toDogs) => {
+    const texts = (['santiago', 'porto'] as const).map((map) => {
+      const level = { ...levelWith(map, 'chelo'), chaser: 'cans' as const };
+      return commentary.read({ type, player: 0 }, createMatch(level, { players: 1 }), level)?.text;
+    });
+    expect(texts).toEqual([toMinstrels, toDogs]);
+  });
+
+  it.each([['gl', 'Soltáronte!', 'Soltoute!'], ['es', '¡Te han soltado!', '¡Te ha soltado!'], ['en', 'They let go!', 'It let go!']] as const)('speaks in %s of several minstrels and of one dog when they let go', (language, minstrels, dog) => {
+    const texts = (['santiago', 'porto'] as const).map((map) => {
+      const level = { ...levelWith(map, 'chelo'), chaser: 'cans' as const };
+      return new Commentary(language, () => 'Suso').read({ type: 'letGo', player: 0 }, createMatch(level, { players: 1 }), level)?.text;
+    });
+    expect(texts).toEqual([minstrels, dog]);
+  });
+
+  it.each([['gl', 'Quedou en ovella!'], ['es', '¡Se ha quedado en oveja!'], ['en', 'Clipped down to a sheep!']] as const)('tells in %s what becomes of the hedgeosaur of Vigo', (language, beaten) => {
+    const level = { ...levelWith('vigo', 'percebes'), chaser: 'xabaril' as const };
+    expect(new Commentary(language, () => 'Suso').read({ type: 'chaserDefeated', player: 0 }, createMatch(level, { players: 1 }), level)?.text).toBe(beaten);
   });
 });
 
@@ -95,6 +126,29 @@ describe('the relief after a gull misses', () => {
   it.each(['warning', 'chasing', 'biting'] as const)('is not for a player with the chaser %s, but it is when it goes for another', (mode) => {
     expect(missedBy(GULLS.radius, {}, { mode, target: 0 })).toBeUndefined();
     expect(missedBy(GULLS.radius, {}, { mode, target: 1 })).toBe('Por un pelo!');
+  });
+});
+
+describe('the last call', () => {
+  const told = (player: number, courtesyTicks: number, modes: readonly PlayerState['mode'][], tick = 3000): string | undefined => {
+    const state = createMatch(level, { players: modes.length, courtesyTicks });
+    Object.assign(state, { tick, endsAt: Math.min(MATCH.limitTicks, tick + courtesyTicks) });
+    modes.forEach((mode, seat) => {
+      state.players[seat].mode = mode;
+    });
+    const notice = new Commentary('gl', () => 'Suso').read({ type: 'finish', player, exit: 0 }, state, level);
+    return notice ? [notice.text, notice.detail].filter(Boolean).join(' ') : undefined;
+  };
+
+  it('tells the time that was chosen, or what is left of the race when it is less', () => {
+    expect(told(1, 1800, ['running', 'out'])).toBe('Suso saíu! Quedan 30 s');
+    expect(told(1, 3600, ['running', 'out'])).toBe('Suso saíu! Quedan 60 s');
+    expect(told(1, 3600, ['running', 'out'], MATCH.limitTicks - 300)).toBe('Suso saíu! Quedan 5 s');
+  });
+
+  it('also tells it to the player who is out first, unless there is nobody left', () => {
+    expect(told(0, 1800, ['out', 'running'])).toBe('Saíches! Os demais teñen 30 segundos');
+    expect(told(0, 1800, ['out'])).toBeUndefined();
   });
 });
 

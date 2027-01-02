@@ -1,7 +1,7 @@
 import { PaintedShape } from '../core/PaintedShape';
 import type { ShapeBuilder } from '../core/ShapeBuilder';
-import type { HouseModel } from '../maze/TownView';
-import { COAT, parapets, PLINTH_HEIGHT, plinth, SHADE } from './facade';
+import type { HouseModel, HouseStyle } from '../maze/TownView';
+import { COAT, opening, parapets, PLINTH_HEIGHT, plinth, SHADE, sideOpening } from './facade';
 import { MATERIALS } from './materials';
 import { crate, type Point, side, strip } from './solids';
 
@@ -40,6 +40,22 @@ export const BLOCK = { back: BACK, lid: LOW_EAVES, shrinks: true };
 export function houseModel(size: Size, draw: (size: Size) => PaintedShape, { back = size.height, lid = LOW, shrinks = false } = {}): HouseModel {
   return { size, back, lid, shrinks, build: () => draw(size).build(0.85, 1.2) };
 }
+
+export function mirrored(size: Size, draw: (turn: 1 | -1) => (size: Size) => PaintedShape, form?: Partial<typeof BLOCK>): HouseModel {
+  return { ...houseModel(size, draw(1), form), others: [houseModel(size, draw(-1), form)] };
+}
+
+const MIDDLE = [0, 0, 0] as const;
+
+export function turnedRow({ width, depth }: Size, draw: (layers: Pick<PaintedShape, 'coat' | 'fixed' | 'roof'>, long: number, deep: number) => void, hasPlinth = true): PaintedShape {
+  const shape = new PaintedShape();
+  const turn = width < depth ? Math.PI / 2 : 0;
+  if (hasPlinth) plinth(shape, width, depth);
+  shape.coat.placed(MIDDLE, turn, (coat) => void shape.fixed.placed(MIDDLE, turn, (fixed) => void shape.roof.placed(MIDDLE, turn, (roof) => draw({ coat, fixed, roof }, Math.max(width, depth), Math.min(width, depth)))));
+  return shape;
+}
+
+export const spread = (count: number, width: number): readonly number[] => Array.from({ length: count }, (_, index) => ((index + 0.5) / count - 0.5) * width);
 
 export function rowHouse({ width, depth, height }: Size, front: Front, base?: number): PaintedShape {
   const shape = new PaintedShape();
@@ -141,4 +157,33 @@ export function plainBlock({ width, depth, height }: Size, { front: eaves, crest
   for (const at of [-1, 1]) parapet.add(side([[half, 0], [half, eaves], [crest, height], [-half, BACK], [-half, 0]], (at * width) / 2), SHADE, COAT);
   front(shape, half);
   return shape;
+}
+
+export const gableEndOf = (trim: number): HouseModel =>
+  houseModel(SIZES.side, (size) =>
+    sideHouse(size, ({ fixed }, half) => {
+      for (const x of [-half, half]) {
+        sideOpening(fixed, { x, y: 0.43, width: 0.36, height: 0.62, z: -0.36 }, MATERIALS.door);
+        sideOpening(fixed, { x, y: 0.6, width: 0.5, height: 0.5, z: 0.32 });
+      }
+    }, trim),
+  );
+
+export const litCorner = (trim: number): HouseModel =>
+  houseModel(SIZES.corner, (size) => cornerHouse(size, ({ fixed }, z) => opening(fixed, { x: 0, y: size.height * 0.5, width: 0.36, height: 0.5, z }, MATERIALS.lamp, trim), trim));
+
+interface SolidPieces {
+  run(size: Size, along: 'x' | 'z'): PaintedShape;
+  farRun(size: Size): PaintedShape;
+  blocks: readonly ((size: Size) => PaintedShape)[];
+  farBlock(size: Size): PaintedShape;
+}
+
+export function solid({ run, farRun, blocks, farBlock }: SolidPieces): HouseStyle {
+  const row = houseModel(SIZES.wide, (size) => run(size, 'x'));
+  const column = houseModel(SIZES.side, (size) => run(size, 'z'));
+  const plain = houseModel(SIZES.narrow, farRun);
+  const [first, ...others] = blocks.map((block) => houseModel(SIZES.manor, block, BLOCK));
+  const block = { ...first, others };
+  return { corner: row, narrow: row, wide: row, side: column, yard: column, deep: block, manor: block, plain, plainSide: plain, plainBlock: houseModel(SIZES.deep, farBlock, BLOCK) };
 }

@@ -9,6 +9,7 @@ import { mapText } from '../../src/i18n/maps';
 import { neighbourText } from '../../src/i18n/neighbours';
 import { ShapeBuilder } from '../../src/render/core/ShapeBuilder';
 import { lookOf } from '../../src/render/maps';
+import { LAND_LEVEL } from '../../src/render/maze/coast';
 import { groundOf } from '../../src/render/maze/ground';
 import { buildLandmarks } from '../../src/render/maze/landmarks';
 import { layTown } from '../../src/render/maze/town';
@@ -104,11 +105,12 @@ it.each(DRAWN_MAPS)('keeps the landmarks and the farewells of %s inside their bu
   }
 });
 
-it.each(DRAWN_MAPS)('lays every shore of %s outwards and ends it under the sea', (map) => {
-  for (const { place, shore } of lookOf(map).zones) {
+it.each(DRAWN_MAPS)('lays every shore of %s outwards and ends it under what lies around the maze', (map) => {
+  const { land, zones } = lookOf(map);
+  for (const { place, shore } of zones) {
     const outs = shore.map(([out]) => out);
     expect(outs, place).toEqual([...new Set(outs)].sort((one, other) => one - other));
-    expect(shore[shore.length - 1][1], place).toBeLessThan(-1);
+    expect(shore[shore.length - 1][1], place).toBeLessThan(land ? LAND_LEVEL : -1);
   }
 });
 

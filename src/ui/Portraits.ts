@@ -49,11 +49,19 @@ const CROPS: Partial<Record<RoleId, Crop>> = {
   fuco: { share: 0.36, down: 0.27 },
   necoras: { share: 0.8, down: 0.4 },
   lector: { share: 0.52, across: 0.68, down: 0.26 },
+  luces: { share: 0.68, across: 0.6, down: 0.32 },
   navallas: { share: 0.7, down: 0.32 },
+  saba: { share: 0.72, down: 0.36 },
+  ferreiro: { share: 0.56, across: 0.6 },
+  guerreiro: { share: 0.56, across: 0.4 },
+  arqueologa: { share: 0.86 },
+  gargola: { share: 0.62, down: 0.3 },
+  paraugas: { share: 1, down: 0.5 },
+  guia: { share: 0.62, across: 0.52, down: 0.34 },
 };
-const POSES: Partial<Record<RoleId, readonly [clip: string, seconds: number]>> = { refacho: ['run', 0.1], quico: ['sure', 0.8], herminia: ['idle', 1], polbo: ['watching', 0.5], navallas: ['out', 0.5], charcos: ['burst', 0.12] };
+const POSES: Partial<Record<RoleId, readonly [clip: string, seconds: number]>> = { refacho: ['run', 0.1], boladenadal: ['run', 0], luces: ['low', 0.3], sebesaurio: ['warning', 0.4], quico: ['sure', 0.8], herminia: ['idle', 1], polbo: ['watching', 0.5], navallas: ['out', 0.5], charcos: ['burst', 0.12], saba: ['drop', 0.3], nasas: ['snap', 0.3], moa: ['run', 0.1], arqueologa: ['watching', 0], guerreiro: ['run', 0.42], paraugas: ['out', 0.5], gargola: ['burp', 0.3] };
 
-const STAND_INS: Partial<Record<RoleId, RoleId>> = { vento: 'refacho' };
+const STAND_INS: Partial<Record<RoleId, RoleId>> = { vento: 'refacho', muino: 'moa', bola: 'boladenadal' };
 
 function roleOf({ id, look }: Sitter): RoleId | null {
   const role = ROLE_IDS.find((known) => known === id);
@@ -138,6 +146,8 @@ function keyOf({ id, look = 0, outfit, framing }: Sitter): string {
   return [id, look, framing, ...(outfit ? Object.values(outfit) : [])].join(' ');
 }
 
+const onceTheScreenIsDrawn = (run: () => void): number => requestAnimationFrame(() => requestAnimationFrame(run));
+
 export class Portraits {
   private studio: PortraitStudio | null = null;
   private readonly pictures = new Map<string, string>();
@@ -157,7 +167,7 @@ export class Portraits {
     this.waiting.set(image, sitter);
     if (this.isPainting) return;
     this.isPainting = true;
-    requestAnimationFrame(() => this.paintNext());
+    onceTheScreenIsDrawn(() => this.paintNext());
   }
 
   rest(): void {

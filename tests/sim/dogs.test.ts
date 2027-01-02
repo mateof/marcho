@@ -4,7 +4,7 @@ import { neighbour, openSides, STEP_X, STEP_Z } from '../../src/sim/maze/grid';
 import { cellAt, centreX, centreZ } from '../../src/sim/space';
 import { CHASER, DOGS, PLAYER, RELIEF } from '../../src/sim/tuning';
 import { corridorWithDrop, EASTWARDS, STILL } from '../support/arena';
-import { type Scene, sceneIn, standOn, towardsSide } from '../support/scene';
+import { type Scene, sceneIn, sceneOf, standOn, towardsSide } from '../support/scene';
 
 const DOGS_ROUND = 1;
 const SHOUTING = { ...STILL, act: true };
@@ -102,6 +102,15 @@ describe('the dogs of the village', () => {
     expect(player).toMatchObject({ armed: true, carries: 'loaf', bittenTicks: 0 });
   });
 
+  it('are the only ones to be shouted at: beside any other chaser nobody shouts', () => {
+    const { level, players } = besideTheirDen();
+    const scene = sceneOf({ ...level, chaser: 'xabaril' });
+    standOn(scene, scene.players[0], players[0].knot);
+    const events = Array.from({ length: CHASER.warnTicks }, () => [...scene.play(SHOUTING, 1), ...scene.play(STILL, 1)]).flat();
+    expect(events).toContainEqual(expect.objectContaining({ type: 'chaserWakes' }));
+    expect(events.filter(({ type }) => type === 'shout')).toEqual([]);
+  });
+
   it('cannot be held off by shouting without a pause', () => {
     const scene = besideTheirDen();
     scene.play(STILL, CHASER.warnTicks);
@@ -143,7 +152,7 @@ describe('the dogs of the village', () => {
   });
 
   it('let go of their victim when somebody else throws food at them', () => {
-    const scene = sceneIn('normal', 5, DOGS_ROUND, 2);
+    const scene = sceneIn('normal', 2, DOGS_ROUND, 2);
     const { level, state, players } = scene;
     const [victim, friend] = players;
     const { den } = level.territory;

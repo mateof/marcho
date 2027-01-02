@@ -1,0 +1,17 @@
+export const TONES = {
+  tile: 0x9a4430,
+  newTile: 0xc4694a,
+  quay: 0x1f5f74,
+  rock: 0x4f5b67,
+  dune: 0x5e6b3a,
+  ochre: 0xe0b15a,
+  sky: 0x7fb0c4,
+  cement: 0xb9b6ae,
+  slate: 0x8b99a3,
+  foam: 0xeef6f6,
+  lichen: 0xd9a83a,
+  sand: 0xc9a56c,
+  boat: 0xa8875a,
+  red: 0xd9463c,
+  blue: 0x2f6f9a,
+} as const;

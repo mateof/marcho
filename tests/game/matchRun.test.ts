@@ -109,6 +109,12 @@ describe('a match in motion', () => {
     expect(newRun().state.tricks).toBeNull();
   });
 
+  it('takes the time for the others together with the rules of the tricks', () => {
+    const rules = { slaps: true, items: true };
+    const { state } = new MatchRun(levelFor(setup), { ...setup, rules, courtesyTicks: 3600 });
+    expect([state.courtesyTicks, state.tricks?.rules]).toEqual([3600, rules]);
+  });
+
   it('draws what flies between two steps where it was going, and a new thing where it appears', () => {
     const run = new MatchRun(levelFor(setup), { ...setup, rules: { slaps: false, items: true } });
     const body = { ...bodyAt(1, 2), id: 7, trick: 'tinta' as const };

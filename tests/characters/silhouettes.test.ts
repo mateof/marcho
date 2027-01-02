@@ -19,10 +19,11 @@ const SAME_KIND: readonly (readonly RoleId[])[] = [
   ['cans', 'faisca', 'roque'],
   ['herminia', 'avelino'],
   ['moncho', 'pintor'],
+  ['tuna', 'pandeireta', 'guitarra'],
 ];
 
 const ACTION: Partial<Record<RoleId, string>> = {
-  herminia: 'idle', avelino: 'idle', quico: 'sure', farruco: 'play', balbina: 'spin', chelo: 'drive', remedios: 'peel', fuco: 'taut', moncho: 'turnHigh', peliqueiro: 'run', xabaril: 'run', cans: 'run', faisca: 'run', roque: 'run', polbo: 'watching', centola: 'sit', pementos: 'flame', lector: 'double', onda: 'run', necoras: 'raise', percebes: 'idle', berberechos: 'warning', navallas: 'out', pintor: 'turnHigh', evaristo: 'run', marea: 'flood', vento: 'blow', refacho: 'run', farol: 'watching', charcos: 'burst',
+  herminia: 'idle', avelino: 'idle', quico: 'sure', farruco: 'play', balbina: 'spin', chelo: 'drive', remedios: 'peel', fuco: 'taut', moncho: 'turnHigh', peliqueiro: 'run', xabaril: 'run', cans: 'run', faisca: 'run', roque: 'run', polbo: 'watching', centola: 'sit', pementos: 'flame', lector: 'double', onda: 'run', necoras: 'raise', percebes: 'idle', berberechos: 'warning', navallas: 'out', pintor: 'turnHigh', evaristo: 'run', marea: 'flood', vento: 'blow', refacho: 'run', farol: 'watching', charcos: 'burst', saba: 'drop', nasas: 'snap', muino: 'jump', moa: 'run', ferreiro: 'warning', arqueologa: 'watching', guerreiro: 'run', bola: 'jingle', luces: 'double', gargola: 'flame', paraugas: 'out',
 };
 
 function silhouette(id: RoleId, turn: number): Set<number> {

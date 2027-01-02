@@ -1,9 +1,11 @@
 import { type PersonId, PERSON_IDS } from '../characters/people';
 import type { Outfit } from '../characters/wardrobe/pieces';
 import { type Language, LANGUAGES } from '../i18n/languages';
+import { NEIGHBOUR_IDS } from '../i18n/neighbours';
 import { type Bindings, parseBindings } from '../input/bindings';
 import { parseOutfit, parsePerson } from '../shell/outfits';
 import { PLAYABLE_MAPS } from '../sim/maps';
+import { ITEM_IDS, type ItemId } from '../sim/tricks/types';
 import { DIFFICULTIES, type Difficulty, MAP_IDS, type MapId } from '../sim/types';
 
 export const MOTION_CHOICES = ['auto', 'full', 'calm'] as const;
@@ -12,6 +14,8 @@ export const HANDS_CHOICES = ['auto', 'one', 'two'] as const;
 export type HandsChoice = (typeof HANDS_CHOICES)[number];
 export const RIVAL_CHOICES = ['1', '2', '3'] as const;
 export type RivalChoice = (typeof RIVAL_CHOICES)[number];
+export const LAST_CALL_CHOICES = ['30', '60'] as const;
+export type LastCallChoice = (typeof LAST_CALL_CHOICES)[number];
 
 export type MapChoice = MapId | 'random';
 export const MAP_CHOICES: readonly MapChoice[] = PLAYABLE_MAPS.length > 1 ? ['random', ...PLAYABLE_MAPS] : PLAYABLE_MAPS;
@@ -21,6 +25,7 @@ export interface Settings {
   map: MapChoice;
   difficulty: Difficulty;
   rivals: RivalChoice;
+  lastCall: LastCallChoice;
   effects: number;
   music: number;
   muted: boolean;
@@ -63,6 +68,11 @@ export interface KeyValueStore {
 
 export const STORAGE_KEY = 'marcho:profile';
 const MOST_HINTS = 100;
+
+const itemHint = (id: ItemId): string => `item:${id}`;
+
+const NAMES_OF_NEIGHBOURS: readonly string[] = NEIGHBOUR_IDS;
+const RENAMED_HINTS = new Map<string, string>(ITEM_IDS.filter((id) => !NAMES_OF_NEIGHBOURS.includes(id)).map((id) => [id, itemHint(id)]));
 
 const LATER_MAPS = MAP_IDS.filter((id): id is LaterMap => id !== 'porto');
 
@@ -126,6 +136,7 @@ export function parseProfile(text: string | null, language: Language): Profile {
       map: oneOf<MapChoice>(settings.map, ['random', ...PLAYABLE_MAPS], 'porto'),
       difficulty: oneOf(settings.difficulty, DIFFICULTIES, 'easy'),
       rivals: oneOf(settings.rivals, RIVAL_CHOICES, '2'),
+      lastCall: oneOf(settings.lastCall, LAST_CALL_CHOICES, '30'),
       effects: level(settings.effects, 0.8),
       music: level(settings.music, 0.5),
       muted: settings.muted === true,
@@ -143,7 +154,7 @@ export function parseProfile(text: string | null, language: Language): Profile {
     trickRecords: byMap(saved.trickRecords, MAP_IDS, parseRecords),
     rounds: parseRounds(saved.rounds),
     mapRounds: byMap(saved.mapRounds, LATER_MAPS, parseRounds),
-    hintsSeen: hints.filter((hint): hint is string => typeof hint === 'string').slice(0, MOST_HINTS),
+    hintsSeen: hints.filter((hint): hint is string => typeof hint === 'string').slice(0, MOST_HINTS).map((hint) => RENAMED_HINTS.get(hint) ?? hint),
     gamepads: parseGamepads(saved.gamepads),
   };
 }
@@ -219,6 +230,10 @@ export class ProfileStore {
   private recordsOf(map: MapId, hasTricks: boolean): Records | undefined {
     if (hasTricks) return this.profile.trickRecords[map];
     return map === 'porto' ? this.profile.records : this.profile.mapRecords[map];
+  }
+
+  noteItemHint(id: ItemId): boolean {
+    return this.noteHint(itemHint(id));
   }
 
   noteHint(id: string): boolean {
