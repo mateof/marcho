@@ -1,5 +1,5 @@
 import type { BufferGeometry } from 'three';
-import { SIDES, STEP_X, STEP_Z } from '../../sim/maze/grid';
+import { type Side, SIDES, STEP_X, STEP_Z } from '../../sim/maze/grid';
 import { centreX, centreZ } from '../../sim/space';
 import { MAZE } from '../../sim/tuning';
 import type { Level } from '../../sim/types';
@@ -25,9 +25,9 @@ export function landmarkRow(widths: readonly number[], half: number, gate: numbe
   return row;
 }
 
-export function buildLandmarks({ size, seed, exits }: Level, { zones, farewell, buildBoat }: MapLook, groundAt: GroundAt): BufferGeometry[] {
+export function buildLandmarks({ size, seed, exits }: Level, { zones, farewell, buildBoat }: MapLook, groundAt: GroundAt, sides: readonly Side[] = SIDES): BufferGeometry[] {
   const half = (size * MAZE.cell) / 2;
-  return SIDES.flatMap((side) => {
+  return sides.flatMap((side) => {
     const stretches = new Map<number, ShapeBuilder>();
     const shapeAt = (along: number): ShapeBuilder => {
       const stretch = Math.floor((along + half) / STRETCH);

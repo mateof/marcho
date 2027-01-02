@@ -1,20 +1,15 @@
-import { puddles, slabRows, tufts } from '../../kit/floors';
+import { puddles, shadesOf, slabRows, tufts } from '../../kit/floors';
 import { blotches, type Chance, everywhere, FLOOR_SIZE, FULL_TURN, type Pen } from '../../maze/floorTextures';
 
-const grey = (chance: Chance, spread: number, [red, green, blue]: readonly [number, number, number]) => (): string => {
-  const tone = Math.floor(chance() * spread);
-  return `rgb(${red + tone},${green + tone},${blue + tone})`;
-};
-
 export function wornSlabs(pen: Pen, chance: Chance): void {
-  slabRows(pen, chance, 5, grey(chance, 18, [217, 208, 191]));
+  slabRows(pen, chance, 5, shadesOf(chance, 18, [217, 208, 191]));
   blotches(pen, chance, ['rgba(176,160,136,.2)', 'rgba(255,248,232,.32)'], 30, 20, 60);
   puddles(pen, chance, { count: 3, radius: [20, 38], wide: 1.5, flat: 0.5, lean: 0.1, color: 'rgba(168,196,222,.32)' });
 }
 
 export function pavingTiles(pen: Pen, chance: Chance): void {
   const side = FLOOR_SIZE / 8;
-  const toneOf = grey(chance, 12, [228, 219, 204]);
+  const toneOf = shadesOf(chance, 12, [228, 219, 204]);
   for (let tile = 0; tile < 64; tile++) {
     const [x, y] = [(tile % 8) * side, Math.floor(tile / 8) * side];
     pen.fillStyle = toneOf();

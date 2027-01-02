@@ -1,20 +1,14 @@
-import { puddles, sandWaves, slabRows, tufts } from '../../kit/floors';
+import { puddles, sandWaves, shadesOf, slabRows, tufts } from '../../kit/floors';
 import { blotches, type Chance, everywhere, FLOOR_SIZE, FULL_TURN, type Pen } from '../../maze/floorTextures';
 
 export function paleGranite(pen: Pen, chance: Chance): void {
-  slabRows(pen, chance, 6, () => {
-    const tone = Math.floor(chance() * 16);
-    return `rgb(${212 + tone},${219 + tone},${222 + tone})`;
-  });
+  slabRows(pen, chance, 6, shadesOf(chance, 16, [212, 219, 222]));
   blotches(pen, chance, ['rgba(120,132,148,.28)', 'rgba(255,255,255,.5)'], 150, 1, 2.6);
   puddles(pen, chance, { count: 4, radius: [22, 46], wide: 1.5, flat: 0.55, lean: -0.15, color: 'rgba(168,207,222,.34)' });
 }
 
 export function oldSlabs(pen: Pen, chance: Chance): void {
-  slabRows(pen, chance, 4, () => {
-    const tone = Math.floor(chance() * 20);
-    return `rgb(${226 + tone},${216 + tone},${196 + tone})`;
-  });
+  slabRows(pen, chance, 4, shadesOf(chance, 20, [226, 216, 196]));
   blotches(pen, chance, ['rgba(190,170,136,.2)', 'rgba(255,248,232,.3)'], 26, 24, 70);
   tufts(pen, chance, { count: 12, colours: ['#a9b27c', '#bcc291'], height: 7 });
 }

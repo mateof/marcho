@@ -1,11 +1,13 @@
 import { type PersonId, PERSON_IDS } from '../characters/people';
 import type { Outfit } from '../characters/wardrobe/pieces';
 import { type Language, LANGUAGES } from '../i18n/languages';
+import { NEIGHBOUR_IDS } from '../i18n/neighbours';
 import { type Bindings, parseBindings } from '../input/bindings';
 import { parseOutfit, parsePerson } from '../shell/outfits';
 import { PLAYABLE_MAPS } from '../sim/maps';
-import { readName } from './names';
+import { ITEM_IDS, type ItemId } from '../sim/tricks/types';
 import { DIFFICULTIES, type Difficulty, MAP_IDS, type MapId } from '../sim/types';
+import { readName } from './names';
 
 export const MOTION_CHOICES = ['auto', 'full', 'calm'] as const;
 export type MotionChoice = (typeof MOTION_CHOICES)[number];
@@ -68,6 +70,11 @@ export interface KeyValueStore {
 
 export const STORAGE_KEY = 'marcho:profile';
 const MOST_HINTS = 100;
+
+const itemHint = (id: ItemId): string => `item:${id}`;
+
+const NAMES_OF_NEIGHBOURS: readonly string[] = NEIGHBOUR_IDS;
+const RENAMED_HINTS = new Map<string, string>(ITEM_IDS.filter((id) => !NAMES_OF_NEIGHBOURS.includes(id)).map((id) => [id, itemHint(id)]));
 
 const LATER_MAPS = MAP_IDS.filter((id): id is LaterMap => id !== 'porto');
 
@@ -150,7 +157,7 @@ export function parseProfile(text: string | null, language: Language): Profile {
     trickRecords: byMap(saved.trickRecords, MAP_IDS, parseRecords),
     rounds: parseRounds(saved.rounds),
     mapRounds: byMap(saved.mapRounds, LATER_MAPS, parseRounds),
-    hintsSeen: hints.filter((hint): hint is string => typeof hint === 'string').slice(0, MOST_HINTS),
+    hintsSeen: hints.filter((hint): hint is string => typeof hint === 'string').slice(0, MOST_HINTS).map((hint) => RENAMED_HINTS.get(hint) ?? hint),
     gamepads: parseGamepads(saved.gamepads),
   };
 }
@@ -226,6 +233,10 @@ export class ProfileStore {
   private recordsOf(map: MapId, hasTricks: boolean): Records | undefined {
     if (hasTricks) return this.profile.trickRecords[map];
     return map === 'porto' ? this.profile.records : this.profile.mapRecords[map];
+  }
+
+  noteItemHint(id: ItemId): boolean {
+    return this.noteHint(itemHint(id));
   }
 
   noteHint(id: string): boolean {

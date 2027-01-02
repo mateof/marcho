@@ -1,4 +1,4 @@
-import { puddles, sandWaves, slabRows } from '../../kit/floors';
+import { puddles, sandWaves, shadesOf, slabRows } from '../../kit/floors';
 import { blotches, type Chance, everywhere, FLOOR_SIZE, type Pen } from '../../maze/floorTextures';
 
 function cracks(pen: Pen, chance: Chance): void {
@@ -21,10 +21,7 @@ export function patchedCement(pen: Pen, chance: Chance): void {
 }
 
 export function wetQuay(pen: Pen, chance: Chance): void {
-  slabRows(pen, chance, 4, () => {
-    const tone = Math.floor(chance() * 16);
-    return `rgb(${212 + tone},${226 + tone},${224 + tone})`;
-  });
+  slabRows(pen, chance, 4, shadesOf(chance, 16, [212, 226, 224]));
   puddles(pen, chance, { count: 8, radius: [22, 50], wide: 1.5, flat: 0.55, lean: -0.15, color: 'rgba(170,210,220,.5)', shine: 'rgba(255,255,255,.6)' });
 }
 

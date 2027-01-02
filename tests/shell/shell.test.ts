@@ -815,6 +815,13 @@ describe('Shell', () => {
     expect(said()).toBe(MESSAGES.gl.vieira);
   });
 
+  it.each(['paraugas', 'polbo'] as const)('explains the item %s although the neighbour of the same name was already met', async (item) => {
+    store.noteHint(item);
+    await race();
+    happen({ type: 'basket', player: 0, basket: 0, item });
+    expect(overlay.querySelector('.hud-notice')?.textContent).toBe(MESSAGES.gl[item] + MESSAGES.gl[`${item}Does`]);
+  });
+
   it('says once that the hand is full when running over a basket', async () => {
     await race();
     const said = (): string | undefined => overlay.querySelector('.hud-notice b')?.textContent;

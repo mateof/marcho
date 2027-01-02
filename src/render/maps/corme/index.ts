@@ -1,5 +1,4 @@
-import { dorna, rowingBoat } from '../../kit/landmarks/shore';
-import { SEA_LEVEL } from '../../maze/coast';
+import { fleet } from '../../kit/fleet';
 import type { Troupe } from '../../roles';
 import type { TownMapLook } from '../index';
 import { styles } from './houses';
@@ -36,9 +35,5 @@ export const corme: TownMapLook = {
   town: { coats: COATS, roofs: zones.map(({ tones }) => tones.wall), styles },
   zones,
   farewell,
-  buildBoat: (shape, x, z, index, side) => {
-    const hull = HULLS[(index + side) % 4];
-    if (index % 2) dorna(shape, x, SEA_LEVEL - 0.15, z, index + side, hull, true);
-    else shape.placed([x, SEA_LEVEL - 0.08, z], index + side, (boat) => rowingBoat(boat, hull));
-  },
+  buildBoat: fleet(HULLS, { startsWith: 'rowingBoat', turns: { dorna: 1, rowingBoat: 1 } }),
 };

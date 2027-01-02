@@ -40,6 +40,7 @@ const LANDED: Partial<Record<TrickId, keyof Messages>> = { chestnut: 'scalded', 
 const TOLD_TO_THE_THROWER: readonly TrickId[] = ['vieira', 'tinta', 'polbo', 'chestnut', 'loaf'];
 const BEATEN: Partial<Record<string, keyof Messages>> = { evaristo: 'evaristoBeaten', guerreiro: 'warriorBeaten', sebesaurio: 'sebesaurioBeaten', tuna: 'tunaBeaten' };
 const SEATED: Partial<Record<string, keyof Messages>> = { tuna: 'tunaSits' };
+const RELEASED: Partial<Record<string, keyof Messages>> = { tuna: 'tunaLetsGo' };
 const FIRE_SEEN = 6;
 const GROUND_HINTS: Record<GroundAhead, keyof Messages> = { drop: 'dropAhead', uphill: 'uphillAhead', leap: 'streamAhead' };
 const ARROWS = ['→', '↓', '←', '↑'];
@@ -136,7 +137,7 @@ export class Commentary {
         return { text: bubbleText(shoutFor(level.map, level.chaser), {}, this.language), tone: 'good', isInBubble: true };
       case 'letGo':
         this.isChased = false;
-        return { text: messages.dogLetsGo, tone: 'good' };
+        return { text: messages[RELEASED[shownAs(level.map, level.chaser)] ?? 'dogLetsGo'], tone: 'good' };
       case 'dogSits':
         this.isChased = false;
         return { text: messages[SEATED[shownAs(level.map, level.chaser)] ?? 'dogSits'], tone: 'good' };

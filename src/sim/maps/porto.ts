@@ -3,6 +3,8 @@ import type { MapRules } from './index';
 
 export const porto: MapRules = {
   ...THIN_WALLS,
+  longRoute: { ...THIN_WALLS.longRoute, easy: [60, 76] },
+  shortSaves: { ...THIN_WALLS.shortSaves, easy: [6, 11], normal: [6, 11] },
   cast: {
     chasers: ['xabaril', 'cans'],
     bosses: [

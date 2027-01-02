@@ -217,7 +217,7 @@ const gl: Record<NeighbourId, NeighbourText> = {
     name: 'A bóla de Nadal',
     line: 'Ninguén sabe de que árbore caeu. Nin quere sabelo.',
     how: 'Cando soan os axóuxeres, vén rodando. Agarda fóra do seu tramo e pasa xusto detrás dela: non se pode saltar.',
-    hint: 'Vén costa abaixo!',
+    hint: 'Vén rodando, aparta!',
     hit: 'Levoute a bóla por diante!',
   },
   luces: {
@@ -251,7 +251,7 @@ const gl: Record<NeighbourId, NeighbourText> = {
   guia: {
     name: 'O grupo da guía',
     line: 'Seis turistas e un paraugas. O seguinte podes ser ti.',
-    how: 'Van en fila pola rúa e non paran por ninguén. Métete nunha rúa lateral ata que pasen.',
+    how: 'Van en fila pola rúa e non paran por ninguén. Métete nunha rúa lateral ata que pasen. Se te levan con eles: nun cruce, empuxa cara a un lado para escapar.',
     hint: 'Aparta ou vas de excursión!',
     hit: 'Leváronte de excursión!',
   },
@@ -287,7 +287,7 @@ const gl: Record<NeighbourId, NeighbourText> = {
     name: 'O ferreiro',
     line: 'Dálle ao ferro desde antes de que houbese reloxos.',
     how: 'Cando o fol se incha, vén a labarada. Agarda a que sopre e pasa cando se apague: non se pode saltar.',
-    hint: 'Agarda a que sopre!',
+    hint: 'Agarda a que se apague!',
     hit: 'Quentouche os fociños a forxa!',
   },
   arqueologa: {
@@ -300,7 +300,7 @@ const gl: Record<NeighbourId, NeighbourText> = {
   guerreiro: {
     name: 'O guerreiro de pedra',
     line: 'Leva dous mil anos de garda e ninguén o releva.',
-    how: 'Corre e dobra esquinas: déixate se saes da súa zona ou te perde de vista. Lánzalle con Usar unha castaña ou un bolo quente e senta a quentar as mans.',
+    how: 'Corre e dobra esquinas: déixate se saes da súa zona ou te perde de vista. Lánzalle con Usar unha castaña quente e senta a quentar as mans.',
     hint: 'Espertou!',
     hit: 'Petouche co escudo!',
   },
@@ -486,7 +486,7 @@ const es: Record<NeighbourId, NeighbourText> = {
     name: 'La bola de Navidad',
     line: 'Nadie sabe de qué árbol se cayó. Ni quiere saberlo.',
     how: 'Cuando suenan los cascabeles, viene rodando. Espera fuera de su tramo y pasa justo detrás de ella: no se puede saltar.',
-    hint: '¡Viene cuesta abajo!',
+    hint: '¡Viene rodando, aparta!',
     hit: '¡Te arrolló la bola!',
   },
   luces: {
@@ -520,7 +520,7 @@ const es: Record<NeighbourId, NeighbourText> = {
   guia: {
     name: 'El grupo de la guía',
     line: 'Seis turistas y un paraguas. El siguiente puedes ser tú.',
-    how: 'Van en fila por la calle y no paran por nadie. Métete en una calle lateral hasta que pasen.',
+    how: 'Van en fila por la calle y no paran por nadie. Métete en una calle lateral hasta que pasen. Si te llevan con ellos: en un cruce, empuja hacia un lado para escapar.',
     hint: '¡Aparta o te vas de excursión!',
     hit: '¡Te llevaron de excursión!',
   },
@@ -556,7 +556,7 @@ const es: Record<NeighbourId, NeighbourText> = {
     name: 'El herrero',
     line: 'Le da al hierro desde antes de que hubiera relojes.',
     how: 'Cuando el fuelle se hincha, viene la llamarada. Espera a que sople y pasa cuando se apague: no se puede saltar.',
-    hint: '¡Espera a que sople!',
+    hint: '¡Espera a que se apague!',
     hit: '¡Te calentó el hocico la fragua!',
   },
   arqueologa: {
@@ -569,7 +569,7 @@ const es: Record<NeighbourId, NeighbourText> = {
   guerreiro: {
     name: 'El guerrero de piedra',
     line: 'Lleva dos mil años de guardia y nadie lo releva.',
-    how: 'Corre y dobla esquinas: te deja si sales de su zona o te pierde de vista. Lánzale con Usar una castaña o un bollo caliente y se sienta a calentarse las manos.',
+    how: 'Corre y dobla esquinas: te deja si sales de su zona o te pierde de vista. Lánzale con Usar una castaña caliente y se sienta a calentarse las manos.',
     hint: '¡Se ha despertado!',
     hit: '¡Te dio con el escudo!',
   },
@@ -755,7 +755,7 @@ const en: Record<NeighbourId, NeighbourText> = {
     name: 'The giant bauble',
     line: 'Nobody knows which tree it fell from. Nobody asks.',
     how: 'When the bells jingle, it is rolling your way. Wait outside its stretch and go right behind it: it cannot be jumped.',
-    hint: "It's rolling down!",
+    hint: 'Rolling your way, step aside!',
     hit: 'Flattened by a bauble!',
   },
   luces: {
@@ -789,7 +789,7 @@ const en: Record<NeighbourId, NeighbourText> = {
   guia: {
     name: 'The guided tour',
     line: 'Six tourists and one umbrella. You could be the seventh.',
-    how: 'They march down the street and stop for nobody. Slip into a side street until they pass.',
+    how: 'They march down the street and stop for nobody. Slip into a side street until they pass. If they take you along: at a crossing, push sideways to break free.',
     hint: 'Step aside or join the tour!',
     hit: 'You joined the tour!',
   },
@@ -825,7 +825,7 @@ const en: Record<NeighbourId, NeighbourText> = {
     name: 'The blacksmith',
     line: 'Hammering since before there were clocks.',
     how: 'When the bellows swell, the blaze is coming. Wait for the blast and go once it dies down: it cannot be jumped.',
-    hint: 'Wait for the blast!',
+    hint: 'Wait until it dies down!',
     hit: 'The forge toasted your nose!',
   },
   arqueologa: {
@@ -838,7 +838,7 @@ const en: Record<NeighbourId, NeighbourText> = {
   guerreiro: {
     name: 'The stone warrior',
     line: 'Two thousand years on guard and nobody relieves him.',
-    how: 'Run and turn corners: he gives up if you leave his patch or he loses sight of you. Throw him a hot chestnut or loaf with Use and he sits down to warm his hands.',
+    how: 'Run and turn corners: he gives up if you leave his patch or he loses sight of you. Throw him a hot chestnut with Use and he sits down to warm his hands.',
     hint: "He's awake!",
     hit: 'Bumped by the shield!',
   },

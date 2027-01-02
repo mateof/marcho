@@ -192,6 +192,62 @@ describe('createGameView', () => {
     expect(seen).toEqual([]);
   });
 
+  it('draws the match left behind only once while the next one loads, and again if the window changes', async () => {
+    await view.prepare(setup(1), () => {});
+    view.start();
+    pass(0.1);
+    const loading = view.prepare(setup(2), () => {});
+    drawn.length = 0;
+    pass(0.5);
+    expect(drawn).toHaveLength(1);
+    view.resize();
+    pass(0.5);
+    expect(drawn).toHaveLength(2);
+    await loading;
+    drawn.length = 0;
+    pass(0.5);
+    expect(drawn.length).toBeGreaterThan(20);
+  });
+
+  it('keeps the next match still until it starts, though the one before was running', async () => {
+    const seen = ticks();
+    await view.prepare(setup(1), () => {});
+    view.start();
+    pass(0.5);
+    const { length } = seen;
+    const rematch = view.prepare(setup(1), () => {});
+    pass(0.5);
+    await rematch;
+    pass(0.5);
+    expect(seen).toHaveLength(length);
+    view.start();
+    pass(0.1);
+    expect(seen[length]).toBeLessThan(seen[length - 1]);
+  });
+
+  const abandonLater = (): void => {
+    view.prepare(setup(2), () => {}).catch((error: unknown) => expect(error).toMatchObject({ name: 'AbortError' }));
+  };
+
+  it.each([
+    ['another match', 0.05, abandonLater],
+    ['the character', 0.05, () => view.showCharacter('maruxa', PEOPLE.maruxa.outfit, place)],
+    ['the character', 0.2, () => view.showCharacter('maruxa', PEOPLE.maruxa.outfit, place)],
+  ])('gives back the streets when %s comes after %s of the loading', async (_, from, leave) => {
+    let clock = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => (clock += 20));
+    const dispose = vi.spyOn(WorldView.prototype, 'dispose');
+    let disposedWhenLeaving = -1;
+    const loading = view.prepare(setup(1), (share) => {
+      if (share <= from || disposedWhenLeaving >= 0) return;
+      disposedWhenLeaving = dispose.mock.calls.length;
+      expect(share).toBeLessThan(0.4);
+      leave();
+    });
+    await expect(loading).rejects.toMatchObject({ name: 'AbortError' });
+    expect([disposedWhenLeaving, dispose.mock.calls.length]).toEqual([0, 1]);
+  });
+
   it('leaves the match for the character and draws only the showroom', async () => {
     const dispose = vi.spyOn(WorldView.prototype, 'dispose');
     const showroom = vi.spyOn(Showroom.prototype, 'show');

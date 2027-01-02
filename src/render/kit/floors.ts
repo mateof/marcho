@@ -71,6 +71,11 @@ export function sandWaves(pen: Pen, chance: Chance, count: number, [shade, light
   }
 }
 
+export const shadesOf = (chance: Chance, spread: number, [red, green, blue]: readonly [red: number, green: number, blue: number]) => (): string => {
+  const tone = Math.floor(chance() * spread);
+  return `rgb(${red + tone},${green + tone},${blue + tone})`;
+};
+
 export function slabRows(pen: Pen, chance: Chance, rows: number, toneOf: () => string): void {
   const tall = FLOOR_SIZE / rows;
   for (let row = 0; row < rows; row++) {

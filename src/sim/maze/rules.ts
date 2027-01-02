@@ -1,5 +1,5 @@
 import type { Difficulty } from '../types';
-import { LONG_ROUTE_CELLS, type Range } from './exits';
+import { CELLS_SAVED, LONG_ROUTE_CELLS, type Range } from './exits';
 
 export interface BlockRules {
   longest: number;
@@ -20,6 +20,7 @@ export interface StreamRules {
 
 export interface MazeRules {
   longRoute: Record<Difficulty, Range>;
+  shortSaves: Record<Difficulty, Range>;
   loopShare: number;
   blocks: BlockRules | null;
   relief: ReliefRules | null;
@@ -30,6 +31,7 @@ export interface MazeRules {
 
 export const THIN_WALLS: MazeRules = {
   longRoute: LONG_ROUTE_CELLS,
+  shortSaves: { easy: CELLS_SAVED.short, normal: CELLS_SAVED.short, hard: CELLS_SAVED.short },
   loopShare: 0.45,
   blocks: null,
   relief: null,

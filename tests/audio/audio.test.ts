@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { playOwn } from '../../src/audio/eventSounds';
-import { GameAudio } from '../../src/audio/GameAudio';
+import { GameAudio, wakeSoundHardware } from '../../src/audio/GameAudio';
 import { CHASER_CALLS, KIND_WARNINGS, warn } from '../../src/audio/kindSounds';
 import { BARS, type Mood, notesAt, STEPS_IN_BAR, stepSeconds } from '../../src/audio/music';
 import type { HissOptions, Instrument, ToneOptions } from '../../src/audio/sounds';
@@ -90,6 +90,10 @@ describe('music', () => {
 
 describe('GameAudio', () => {
   beforeEach(installFakeAudio);
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
 
   it('makes no sound until the first gesture', () => {
     const audio = new GameAudio();
@@ -100,6 +104,27 @@ describe('GameAudio', () => {
     audio.unlock();
     audio.update();
     expect(FakeAudioContext.created[0].notes).toBeGreaterThan(0);
+  });
+
+  it('gets the sound hardware ready before the first gesture, without opening it', () => {
+    const enumerateDevices = vi.fn(async () => []);
+    vi.stubGlobal('navigator', { mediaDevices: { enumerateDevices } });
+    wakeSoundHardware();
+    expect(enumerateDevices).toHaveBeenCalledOnce();
+    expect(FakeAudioContext.created).toHaveLength(0);
+  });
+
+  it('starts all the same where the hardware cannot be woken early', async () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubGlobal('navigator', {});
+    wakeSoundHardware();
+    vi.stubGlobal('navigator', { mediaDevices: { enumerateDevices: () => Promise.reject(new Error('blocked')) } });
+    wakeSoundHardware();
+    await vi.waitFor(() => expect(warning).toHaveBeenCalledOnce());
+    const audio = new GameAudio();
+    audio.unlock();
+    audio.tone({ from: 440, length: 0.1, volume: 0.2 });
+    expect(FakeAudioContext.created[0].notes).toBe(1);
   });
 
   it('stops everything when muted or away', () => {

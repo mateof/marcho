@@ -703,7 +703,7 @@ export class Shell {
     for (const event of events) {
       if (this.isRacing) this.sound.hear(event, level);
       if (event.type === 'finish' && event.player === this.own) this.noteTime(state);
-      const notice = this.isRacing && event.type === 'basket' && event.player === this.own && this.store.noteHint(event.item) ? this.commentary.itemHelp(event.item) : this.commentary.read(event, state, level);
+      const notice = this.isRacing && event.type === 'basket' && event.player === this.own && this.store.noteItemHint(event.item) ? this.commentary.itemHelp(event.item) : this.commentary.read(event, state, level);
       if (notice && this.isRacing) this.hud.say(notice);
       if (event.type === 'slideStarts' && event.player === this.own && this.isRacing && SLIDE_HINTS.some((hint) => this.store.noteHint(hint))) this.hud.say(this.commentary.slideHelp(event.slide, level));
       if (event.type === 'gullFixes' && event.player === this.own && this.isRacing && isDodgedByBraking(state, this.own) && this.store.noteHint(GULL_HINT)) this.hud.say(this.commentary.gullWarning());

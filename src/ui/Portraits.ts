@@ -145,6 +145,8 @@ function keyOf({ id, look = 0, outfit, framing }: Sitter): string {
   return [id, look, framing, ...(outfit ? Object.values(outfit) : [])].join(' ');
 }
 
+const onceTheScreenIsDrawn = (run: () => void): number => requestAnimationFrame(() => requestAnimationFrame(run));
+
 export class Portraits {
   private studio: PortraitStudio | null = null;
   private readonly pictures = new Map<string, string>();
@@ -164,7 +166,7 @@ export class Portraits {
     this.waiting.set(image, sitter);
     if (this.isPainting) return;
     this.isPainting = true;
-    requestAnimationFrame(() => this.paintNext());
+    onceTheScreenIsDrawn(() => this.paintNext());
   }
 
   rest(): void {
