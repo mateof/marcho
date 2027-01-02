@@ -52,7 +52,7 @@ export const ferreiroClips = {
 };
 
 const searching = (lens: number, glance: number, sweep: number, faces: Pose['faces']): Pose =>
-  posing([mix(0.2, -0.04, lens), glance * 0.25], [mix(0.14, -0.08, lens), glance * 0.4], [mix(0.4, 0.3, lens), mix(0.56, 0.66, lens), mix(0.12, 0.42, lens)], [0, glance * 0.4], [mix(0.24, 0.44, lens) + sweep * 0.09, mix(0.4, 0.5, lens), mix(0.34, 0.1, lens)], faces);
+  posing([mix(0.2, -0.04, lens), glance * 0.25], [mix(0.14, -0.3, lens), glance * 0.4], [mix(0.46, 0.44, lens), mix(0.62, 0.86, lens), mix(0.2, 0.36, lens)], [mix(-1.4, -1, lens), mix(-1, 0, lens), mix(Math.PI, 2.5, lens) + glance * 0.2], [mix(0.24, 0.44, lens) + sweep * 0.09, mix(0.4, 0.5, lens), mix(0.34, 0.1, lens)], faces);
 
 export const arqueologaClips = {
   idle: clip(2.4, true, (now) => searching(0, 0, wave(now, 2.4, 3), { blink: 0.5 + blinks(now, [0.7, 1.9]) * 0.5 })),

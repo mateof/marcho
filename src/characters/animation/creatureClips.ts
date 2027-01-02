@@ -464,10 +464,10 @@ export const boladenadalClips = { idle: boladenadalIdle, warning: boladenadalWar
 
 const glowing = (now: number, seconds: number, faces: Pose['faces'], nod: number): Pose => posed({ head: turned(nod, Math.sin((now / seconds) * TAU) * 0.08, Math.sin((now / seconds) * TAU) * 0.04) }, faces);
 
-const lucesIdle: Clip = { seconds: 2.4, loops: true, at: (now) => glowing(now, 2.4, { blink: 0.5 + blinks(now, [0.7, 1.9]) * 0.5, dots: 0 }, 0.1) };
+const lucesIdle: Clip = { seconds: 2.4, loops: true, at: (now) => glowing(now, 2.4, { dots: 0 }, 0.1) };
 
-const lucesWarning: Clip = { seconds: LECTOR_WARNS, loops: false, at: (now) => glowing(now, LECTOR_WARNS, { blink: 0.5 * (1 - smooth(0, 0.2, now)), dots: smooth(0, LECTOR_WARNS * 0.9, now) }, 0.1 - smooth(0, 0.3, now) * 0.16) };
+const lucesWarning: Clip = { seconds: LECTOR_WARNS, loops: false, at: (now) => glowing(now, LECTOR_WARNS, { dots: smooth(0, LECTOR_WARNS * 0.9, now) }, 0.1 - smooth(0, 0.3, now) * 0.16) };
 
-const stretched = (high: boolean): Clip => ({ seconds: 1.2, loops: true, at: (now) => glowing(now, 1.2, { blink: 0.1, dots: 1, low: 1, ...(high ? { high: 1 } : {}) }, -0.06) });
+const stretched = (high: boolean): Clip => ({ seconds: 1.2, loops: true, at: (now) => glowing(now, 1.2, { dots: 1, low: 1, ...(high ? { high: 1 } : {}) }, -0.06) });
 
 export const lucesClips = { idle: lucesIdle, warning: lucesWarning, low: stretched(false), double: stretched(true) } satisfies Record<string, Clip>;
