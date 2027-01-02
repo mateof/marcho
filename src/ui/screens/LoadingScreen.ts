@@ -35,6 +35,7 @@ export class LoadingScreen {
   private guests: Guest[] = [];
   private tipIndex = 0;
   private hasFailed = false;
+  private isWaiting = false;
   private language: Language = 'gl';
 
   constructor(actions: { retry(): void; menu(): void }) {
@@ -53,6 +54,7 @@ export class LoadingScreen {
 
   begin(map: MapId, cast: readonly string[], fair: readonly ItemId[], showPortrait: (image: HTMLImageElement, id: string) => void): void {
     this.hasFailed = false;
+    this.isWaiting = false;
     this.map = map;
     this.postcard.forgetFailure();
     this.postcard.show(map);
@@ -72,6 +74,11 @@ export class LoadingScreen {
 
   progress(share: number): void {
     this.bar.set(share);
+  }
+
+  waitForOthers(): void {
+    this.isWaiting = true;
+    this.refresh();
   }
 
   fail(): void {
@@ -94,7 +101,7 @@ export class LoadingScreen {
     setText(this.title, messages.cast);
     this.root.setAttribute('aria-label', messages.cast);
     setText(this.tip, messages[TIPS[this.tipIndex]]);
-    setText(this.status, this.hasFailed ? messages.loadFailed : messages.loading);
+    setText(this.status, this.hasFailed ? messages.loadFailed : this.isWaiting ? messages.waitForRest : messages.loading);
     this.actions.hidden = !this.hasFailed;
     this.bar.root.hidden = this.hasFailed;
     this.retry.say(messages.tryAgain);

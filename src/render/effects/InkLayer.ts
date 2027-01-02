@@ -15,7 +15,6 @@ export interface Clearing extends Point {
   radius: number;
 }
 
-const OWN = 0;
 const CLEAR_CELLS = 2;
 const BLOTS = [
   { x: 0, y: 0.16, radius: 0.21 },
@@ -75,7 +74,7 @@ export class InkLayer {
   private grown = 0;
   private drained = 0;
 
-  constructor() {
+  constructor(private readonly own = 0) {
     const material = this.owned.keep(
       new ShaderMaterial({
         vertexShader: 'varying vec2 vShare;\nvoid main() {\n  vShare = vec2(position.x + 1.0, 1.0 - position.y) * 0.5;\n  gl_Position = vec4(position.xy, 0.0, 1.0);\n}',
@@ -100,8 +99,8 @@ export class InkLayer {
   }
 
   update({ players, tricks }: MatchState, me: { x: number; y: number; z: number }, { camera, size: [width, height], unitsPerPixel }: CameraRig, delta: number): void {
-    const { inked } = players[OWN].effects;
-    const coming = tricks?.threats.find(({ trick, victim }) => trick === 'tinta' && victim === OWN);
+    const { inked } = players[this.own].effects;
+    const coming = tricks?.threats.find(({ trick, victim }) => trick === 'tinta' && victim === this.own);
     const share = inked > 0 ? 1 : coming ? PEEKS * (1 - coming.ticksLeft / WARN_TICKS.tinta) : 0;
     this.mesh.visible = share > 0;
     if (share === 0) {

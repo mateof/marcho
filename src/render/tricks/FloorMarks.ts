@@ -18,6 +18,7 @@ export interface FloorMark {
   share?: number;
   phase?: number;
   turn?: number;
+  seat?: number;
   tint?: Color;
 }
 
@@ -42,8 +43,9 @@ void main() {
   vLook = look;
   vTint = tint;
   vAlpha = place.w;
-  float s = sin(look.w);
-  float c = cos(look.w);
+  float turn = ${kindIs('own', 'look')} ? 0.0 : look.w;
+  float s = sin(turn);
+  float c = cos(turn);
   vec2 turned = vec2(vSpot.x * c + vSpot.y * s, vSpot.y * c - vSpot.x * s);
   vec4 seen = viewMatrix * vec4(place.x + turned.x, ${MARK_HEIGHT} + lie.x + dot(lie.yz, turned), place.y + turned.y, 1.0);
   float pull = ${kindIs('target', 'look')} ? ${OVER_EVERYBODY} : ${kindIs('own', 'look')} ? look.y : 0.0;
@@ -119,7 +121,7 @@ void main() {
     color = mix(cream, inkColor, fill(body));
     alpha = fill(body - 0.05) * 0.8;
   } else if (${kindIs('own')}) {
-    float ring = abs(badge(vec2(vSpot.x, -vSpot.y) / phase, 0.0)) - 0.095;
+    float ring = abs(badge(vec2(vSpot.x, -vSpot.y) / phase, vLook.w)) - 0.095;
     color = mix(inkColor, vTint, fill(ring));
     alpha = fill(ring - 0.075);
   } else {
@@ -162,11 +164,11 @@ export class FloorMarks {
     this.count = 0;
   }
 
-  add({ kind, x, z, size, lie, alpha = 1, share = 1, phase = 0, turn = 0, tint = PLAIN }: FloorMark): void {
+  add({ kind, x, z, size, lie, alpha = 1, share = 1, phase = 0, turn = 0, seat = 0, tint = PLAIN }: FloorMark): void {
     if (this.count >= MOST_MARKS) return;
     const { place, look, lie: lies, tint: tints } = this.attributes;
     place.setXYZW(this.count, x, z, size, alpha);
-    look.setXYZW(this.count, MARK_KINDS.indexOf(kind), share, phase, turn);
+    look.setXYZW(this.count, MARK_KINDS.indexOf(kind), share, phase, kind === 'own' ? seat : turn);
     lies.setXYZ(this.count, lie.y, lie.alongX, lie.alongZ);
     tints.setXYZ(this.count, tint.r, tint.g, tint.b);
     this.count += 1;

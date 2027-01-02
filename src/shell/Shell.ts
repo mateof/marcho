@@ -13,6 +13,7 @@ import { FreshPresses } from '../input/FreshPresses';
 import { gamepadFamily, gamepadName, labelsInUse } from '../input/gamepadNames';
 import type { ConnectedPad } from '../input/Gamepads';
 import { InputHub } from '../input/InputHub';
+import type { OnlineAccess } from '../net/trebello';
 import { shownAs } from '../render/maps';
 import { castFor } from '../sim/cast';
 import { IDLE_INPUT, phaseOf, standingsOf } from '../sim/match';
@@ -43,14 +44,14 @@ import { SettingsScreen } from '../ui/screens/SettingsScreen';
 import { type Hands, TouchControls } from '../ui/TouchControls';
 import { Commentary } from './Commentary';
 import { groundAhead, hazardsAround, helpersAround, isDodgedByBraking, meaningOfUse, type UseMeaning } from './neighbourhood';
+import { OnlinePlay, type OnlineScreen } from './OnlinePlay';
 import { randomOutfit, type Slot, withPiece } from './outfits';
 import { freshSeed, pickMap, planMatch } from './plan';
 import { ScreenStack } from './ScreenStack';
 import { Soundscape } from './Soundscape';
 
-type ScreenId = 'home' | 'character' | 'race' | 'guide' | 'settings' | 'gamepad' | 'loading' | 'pause' | 'results' | 'lost';
+type ScreenId = 'home' | 'character' | 'race' | 'guide' | 'settings' | 'gamepad' | 'loading' | 'pause' | 'results' | 'lost' | OnlineScreen;
 
-const PLAYER = 0;
 const SHORTEST_LOADING = 1600;
 const RESULTS_DELAY = 1.8;
 const RESULTS_GUARD = 0.6;
@@ -58,6 +59,7 @@ const LONGEST_FRAME = 0.1;
 const HELP_TICKS = 4 * TICK_RATE;
 const HINT_REACH = 6.5;
 const MENU_KEYS: Readonly<Record<string, MenuCommand>> = { ArrowUp: 'up', ArrowDown: 'down' };
+const WATCH_KEYS: Readonly<Record<string, MenuCommand>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 const GULL_HINT = 'lambona';
 const SLIDE_HINTS = ['slide-1', 'slide-2', 'slide-3'];
 const SPEAKERS = ['quico', 'herminia'];
@@ -83,7 +85,8 @@ export class Shell {
   private readonly pauseScreen: PauseScreen;
   private readonly results: ResultsScreen;
   private readonly lost = new LostScreen(() => location.reload());
-  private readonly screens: Record<ScreenId, HTMLElement>;
+  private readonly online: OnlinePlay | null;
+  private readonly screens: Partial<Record<ScreenId, HTMLElement>>;
   private readonly openers = new Map<ScreenId, HTMLElement>();
   private readonly commentary: Commentary;
   private readonly presses = new FreshPresses();
@@ -112,17 +115,20 @@ export class Shell {
     canvas: HTMLCanvasElement,
     private readonly overlay: HTMLElement,
     private readonly store: ProfileStore,
+    access: OnlineAccess = 'none',
   ) {
+    this.online = access === 'none' ? null : this.openOnline(access);
     this.commentary = new Commentary(this.settings.language, (seat) => this.names[seat]);
-    this.hud = new Hud({ pause: () => this.pause(), skip: () => this.view.skipOverview(), results: () => this.openResults() });
+    this.hud = new Hud({ pause: () => this.pause(), skip: () => this.view.skipOverview(), results: () => this.openResults() }, this.online?.hud);
     this.home = new HomeScreen({
       play: () => this.playNew(),
+      playWithFriends: () => this.open('entry'),
       openCharacter: () => this.open('character'),
       openRace: () => this.open('race'),
       openGuide: () => this.openGuide(),
       openSettings: () => this.open('settings'),
       setUpGamepad: () => this.setUpGamepad(this.hub.gamepads.stranger),
-    });
+    }, this.online !== null);
     this.character = new CharacterScreen({
       choose: (person) => this.choosePerson(person),
       changePiece: (slot, step) => this.changePiece(slot, step),
@@ -147,20 +153,20 @@ export class Shell {
       back: () => this.goBack(),
     });
     this.gamepad = new GamepadScreen({ save: (bindings) => this.saveBindings(bindings), close: () => this.goBack() });
-    this.loading = new LoadingScreen({ retry: () => this.playAnotherMaze(), menu: () => this.goHome() });
+    this.loading = new LoadingScreen({ retry: () => this.loadAgain(), menu: () => this.leaveRace() });
     this.pauseScreen = new PauseScreen({
       resume: () => this.resume(),
       restart: () => this.playAgain(),
       chooseHands: (hands) => this.changeSettings({ hands }),
       openGuide: () => this.openGuide(),
       openSettings: () => this.open('settings'),
-      quit: () => this.goHome(),
+      quit: () => this.leaveRace(),
     });
     this.results = new ResultsScreen({
-      rematch: () => this.playNew(),
+      rematch: () => (this.isOnline ? this.online?.goToRoom(true) : this.playNew()),
       sameMaze: () => this.playAgain(),
       change: () => this.change(),
-      menu: () => this.goHome(),
+      menu: () => (this.isOnline ? this.online?.leaveRoom() : this.goHome()),
     });
     this.screens = {
       home: this.home.root,
@@ -173,8 +179,12 @@ export class Shell {
       pause: this.pauseScreen.root,
       results: this.results.root,
       lost: this.lost.root,
+      entry: this.online?.entry.root,
+      room: this.online?.room.root,
+      roomRace: this.online?.roomRace.root,
+      invite: this.online?.invite.root,
     };
-    overlay.append(this.touch.root, this.hud.root, ...Object.values(this.screens));
+    overlay.append(this.touch.root, this.hud.root, ...Object.values(this.screens).filter((root) => root !== undefined));
     this.listen(canvas);
   }
 
@@ -184,7 +194,34 @@ export class Shell {
     if (!this.store.save()) this.home.warnUnsaved();
     this.applySettings();
     this.goHome();
+    this.online?.arrive();
     requestAnimationFrame((now) => this.run(now));
+  }
+
+  private openOnline(access: OnlineAccess): OnlinePlay {
+    const { stack } = this;
+    return new OnlinePlay(access, this.store, {
+      get screen() {
+        return stack.current;
+      },
+      visit: (...screens) => {
+        this.stack.reset(...screens);
+        this.show();
+      },
+      open: (screen) => this.open(screen),
+      close: () => this.goBack(),
+      load: (setup) => this.load(setup),
+      waitForOthers: () => this.loading.waitForOthers(),
+      begin: () => this.begin(),
+      leaveRace: () => this.dropRace(),
+      watch: (seat) => this.view.watch(seat),
+      showPortrait: (image, { id, outfit }) => this.portraits.show(image, { id, outfit, framing: 'face' }),
+      showBubble: (seat, text) => this.hud.showBubble(seat, text),
+    });
+  }
+
+  private get isOnline(): boolean {
+    return this.setup?.link !== undefined;
   }
 
   private get settings(): Settings {
@@ -203,12 +240,16 @@ export class Shell {
     return this.store.profile.outfits[this.person];
   }
 
+  private get own(): number {
+    return this.setup?.own ?? 0;
+  }
+
   private get isRacing(): boolean {
     return this.stack.current === null && this.setup !== null;
   }
 
   private get isOut(): boolean {
-    return this.last?.state.players[PLAYER].mode === 'out';
+    return this.last?.state.players[this.own].mode === 'out';
   }
 
   private get isCalm(): boolean {
@@ -224,14 +265,16 @@ export class Shell {
   private listen(canvas: HTMLCanvasElement): void {
     window.addEventListener('blur', () => {
       this.hasLostFocus = true;
-      this.pause();
+      this.stepAway();
     });
     window.addEventListener('focus', () => {
       this.hasLostFocus = false;
+      this.comeBack();
     });
     document.addEventListener('visibilitychange', () => {
       this.audio.setAway(document.hidden);
-      if (document.hidden) this.pause();
+      if (document.hidden) this.stepAway();
+      else this.comeBack();
     });
     document.addEventListener('fullscreenchange', () => this.showScreenState());
     canvas.addEventListener('webglcontextlost', () => this.loseGraphics());
@@ -260,6 +303,18 @@ export class Shell {
     this.hud.onNotice = () => this.showCovered();
     const covers = new ResizeObserver(() => this.showCovered());
     for (const node of [this.hud.root, ...this.hud.covers, ...this.touch.covers]) covers.observe(node);
+  }
+
+  private stepAway(): void {
+    if (!this.isOnline) this.pause();
+    else if (this.isRacing) {
+      this.hub.release();
+      this.view.setPaused(true);
+    }
+  }
+
+  private comeBack(): void {
+    if (this.isOnline && this.isRacing && !document.hidden && !this.hasLostFocus) this.view.setPaused(false);
   }
 
   private showCovered(): void {
@@ -297,10 +352,18 @@ export class Shell {
       }
       this.view.skipOverview();
     }
+    if (this.isWatching && WATCH_KEYS[event.code]) {
+      this.command(WATCH_KEYS[event.code]);
+      return;
+    }
     const command = MENU_KEYS[event.code];
     if (!command || this.isRacing) return;
     event.preventDefault();
     this.command(command);
+  }
+
+  private get isWatching(): boolean {
+    return this.isOnline && this.isRacing && this.isOut;
   }
 
   private command(command: MenuCommand): void {
@@ -308,7 +371,9 @@ export class Shell {
     if (command === 'back') this.goBack();
     else if (command === 'pause') {
       if (this.isRacing || current === 'pause') this.goBack();
-    } else if (current !== null) runCommand(this.screens[current], command);
+    } else if (current !== null) runCommand(this.screens[current]!, command);
+    else if (this.isWatching && (command === 'left' || command === 'right')) this.online?.turnTo(command === 'left' ? -1 : 1);
+    else if (this.isWatching && (command !== 'accept' || this.hud.afterRace.contains(document.activeElement))) runCommand(this.hud.afterRace, command);
     else if (command === 'accept' && this.isOut) this.openResults();
   }
 
@@ -323,30 +388,36 @@ export class Shell {
   private goBack(): void {
     const { current } = this.stack;
     if (current === null) this.pause();
+    else if (current === 'room') this.online?.leaveRoom();
     else if (current === 'pause') this.resume();
     else {
       const closed = this.stack.pop();
       if (closed) this.leave(closed);
-      else if (current === 'loading' || current === 'results') this.goHome();
+      else if (current === 'loading' || current === 'results') this.leaveRace();
     }
   }
 
   private leave(closed: ScreenId): void {
     if (closed === 'gamepad') this.leaveGamepadSetup();
+    if (closed === 'entry') this.online?.cancelEntry();
     this.show();
-    if (closed === 'character') this.view.showBackdrop();
+    if (closed === 'character') {
+      this.view.showBackdrop();
+      this.online?.noteLook();
+    }
     const opener = this.openers.get(closed);
     if (opener?.isConnected && opener.offsetParent !== null) opener.focus({ preventScroll: true });
   }
 
   private show(): void {
     const { current } = this.stack;
-    for (const [id, root] of Object.entries(this.screens)) root.hidden = id !== current;
+    for (const [id, root] of Object.entries(this.screens)) if (root) root.hidden = id !== current;
     this.overlay.dataset.screen = current ?? 'playing';
     this.overlay.classList.toggle('over-race', this.setup !== null);
     this.hud.show(this.isRacing);
     this.refreshTexts();
-    this.audio.setMood(this.isRacing ? 'race' : this.setup === null || current === 'results' ? 'menu' : 'silent');
+    this.online?.refresh();
+    this.audio.setMood(this.isRacing ? 'race' : this.setup === null || current === 'results' || current === 'room' ? 'menu' : 'silent');
     if (current === null) {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       return;
@@ -355,20 +426,34 @@ export class Shell {
     this.sound.stopWhistle();
     this.touch.show(false);
     this.view.setInput(IDLE_INPUT);
-    const entry = this.screens[current].querySelector<HTMLElement>('.primary:not([hidden])');
+    const entry = this.screens[current]!.querySelector<HTMLElement>('.primary:not([hidden])');
     if (entry && entry.offsetParent !== null && canTakeFocus()) entry.focus({ preventScroll: true });
     if (current === 'character') this.poseCharacter();
   }
 
   private goHome(): void {
+    this.dropRace();
+    this.stack.reset('home');
+    this.show();
+  }
+
+  private dropRace(): void {
     this.attempt++;
     this.setup = null;
     this.last = null;
     this.results.close();
-    this.stack.reset('home');
     this.view.setPaused(true);
     this.view.showBackdrop();
-    this.show();
+  }
+
+  private leaveRace(): void {
+    if (this.isOnline) this.online?.goToRoom();
+    else this.goHome();
+  }
+
+  private loadAgain(): void {
+    if (this.isOnline) this.online?.loadAgain();
+    else this.playAnotherMaze();
   }
 
   private change(): void {
@@ -403,16 +488,20 @@ export class Shell {
   }
 
   private async play(setup: MatchSetup): Promise<void> {
+    if (await this.load(setup)) this.begin();
+  }
+
+  private async load(setup: MatchSetup): Promise<boolean> {
     const attempt = ++this.attempt;
     this.setup = setup;
     this.last = null;
     this.stepsToExit = null;
     this.results.close();
-    this.names = setup.seats.map(({ character }) => PEOPLE[character as PersonId].name);
-    this.hud.begin(this.names);
+    this.names = setup.seats.map(({ character, name }) => name ?? PEOPLE[character as PersonId].name);
+    this.hud.begin(this.names, this.own, setup.link ? setup.seats.map(({ skill }) => skill === null) : null);
     setup.seats.forEach(({ character, outfit }, seat) => this.portraits.show(this.hud.images[seat], { id: character, outfit, framing: 'face' }));
     const fair = this.fairOf(setup);
-    this.pauseScreen.offer(fair);
+    this.pauseScreen.offer(fair, this.isOnline);
     this.loading.begin(setup.map, castFor(setup.difficulty, setup.round, setup.map).map((kind) => shownAs(setup.map, kind)), fair, (image, id) => this.portraits.show(image, { id, framing: 'face' }));
     for (const id of SPEAKERS) this.portraits.show(element('img'), { id, framing: 'face' });
     this.view.setPaused(true);
@@ -426,12 +515,12 @@ export class Shell {
         new Promise((resolve) => setTimeout(resolve, SHORTEST_LOADING)),
       ]);
     } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return;
+      if (error instanceof DOMException && error.name === 'AbortError') return false;
       console.error('The match could not be prepared', error);
       if (attempt === this.attempt) this.loading.fail();
-      return;
+      return false;
     }
-    if (attempt === this.attempt) this.begin();
+    return attempt === this.attempt;
   }
 
   private fairOf(setup: MatchSetup): ItemId[] {
@@ -440,8 +529,9 @@ export class Shell {
 
   private begin(): void {
     this.portraits.rest();
-    this.commentary.begin();
-    this.sound.begin();
+    this.commentary.begin(this.own);
+    this.sound.begin(this.own);
+    this.hub.own = this.own;
     this.hub.release();
     this.overFor = 0;
     this.hasMoved = false;
@@ -453,14 +543,14 @@ export class Shell {
     this.stack.reset();
     this.view.start();
     this.show();
-    if (document.hidden || this.hasLostFocus) this.pause();
+    if (document.hidden || this.hasLostFocus) this.stepAway();
   }
 
   private pause(reason = ''): void {
     if (!this.isRacing) return;
     this.hub.release();
     this.view.setPaused(true);
-    this.pauseScreen.explain(reason);
+    this.pauseScreen.explain(reason || (this.isOnline ? this.messages.raceGoesOn : ''));
     this.stack.reset('pause');
     this.show();
   }
@@ -494,11 +584,11 @@ export class Shell {
 
   private speakerOf({ standings }: Outcome): string {
     const [first] = standings;
-    return first.player === PLAYER && first.finishedAt !== null ? 'quico' : 'herminia';
+    return first.player === this.own && first.finishedAt !== null ? 'quico' : 'herminia';
   }
 
   private outcomeOf(state: MatchState, level: Level): Outcome {
-    return { standings: standingsOf(level, state), level, state, names: this.names, isRecord: this.isRecord, isKnownMaze: this.isKnownMaze };
+    return { standings: standingsOf(level, state), level, state, names: this.names, own: this.own, isRecord: this.isRecord, isKnownMaze: this.isKnownMaze, isOnline: this.isOnline };
   }
 
   private run(now: number): void {
@@ -515,6 +605,7 @@ export class Shell {
     }
     if (this.isRacing) {
       this.hud.pass(seconds);
+      if (this.isOnline && this.last) this.online?.follow(this.last.state, this.own, seconds);
       if (this.last?.state.over) {
         this.overFor += seconds;
         if (this.overFor > RESULTS_DELAY) this.openResults();
@@ -525,7 +616,7 @@ export class Shell {
   private follow(state: MatchState, level: Level): void {
     this.last = { state, level };
     if (!this.isRacing) return;
-    const player = state.players[PLAYER];
+    const player = state.players[this.own];
     const phase = phaseOf(state);
     const isPlaying = player.mode !== 'out' && phase !== 'over';
     this.hub.playing = isPlaying;
@@ -544,6 +635,7 @@ export class Shell {
     this.stepsToExit ??= stepsTo({ size: level.size, open: level.passages }, level.exits.map(({ cell }) => cell));
     const steps = this.stepsToExit;
     const stepsLeft = state.players.map(({ x, z }) => steps[cellAt(level.size, x, z)] ?? Infinity);
+    this.hud.drive(this.setup?.link?.drivers ?? []);
     this.hud.update(level, state, stepsLeft);
     this.sound.follow(state, level);
     if (phase !== 'race' || !isPlaying) return;
@@ -562,7 +654,7 @@ export class Shell {
 
   private watchRivals(state: MatchState, level: Level, stepsLeft: readonly number[]): void {
     state.players.forEach(({ mode }, seat) => {
-      if (seat === PLAYER || mode === 'out' || stepsLeft[seat] > NEAR_EXIT_CELLS || this.rivalNear.has(seat)) return;
+      if (seat === this.own || mode === 'out' || stepsLeft[seat] > NEAR_EXIT_CELLS || this.rivalNear.has(seat)) return;
       if (this.rivalNear.size === 0) this.hud.say(this.commentary.rivalNear(level));
       this.rivalNear.add(seat);
       this.sound.ring(level);
@@ -571,7 +663,7 @@ export class Shell {
 
   private teach(state: MatchState, level: Level): void {
     if (!this.hud.isQuiet) return;
-    const player = state.players[PLAYER];
+    const player = state.players[this.own];
     const near = hazardsAround(level, state, player, HINT_REACH)
       .filter(({ isAbout }) => isAbout)
       .sort((a, b) => a.distance - b.distance)
@@ -589,8 +681,8 @@ export class Shell {
   private teachTricks(state: MatchState, level: Level, meaning: UseMeaning): void {
     if (state.tricks === null || !this.hud.isQuiet) return;
     if (meaning === 'slap' && this.store.noteHint('slap')) this.hud.say(this.commentary.itemHelp('slap'));
-    const player = state.players[PLAYER];
-    const passesOne = state.tricks.baskets.some((basket) => !basket.openedBy.includes(PLAYER) && isOverBasket(level, player, basket));
+    const player = state.players[this.own];
+    const passesOne = state.tricks.baskets.some((basket) => !basket.openedBy.includes(this.own) && isOverBasket(level, player, basket));
     if (player.item !== null && passesOne && this.store.noteHint('handsFull')) this.hud.say(this.commentary.handsFull());
   }
 
@@ -610,21 +702,21 @@ export class Shell {
     this.last = { state, level };
     for (const event of events) {
       if (this.isRacing) this.sound.hear(event, level);
-      if (event.type === 'finish' && event.player === PLAYER) this.noteTime(state);
-      const notice = this.isRacing && event.type === 'basket' && event.player === PLAYER && this.store.noteItemHint(event.item) ? this.commentary.itemHelp(event.item) : this.commentary.read(event, state, level);
+      if (event.type === 'finish' && event.player === this.own) this.noteTime(state);
+      const notice = this.isRacing && event.type === 'basket' && event.player === this.own && this.store.noteItemHint(event.item) ? this.commentary.itemHelp(event.item) : this.commentary.read(event, state, level);
       if (notice && this.isRacing) this.hud.say(notice);
-      if (event.type === 'slideStarts' && event.player === PLAYER && this.isRacing && SLIDE_HINTS.some((hint) => this.store.noteHint(hint))) this.hud.say(this.commentary.slideHelp(event.slide, level));
-      if (event.type === 'gullFixes' && event.player === PLAYER && this.isRacing && isDodgedByBraking(state) && this.store.noteHint(GULL_HINT)) this.hud.say(this.commentary.gullWarning());
+      if (event.type === 'slideStarts' && event.player === this.own && this.isRacing && SLIDE_HINTS.some((hint) => this.store.noteHint(hint))) this.hud.say(this.commentary.slideHelp(event.slide, level));
+      if (event.type === 'gullFixes' && event.player === this.own && this.isRacing && isDodgedByBraking(state, this.own) && this.store.noteHint(GULL_HINT)) this.hud.say(this.commentary.gullWarning());
       const blow = BLOWS[event.type];
-      if (blow && 'player' in event && event.player === PLAYER) this.shake(blow);
+      if (blow && this.isRacing && 'player' in event && event.player === this.own) this.shake(blow);
     }
     const isShown = this.stack.current === 'results';
     if (isShown && events.some(({ type }) => type === 'finish' || type === 'over')) this.results.update(this.outcomeOf(state, level));
   }
 
   private noteTime(state: MatchState): void {
-    const { finishedAt } = state.players[PLAYER];
-    if (finishedAt === null || !this.setup || this.isKnownMaze) return;
+    const { finishedAt } = state.players[this.own];
+    if (finishedAt === null || !this.setup || this.setup.link || this.isKnownMaze) return;
     this.isRecord = this.store.addTime(this.setup.difficulty, finishedAt / TICK_RATE, this.setup.map, this.setup.rules.slaps || this.setup.rules.items);
   }
 
@@ -690,6 +782,7 @@ export class Shell {
     for (const screen of [this.home, this.race, this.settingsScreen, this.gamepad, this.lost]) screen.translate(messages);
     for (const screen of [this.character, this.guide, this.loading, this.pauseScreen, this.results, this.hud]) screen.translate(language);
     this.touch.translate(messages);
+    this.online?.translate();
     this.refreshTexts();
   }
 

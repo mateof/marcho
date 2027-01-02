@@ -6,6 +6,7 @@ import { type TextButton, textButton } from '../sheet';
 
 export interface HomeActions {
   play(): void;
+  playWithFriends(): void;
   openCharacter(): void;
   openRace(): void;
   openGuide(): void;
@@ -26,6 +27,7 @@ export class HomeScreen {
   readonly portrait = element('img', { alt: '', class: 'portrait' });
   readonly gap = element('div', { class: 'home-gap', 'aria-hidden': 'true' });
   readonly play: TextButton;
+  private readonly friends: TextButton;
   private readonly title = element('h1', { class: 'logo' });
   private readonly tagline = element('p', { class: 'tagline' });
   private readonly name = element('b');
@@ -40,7 +42,7 @@ export class HomeScreen {
   private readonly gamepad: TextButton;
   private readonly unsaved = element('p', { class: 'note', hidden: true });
 
-  constructor(actions: HomeActions) {
+  constructor(actions: HomeActions, hasFriends = false) {
     this.character = button(
       'card',
       actions.openCharacter,
@@ -56,13 +58,14 @@ export class HomeScreen {
       icon(ICONS.right),
     );
     this.play = textButton('primary', actions.play);
+    this.friends = textButton('secondary', actions.playWithFriends, ICONS.friends);
     this.guide = textButton('secondary', actions.openGuide, ICONS.book);
     this.settings = textButton('secondary', actions.openSettings, ICONS.gear);
     this.gamepad = textButton('secondary attention', actions.setUpGamepad);
     this.gamepad.root.hidden = true;
     this.root = element(
       'main',
-      { class: 'screen home', hidden: true },
+      { class: hasFriends ? 'screen home with-friends' : 'screen home', hidden: true },
       element('header', { class: 'home-head' }, this.title, element('i', { class: 'wool', 'aria-hidden': 'true' }), this.tagline),
       this.gap,
       element(
@@ -73,6 +76,7 @@ export class HomeScreen {
         this.character,
         this.raceCard,
         this.play.root,
+        ...(hasFriends ? [this.friends.root] : []),
         element('div', { class: 'pair' }, this.guide.root, this.settings.root),
       ),
     );
@@ -83,6 +87,7 @@ export class HomeScreen {
     this.title.replaceChildren(element('span', {}, first), ' ', element('span', {}, rest.join(' ')));
     setText(this.tagline, messages.tagline);
     this.play.say(messages.play);
+    this.friends.say(messages.playWithFriends);
     this.guide.say(messages.howToPlay);
     this.settings.say(messages.settings);
     this.gamepad.say(messages.gamepadFound);

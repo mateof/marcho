@@ -78,6 +78,8 @@ class FlatView implements GameView {
     if (this.running) skipOverview(this.running.state);
   }
 
+  watch(): void {}
+
   setInput(input: PlayerInput): void {
     this.input = input;
   }

@@ -111,9 +111,10 @@ export class Players {
     material: Material,
     private readonly level: Level,
     private readonly vision: Vision,
+    private readonly own = 0,
   ) {
     this.groundAt = groundOf(level);
-    this.tokens = new Tokens(entrants.length);
+    this.tokens = new Tokens(entrants.length, own);
     this.actors = entrants.map(({ role, outfit }, index) => {
       const model = createCharacter(role, material, outfit);
       const clips = clipsOf(role, outfit);
@@ -123,7 +124,7 @@ export class Players {
       holder.scale.setScalar(PLAYER_SIZE);
       holder.rotation.order = 'YXZ';
       model.mesh.receiveShadow = true;
-      if (index > 0) model.mesh.renderOrder = COVERS_ORDER;
+      if (index !== own) model.mesh.renderOrder = COVERS_ORDER;
       this.group.add(holder);
       const mess = new Mess(model);
       const antics = new Antics(index);
@@ -135,7 +136,7 @@ export class Players {
       };
       return Object.assign(actor, { animator: new Animator({ show }, clips, 'idle') });
     });
-    this.silhouette = new Silhouette(this.actors[0].model);
+    this.silhouette = new Silhouette(this.actors[own].model, own);
     this.group.add(this.tokens.mesh);
   }
 
@@ -158,7 +159,7 @@ export class Players {
       actor.antics.update(state, delta);
       actor.squash = actor.isFalling && player.fall === null ? SQUASH.seconds : Math.max(0, actor.squash - delta);
       actor.isFalling = player.fall?.into === 'drop';
-      const isVisible = index === 0 || this.vision.sees(x, z, BODY_ROOM);
+      const isVisible = index === this.own || this.vision.sees(x, z, BODY_ROOM);
       holder.visible = isVisible;
       const clip = heldBy !== null && player.mode === 'running' ? 'idle' : clipOfPlayer(player, actor.gesture > 0);
       actor.animator.play(clip);
@@ -190,7 +191,7 @@ export class Players {
         lie: footing ?? lieOf(this.groundAt, x, z),
         lift: footing?.lift ?? 0,
         isShielded: shieldLeft(players[index]) > 0,
-        isVisible: index === 0 || this.vision.sees(x, z, BODY_ROOM),
+        isVisible: index === this.own || this.vision.sees(x, z, BODY_ROOM),
       })),
       TOKEN_SIZE,
     );

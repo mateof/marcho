@@ -91,6 +91,7 @@ export class Lambonas {
     players: number,
     material: Material,
     private readonly vision: Vision,
+    private readonly own = 0,
   ) {
     this.groundAt = groundOf(level);
     this.bodies = new Copies(lambona(), material, players);
@@ -113,7 +114,7 @@ export class Lambonas {
   }
 
   whereOwnIs(): Flight | null {
-    return this.visits[0].bird;
+    return this.visits[this.own].bird;
   }
 
   update(gulls: readonly Gull[], { sky }: MatchState, messes: readonly (Mess | null)[], seconds: number): void {
@@ -129,10 +130,10 @@ export class Lambonas {
       const ground = this.groundAt(gull.x, gull.z);
       visit.ground = isStarting ? ground : visit.ground + (ground - visit.ground) * settling;
       visit.bird = gull.phase === 'away' ? null : flightOf(gull, { ...visit, seconds: seconds + index, isStill: this.isStill });
-      if (visit.bird && (index === 0 || this.vision.sees(gull.x, gull.z, BODY_ROOM))) {
+      if (visit.bird && (index === this.own || this.vision.sees(gull.x, gull.z, BODY_ROOM))) {
         const bird = { ...visit.bird, y: visit.bird.y + visit.ground };
         this.drawBird(bird);
-        if (isAiming(gull)) marks.push(this.shadowOf(gull, index === 0 ? 1 : RIVAL_ALPHA));
+        if (isAiming(gull)) marks.push(this.shadowOf(gull, index === this.own ? 1 : RIVAL_ALPHA));
         if (gull.phase === 'falling') this.drawDrop(gull, bird);
       }
     });

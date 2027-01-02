@@ -15,7 +15,7 @@ import { homesOf } from '../../src/shell/neighbours';
 import { PIECES, SLOTS } from '../../src/shell/outfits';
 
 const SOURCES = new URL('../../src/', import.meta.url);
-const ONLY_IN_BODY_TEXT = '{}…«»;';
+const ONLY_IN_BODY_TEXT = '{}…«»;_';
 const placeholders = (text: string): string[] => [...text.matchAll(/\{\w+\}/g)].map(([name]) => name).sort();
 
 describe('messages', () => {

@@ -26,6 +26,8 @@ export class PauseScreen {
   private readonly settings: TextButton;
   private readonly quit: TextButton;
   private readonly hands: Choice<HandsChoice>;
+  private isOnline = false;
+  private language: Language = 'gl';
   private readonly fair = new FairList('fair-help-list', 'atTheFair');
 
   constructor(actions: PauseActions) {
@@ -50,8 +52,11 @@ export class PauseScreen {
     );
   }
 
-  offer(fair: readonly ItemId[]): void {
+  offer(fair: readonly ItemId[], isOnline = false): void {
     this.fair.show(fair);
+    this.isOnline = isOnline;
+    this.restart.root.hidden = isOnline;
+    this.nameRace();
   }
 
   explain(reason: string): void {
@@ -64,14 +69,21 @@ export class PauseScreen {
 
   translate(language: Language): void {
     const messages = MESSAGES[language];
+    this.language = language;
     this.fair.translate(language);
-    setText(this.title, messages.pause);
-    this.root.setAttribute('aria-label', messages.pause);
+    this.nameRace();
     this.resume.say(messages.resume);
     this.restart.say(messages.restart);
     this.guide.say(messages.howToPlay);
     this.settings.say(messages.settings);
-    this.quit.say(messages.quit);
     this.hands.translate(messages.hands, { auto: messages.autoHands, one: messages.oneHand, two: messages.twoHands });
+  }
+
+  private nameRace(): void {
+    const { menu, pause, leaveRace, quit } = MESSAGES[this.language];
+    const title = this.isOnline ? menu : pause;
+    setText(this.title, title);
+    this.root.setAttribute('aria-label', title);
+    this.quit.say(this.isOnline ? leaveRace : quit);
   }
 }

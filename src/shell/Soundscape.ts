@@ -17,13 +17,12 @@ const FAINTEST_CALL = 0.15;
 const CHELO_SHOUTS = 0.5;
 const COUNTS = 3;
 const GULL_SIDE = 0.7;
-const PLAYER = 0;
-
 const sideOf = (across: number, reach: number): number => Math.max(-0.8, Math.min(0.8, across / reach));
 
 export class Soundscape {
   private readonly warned = new Set<number>();
   private readonly called = new Map<number, { tick: number; distance: number }>();
+  private own = 0;
   private piped = '';
   private counted = 0;
   private hasFinish = false;
@@ -32,7 +31,8 @@ export class Soundscape {
 
   constructor(private readonly audio: GameAudio) {}
 
-  begin(): void {
+  begin(own = 0): void {
+    this.own = own;
     this.warned.clear();
     this.called.clear();
     this.piped = '';
@@ -52,16 +52,16 @@ export class Soundscape {
     if (event.type === 'go') playCount(audio, true);
     else if (event.type === 'finish') {
       this.hasFinish = true;
-      if (event.player === PLAYER) playOwn('finish', audio);
+      if (event.player === this.own) playOwn('finish', audio);
       else playRivalFinish(audio);
     } else if (event.type === 'chaserWakes') {
-      if (event.player === PLAYER) call(shownAs(level.map, level.chaser), audio, 1);
+      if (event.player === this.own) call(shownAs(level.map, level.chaser), audio, 1);
     } else if (event.type === 'gullFixes') {
-      if (event.player === PLAYER) this.whistleDown(level);
+      if (event.player === this.own) this.whistleDown(level);
     } else if (event.type === 'gullLeaves') {
-      if (event.player === PLAYER) this.stopWhistle();
-    } else if ('by' in event && event.by === PLAYER) playTrick(event, audio);
-    else if (event.type === 'truceEnds' || ('player' in event && event.player === PLAYER)) {
+      if (event.player === this.own) this.stopWhistle();
+    } else if ('by' in event && event.by === this.own) playTrick(event, audio);
+    else if (event.type === 'truceEnds' || ('player' in event && event.player === this.own)) {
       playOwn(event.type, audio);
       playTrick(event, audio);
     }
@@ -69,7 +69,7 @@ export class Soundscape {
 
   follow(state: MatchState, level: Level): void {
     this.count(state.tick);
-    const player = state.players[PLAYER];
+    const player = state.players[this.own];
     if (state.tick >= 0 && player.mode !== 'out') {
       for (const hazard of hazardsAround(level, state, player, MOVER_HEARD)) {
         if (hazard.isTraveller) this.announce(hazard, state.tick);
@@ -103,7 +103,8 @@ export class Soundscape {
     warn(kind, this.audio, FAINTEST_CALL + (1 - FAINTEST_CALL) * (1 - distance / MOVER_HEARD) ** 1.5, sideOf(across, MOVER_HEARD));
   }
 
-  private laugh({ gulls: [gull], sky }: MatchState): void {
+  private laugh({ gulls, sky }: MatchState): void {
+    const gull = gulls[this.own];
     const isComing = gull.phase === 'following';
     if (isComing && !this.isGullComing) playGullLaugh(this.audio, gullSide(sky, gull.target) * GULL_SIDE);
     this.isGullComing = isComing;
@@ -134,8 +135,8 @@ export class Soundscape {
     const { chaser, tick } = state;
     if (tick < -MATCH.countdownTicks) return 'menu';
     if (tick < 0) return 'silent';
-    if (state.players[PLAYER].mode === 'out') return 'menu';
-    if (isHunting(chaser, PLAYER)) return 'chase';
+    if (state.players[this.own].mode === 'out') return 'menu';
+    if (isHunting(chaser, this.own)) return 'chase';
     return this.hasFinish ? 'final' : 'race';
   }
 
