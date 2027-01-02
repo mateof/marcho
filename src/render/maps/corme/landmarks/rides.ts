@@ -51,7 +51,8 @@ export function toyHelicopter(shape: ShapeBuilder): void {
     [0.2, 0.5, 0.2, ironwork, 0.4, 2.4],
   ]);
   for (const side of [-0.7, 0.7]) blocks(shape, [[2.3, 0.14, 0.14, ironwork, 0.45, 0.14, side], [0.1, 0.7, 0.1, ironwork, -0.1, 0.5, side], [0.1, 0.7, 0.1, ironwork, 0.9, 0.5, side]]);
-  for (const turn of [0.5, 2.07]) shape.box([4.6, 0.06, 0.3], brass, { at: [0.4, 2.66, 0], turn: [0, turn, 0] }, 0.01);
+  shape.cylinder(0.2, 0.24, 0.16, 8, red, { at: [0.4, 2.7, 0] });
+  for (const blade of [0, 1, 2]) shape.placed([0.4, 2.66, 0], 0.5 + (blade * Math.PI * 2) / 3, (rotor) => blocks(rotor, [[1.3, 0.06, 0.34, ironwork, 0.75, 0], [0.26, 0.07, 0.35, lime, 1.3, 0]]));
 }
 
 export function camper(shape: ShapeBuilder): void {
