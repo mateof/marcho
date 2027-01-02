@@ -9,6 +9,7 @@ import type { Mine, OnlineOptions, OnlineRace } from '../net/shared';
 import { createRoom, failureOf, joinRoom, type OnlineAccess } from '../net/trebello';
 import { VERSION } from '../net/version';
 import { noteInRoom, wasInRoom } from '../net/visit';
+import { MATCH, TICK_RATE } from '../sim/tuning';
 import type { MapId, MatchState } from '../sim/types';
 import type { ProfileStore } from '../storage/profile';
 import { OnlineHud } from '../ui/OnlineHud';
@@ -40,6 +41,7 @@ type Phase = 'room' | 'loading' | 'racing';
 
 const CHECK_EVERY = 1000;
 const LONGEST_LOADING = 20_000;
+const LONGEST_RACE = (MATCH.limitTicks / TICK_RATE) * 1000 + 60_000;
 const ASKS_AGAIN = 3000;
 const AWAY_LASTS = 10_000;
 const NEWS_LAST = 4000;
@@ -70,6 +72,7 @@ export class OnlinePlay {
   private isLoaded = false;
   private raced: number | null = null;
   private called: { seed: number; at: number } | null = null;
+  private racingSince: number | null = null;
   private startedAt = -Infinity;
   private endedAt = -Infinity;
   private quitAt = -Infinity;
@@ -216,6 +219,7 @@ export class OnlinePlay {
     this.taken = null;
     this.raced = null;
     this.called = null;
+    this.racingSince = null;
     this.known = null;
     this.news = null;
     this.invitation = null;
@@ -225,7 +229,10 @@ export class OnlinePlay {
     this.seenAt.clear();
     noteInRoom(true);
     link.on('room', () => this.sync());
-    link.on('start', () => this.sync());
+    link.on('start', () => {
+      this.racingSince = now();
+      this.sync();
+    });
     link.on('status', (status) => this.noteStatus(status));
     link.on('line', (line) => this.noteLine(line));
     link.on('message', ({ from, data }) => this.hear(from, data));
@@ -309,6 +316,8 @@ export class OnlinePlay {
     const { link } = this;
     if (!link || link.isClosed) return;
     this.keepOptions(link);
+    if (!this.isOtherVersion(link) && !link.mates.find(({ isMe }) => isMe)?.mine) this.tellMine();
+    this.racingSince = link.room.racing ? (this.racingSince ?? now()) : null;
     this.noteChanges(link);
     this.takeRace(link);
     this.quitLeftRace(link);
@@ -364,6 +373,7 @@ export class OnlinePlay {
       const own = link.ownSeatIn(race);
       if (own !== null && !this.isOtherVersion(link)) void this.enterRace(link, race, own);
     } else if (this.phase === 'loading' && this.isLoaded && link.timelineOf(race.seed)) this.begin();
+    else if (this.phase === 'loading' && link.race && this.mine.loaded !== race.seed) this.tellMine({ loaded: race.seed });
     else if (this.phase === 'racing' && link.status !== 'over' && this.isAlone(link, race)) this.goToRoom();
   }
 
@@ -385,7 +395,7 @@ export class OnlinePlay {
     this.callingUntil = 0;
     this.quitAt = -Infinity;
     this.bubbles.clear();
-    this.tellMine({ isReady: false, loaded: link.race ? race.seed : null });
+    this.tellMine({ isReady: false, loaded: link.room.racing ? race.seed : null });
     const isPrepared = await this.stage.load({ ...race, own, link });
     if (!isPrepared || this.link !== link || this.taken !== race || this.phase !== 'loading') return;
     this.isLoaded = true;
@@ -414,6 +424,7 @@ export class OnlinePlay {
     const { link } = this;
     if (!link) return;
     const isUnderWay = this.phase === 'racing' && link.race !== null && link.status !== 'over' && link.status !== 'stopped';
+    if (this.phase === 'loading' && link.isHost && !link.room.racing) this.plan(link, null);
     this.phase = 'room';
     this.isLoaded = false;
     this.tellMine({ isReady, loaded: null, left: this.taken?.seed ?? this.mine.left });
@@ -442,7 +453,7 @@ export class OnlinePlay {
       return;
     }
     if (!race) return;
-    if (this.mine.left === race.seed || this.raced === race.seed) {
+    if (this.raced === race.seed || link.matesIn(race).every(({ mine }) => mine?.left === race.seed)) {
       this.plan(link, null);
       return;
     }
@@ -450,6 +461,7 @@ export class OnlinePlay {
     const isSomebodyLoading = link.matesIn(race).some(({ online, mine }) => online && mine?.loaded !== race.seed && mine?.left !== race.seed);
     if ((isSomebodyLoading && !isLate) || now() < this.startedAt + ASKS_AGAIN) return;
     this.startedAt = now();
+    this.callingUntil = this.startedAt + ASKS_AGAIN;
     link.startRace(race);
   }
 
@@ -460,11 +472,13 @@ export class OnlinePlay {
   }
 
   private isBusyRacing(link: OnlineRoom): boolean {
-    const { race, room, status } = link;
-    if (!room.racing || link.isUnreadable) return false;
-    if (!race) return true;
-    if (status === 'over') return false;
-    return link.matesIn(race).some(({ id, isMe, online, mine }) => !isMe && mine?.loaded === race.seed && (online || now() - (this.seenAt.get(id) ?? 0) < AWAY_LASTS));
+    const { race, room, status, isUnreadable } = link;
+    if (!room.racing) return link.isHost && this.planned !== null && this.planned.seed === this.mine.left;
+    if (this.racingSince !== null && now() - this.racingSince > LONGEST_RACE) return false;
+    if (!race && !isUnreadable) return true;
+    if (race && status === 'over') return false;
+    const runners = race ? link.matesIn(race).filter(({ mine }) => mine?.loaded === race.seed) : link.mates.filter(({ mine }) => mine && mine.loaded !== null);
+    return runners.some(({ id, isMe, online }) => !isMe && (online || now() - (this.seenAt.get(id) ?? 0) < AWAY_LASTS));
   }
 
   private go(): void {
