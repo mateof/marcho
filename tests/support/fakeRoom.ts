@@ -74,6 +74,7 @@ export class FakeRoom implements Room {
   shared: unknown = null;
   isConnected = true;
   isOnline = true;
+  hasEntered = false;
   isGone = false;
   lostAt = 0;
   heardAt = 0;
@@ -152,6 +153,7 @@ export class FakeRoom implements Room {
 
   cut(isNoticed = true): void {
     this.isConnected = false;
+    this.hasEntered = false;
     this.line += 1;
     if (isNoticed) this.server.drop(this);
     this.server.clock.at(this.server.clock.now + SILENT_MS, () => {
@@ -233,7 +235,15 @@ export class FakeServer {
     return room;
   }
 
+  comeBack(room: FakeRoom): boolean {
+    if (!this.race?.seats.includes(room.seat)) return false;
+    room.isGone = false;
+    this.enter(room);
+    return true;
+  }
+
   enter(room: FakeRoom): void {
+    room.hasEntered = true;
     this.closeTicks();
     this.hear(room);
     room.down(() => room.emit('link', { state: 'open', rtt: null }));
@@ -351,7 +361,7 @@ export class FakeServer {
   }
 
   private deliver(room: FakeRoom, race: Race): void {
-    if (!room.isConnected || room.isGone) return;
+    if (!room.hasEntered || room.isGone) return;
     while (room.next < race.closed) {
       const from = room.next;
       const until = Math.min(race.closed, from + CHUNK_TICKS);
